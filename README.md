@@ -3,7 +3,7 @@
 一套为「**逝去的美好**」而作的 Vue 3 组件库。
 
 旧相册的泛黄、暮色里的灰蓝、深夜台灯下的暖黄 —— 三个主题，一套组件。
-慢一点的动效、暖一点的配色，但性能上一点也不含糊：**零第三方运行时依赖，50 个组件，JS 41.5 KB gzip / CSS 14.7 KB gzip**。
+慢一点的动效、暖一点的配色，但性能上一点也不含糊：**零第三方运行时依赖，74 个组件，JS 72.7 KB gzip / CSS 21.8 KB gzip**。
 
 ```bash
 npm install cgx-ui
@@ -72,13 +72,15 @@ setTheme('lamp', someElement) // 只影响这个元素内部
 
 **基础**：Icon（40+ 内置线性图标）、Button、Space、Divider、Tag、Badge、Avatar、Card、Empty、Alert（三种视觉风格）、Result（含 404 / 403 / 500）
 
-**表单**：Input（textarea / autosize / 密码可见 / 字数统计）、InputNumber（长按连续加减 / 精度）、Switch、Checkbox / CheckboxGroup、Radio / RadioGroup（含按钮组）、Select（多选 / 搜索 / 分组 / 虚拟滚动）、Autocomplete（本地 + 远程防抖联想）、DatePicker、Slider（单值 / 区间 / 竖向 / 刻度 / 气泡）、Rate（半星 / 分档文字）、Segmented、Upload（拖拽 / 进度 / 重试）、Form / FormItem（规则校验）
+**表单**：Input（textarea / autosize / 密码可见 / 字数统计）、InputNumber（长按连续加减 / 精度）、Switch、Checkbox / CheckboxGroup、Radio / RadioGroup（含按钮组）、Select（多选 / 搜索 / 分组 / 虚拟滚动）、Autocomplete（本地 + 远程防抖联想）、DatePicker、TimePicker（时分秒 / 步长 / 范围限制）、ColorPicker（HSV 面板 / 预设 / 色调阶）、Cascader（多列级联 / 搜索 / 任意层级提交）、Transfer（穿梭框 / 搜索 / 虚拟滚动）、Slider（单值 / 区间 / 竖向 / 刻度 / 气泡）、Rate（半星 / 分档文字）、Segmented、Upload（拖拽 / 进度 / 重试）、Form / FormItem（规则校验）
 
 **数据展示**：Table（虚拟滚动 / 排序 / 自定义单元格）、Tree（勾选联动 / 半选 / 虚拟滚动）、VirtualList（定高虚拟列表 + 无限加载）、Pagination、Progress（线型 / 环形 / 不确定态）、Skeleton、Spin（四种指示器 / 包裹遮罩 / 全屏）、Timeline / TimelineItem、Statistic（数字滚动动画）、Countdown（目标时间 / 剩余时长）、Calendar、Carousel / CarouselItem（slide / fade）、Image（缩放 / 旋转 / 多图预览）、Descriptions / DescriptionsItem、Watermark（canvas 生成，纯 CSS 平铺）
 
 **导航**：Tabs / TabPane（line / card / segment，四个方向）、Menu / SubMenu / MenuItem（纵向 / 横向 / 折叠 / 手风琴）、Anchor（滚动高亮 / 吸顶）、Collapse / CollapseItem（手风琴）、Steps / Step（横向 / 纵向 / 可点击）、Breadcrumb / BreadcrumbItem、Affix（固钉）、Backtop（带滚动进度环）
 
-**弹层**：Modal、Drawer（四个方向）、Tooltip（自动翻转）、Popover（hover / click / focus）、Popconfirm、Dropdown
+**布局 / 交互**：Splitter / SplitterPanel（可拖拽分栏，水平 / 垂直）、Scrollbar（自绘滚动条，原生滚动兜底）、Tour（聚光灯引导）、CommandPalette（⌘K 命令面板，模糊匹配 + 虚拟滚动）
+
+**弹层**：Modal、Drawer（四个方向）、Tooltip（自动翻转）、Popover（hover / click / focus）、Popconfirm、Dropdown、Tour、CommandPalette
 
 **命令式 API**：message、notification（四角弹出）、dialog（confirm / alert / prompt，返回 Promise）、loading（全屏 / 自动关闭）
 
@@ -241,6 +243,56 @@ loading.closeAll()
 />
 ```
 
+```vue
+<!-- 级联：一层层往下选，也可以直接搜「夏天」跳到叶子 -->
+<CgxCascader v-model="path" :options="yearOptions" filterable change-on-select />
+
+<!-- 穿梭：两边各自有搜索框，超过 40 条自动虚拟滚动 -->
+<CgxTransfer
+  v-model="picked"
+  :data="items"
+  :titles="['还没带走', '已经带走']"
+  filterable
+  :height="260"
+  @change="(keys, direction) => console.log(direction, keys)"
+/>
+```
+
+```vue
+<!-- 时间 / 颜色：都是零依赖手写，不引 dayjs / color 库 -->
+<CgxTimePicker v-model="time" format="HH:mm:ss" :minute-step="5" min-time="08:00" max-time="22:00" />
+<CgxColorPicker v-model="brand" :presets="palette" />
+
+<!-- 分栏：拖动中间细条，最小 12%，比例通过 v-model 拿 -->
+<CgxSplitter v-model="sizes" :height="320" :min-size="12">
+  <CgxSplitterPanel>左</CgxSplitterPanel>
+  <CgxSplitterPanel>中</CgxSplitterPanel>
+  <CgxSplitterPanel>右</CgxSplitterPanel>
+</CgxSplitter>
+
+<!-- 自绘滚动条：原生滚动仍然在，只是把滚动条换成可以拖的细条 -->
+<CgxScrollbar :height="260" always>
+  <div v-for="n in 200" :key="n">第 {{ n }} 行</div>
+</CgxScrollbar>
+```
+
+```vue
+<!-- 引导：target 传 CSS 选择器，没有 target 的步骤居中显示 -->
+<CgxTour v-model="tourOpen" :steps="steps" :padding="8" @finish="onDone" />
+
+<!-- 命令面板：Ctrl/⌘ + K 唤起，子序列模糊匹配 -->
+<CgxCommandPalette v-model="paletteOpen" :items="commands" @select="run" />
+```
+
+```ts
+import { useClipboard, hexToHsv, hsvToHex, toneScale } from 'cgx-ui'
+
+const { copy, copied } = useClipboard()
+await copy('1993 年的夏天')   // copied 会自动在 1.6s 后复位
+
+toneScale('#8c4a3f', 6)      // 同色相生成 6 级明暗阶，可用于主题派生
+```
+
 ---
 
 ## 性能是怎么做的
@@ -252,6 +304,10 @@ loading.closeAll()
 5. **零运行时依赖**：浮层定位（`useFloating`）自己实现，没有 popper.js / floating-ui。
 6. **虚拟滚动默认值合理**：`Table` 超过 60 行、`Select` 超过 40 条、`Tree` 超过 80 节点才启用，小数据量走普通渲染，没有额外开销。
 7. **`prefers-reduced-motion`**：所有动效在系统要求减少动效时自动退化为 1ms。
+8. **Scrollbar 不重排**：自绘滚动条只读一次 `scrollTop / clientHeight`，然后用 `transform` 移动滑块，拖动过程中不触发重排。
+9. **CommandPalette 模糊搜索不卡顿**：子序列打分是 O(关键词长度 × 文本长度)，且只对 `label + description + keywords` 拼好的字符串跑一次；结果超过 30 条自动切虚拟滚动。
+10. **Transfer 两边共用一套虚拟滚动**：左、右列表各一份 `useVirtualList`，但共用同一份 `itemHeight` 与超阈逻辑，数据多时也不卡。
+11. **Splitter 拖拽只改 flex-basis**：百分比直接算，不测量每个面板的实际宽度；`pointermove` 期间只写 `sizes`，不读布局。
 
 ## 可访问性
 
@@ -302,6 +358,11 @@ scripts/                    SSR 冒烟测试（smoke.ts + SmokeApp.vue）
 - 虚拟滚动要求固定行高；`Table` 只在给了 `height` / `maxHeight` 时启用（否则量不到可视区高度），`Tree` 只在给了 `height` 时启用。
 - `Table` 暂不支持固定列与多选列（`fixed` 字段已预留）。
 - `DatePicker` 只做单选日期，未实现日期区间与时间选择；`Upload` 需要外部提供 `action` 或 `httpRequest`。
+- `Cascader` 没有做父子关联（父级勾选不会带上子级），也没有开启列虚拟滚动；单列超过 200 条时建议先过滤。
+- `ColorPicker` 只支持 `#rrggbb`，未实现透明度（alpha）与吸管（EyeDropper）接口。
+- `Splitter` 只支持相邻两块之间的拖拽，没有嵌套 `Splitter` 的自动计算。
+- `Tour` 的步骤跳转不会自动滚动目标元素到视口内（只会在滚动时重新定位）。
+- `TimePicker` 是“列选择 + 确定”式，不支持直接在输入框里敲时间。
 - 演示站会加载 Google Fonts 的 Noto Serif SC，离线时回退到系统衬线字体。
 
 ## License

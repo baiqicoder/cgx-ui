@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
+import AdvancedSections from './AdvancedSections.vue'
 import {
   CgxAvatar,
   CgxBadge,
@@ -734,6 +735,8 @@ const themeLabel = computed(() => THEMES.find((t) => t.name === theme.value)?.la
       <p>从右侧滑出，背后页面滚动会被锁住，关闭后自动恢复。</p>
       <CgxSkeleton :rows="4" :avatar="true" :loading="true" />
     </CgxDrawer>
+
+    <AdvancedSections />
   </div>
 </template>
 

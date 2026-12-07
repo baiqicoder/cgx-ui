@@ -77,6 +77,17 @@ import CgxTooltip from './components/tooltip/Tooltip.vue'
 import CgxPopover from './components/popover/Popover.vue'
 import CgxPopconfirm from './components/popconfirm/Popconfirm.vue'
 import CgxDropdown from './components/dropdown/Dropdown.vue'
+import CgxTour from './components/tour/Tour.vue'
+import CgxCommandPalette from './components/command-palette/CommandPalette.vue'
+
+/* ---------- 布局 / 高级交互 ---------- */
+import CgxScrollbar from './components/scrollbar/Scrollbar.vue'
+import CgxSplitter from './components/splitter/Splitter.vue'
+import CgxSplitterPanel from './components/splitter/SplitterPanel.vue'
+import CgxCascader from './components/cascader/Cascader.vue'
+import CgxTransfer from './components/transfer/Transfer.vue'
+import CgxTimePicker from './components/time-picker/TimePicker.vue'
+import CgxColorPicker from './components/color-picker/ColorPicker.vue'
 
 export {
   /* 基础 */
@@ -149,6 +160,16 @@ export {
   CgxPopover,
   CgxPopconfirm,
   CgxDropdown,
+  /* 布局 / 高级交互 */
+  CgxScrollbar,
+  CgxSplitter,
+  CgxSplitterPanel,
+  CgxCascader,
+  CgxTransfer,
+  CgxTimePicker,
+  CgxColorPicker,
+  CgxTour,
+  CgxCommandPalette,
 }
 
 /* ---------- 命令式 API ---------- */
@@ -187,6 +208,20 @@ export type { AutocompleteItem } from './components/autocomplete/types'
 export type { UploadFile, UploadStatus, UploadRequestFn, UploadRequestOptions } from './components/upload/types'
 export type { IconName } from './components/icon/icons'
 export { ICONS } from './components/icon/icons'
+export type { CascaderOption, CascaderValue } from './components/cascader/types'
+export type { TransferItem, TransferKey } from './components/transfer/types'
+export type { TourStep, TourPlacement } from './components/tour/types'
+export type { CommandItem } from './components/command-palette/types'
+export type { Rgb, Hsv } from './components/color-picker/color-utils'
+export {
+  hexToRgb,
+  rgbToHex,
+  rgbToHsv,
+  hsvToRgb,
+  hsvToHex,
+  hexToHsv,
+  toneScale,
+} from './components/color-picker/color-utils'
 
 /* ---------- 全量注册 ---------- */
 const components = {
@@ -255,6 +290,15 @@ const components = {
   CgxPopover,
   CgxPopconfirm,
   CgxDropdown,
+  CgxScrollbar,
+  CgxSplitter,
+  CgxSplitterPanel,
+  CgxCascader,
+  CgxTransfer,
+  CgxTimePicker,
+  CgxColorPicker,
+  CgxTour,
+  CgxCommandPalette,
 }
 
 const CgxUI: Plugin = {

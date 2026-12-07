@@ -43,6 +43,18 @@ const EXPECT = [
   'cgx-anchor',
   'cgx-upload',
   'cgx-upload__dropzone',
+  'cgx-cascader',
+  'cgx-cascader__value',
+  'cgx-transfer',
+  'cgx-transfer__panel',
+  'cgx-transfer__item',
+  'cgx-time-picker',
+  'cgx-color-picker',
+  'cgx-color-picker__swatch',
+  'cgx-splitter',
+  'cgx-splitter-panel',
+  'cgx-scrollbar',
+  'cgx-scrollbar__view',
 ]
 
 async function main() {
@@ -54,12 +66,14 @@ async function main() {
   const treeNodeCount = (html.match(/cgx-tree__node\b/g) ?? []).length
   const vlistCount = (html.match(/cgx-virtual-list__item\b/g) ?? []).length
   const calendarCells = (html.match(/cgx-calendar__cell\b/g) ?? []).length
+  const transferItems = (html.match(/cgx-transfer__item\b/g) ?? []).length
 
   console.log(`html length: ${html.length}`)
   console.log(`table rows rendered: ${rowCount} (200 行数据，虚拟滚动应只渲染少量)`)
   console.log(`virtual list items rendered: ${vlistCount} (500 条数据)`)
   console.log(`tree nodes rendered: ${treeNodeCount}`)
   console.log(`calendar cells: ${calendarCells} (应固定 42)`)
+  console.log(`transfer items: ${transferItems} (3 条数据左右各一)`)
 
   if (calendarCells !== 42) {
     console.error(`CALENDAR GRID WRONG: expected 42 cells, got ${calendarCells}`)

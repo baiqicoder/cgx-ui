@@ -12,6 +12,9 @@ import {
   CgxCard,
   CgxCarousel,
   CgxCarouselItem,
+  CgxCascader,
+  CgxColorPicker,
+  CgxCommandPalette,
   CgxCountdown,
   CgxDatePicker,
   CgxDescriptions,
@@ -27,20 +30,28 @@ import {
   CgxPopover,
   CgxRate,
   CgxResult,
+  CgxScrollbar,
   CgxSegmented,
   CgxSelect,
   CgxSlider,
   CgxSpin,
+  CgxSplitter,
+  CgxSplitterPanel,
   CgxStatistic,
   CgxStep,
   CgxSteps,
   CgxSubMenu,
   CgxTable,
+  CgxTimePicker,
+  CgxTour,
+  CgxTransfer,
   CgxTree,
   CgxUpload,
   CgxVirtualList,
   CgxWatermark,
+  type CascaderOption,
   type SliderValue,
+  type TransferItem,
   type TreeNode,
 } from '../src/index'
 
@@ -51,6 +62,36 @@ const range = ref<SliderValue>([20, 80])
 const rate = ref(3.5)
 const step = ref(1)
 const form = ref({ name: '', city: '' })
+
+const cascadeValue = ref<(string | number)[]>(['1990', 'summer'])
+const cascadeOptions: CascaderOption[] = [
+  {
+    value: '1990',
+    label: '1990 年代',
+    children: [
+      { value: 'summer', label: '夏天' },
+      { value: 'winter', label: '冬天' },
+    ],
+  },
+  {
+    value: '2000',
+    label: '2000 年代',
+    children: [{ value: 'rain', label: '雨季' }],
+  },
+]
+
+const transferValue = ref<(string | number)[]>(['b'])
+const transferData: TransferItem[] = [
+  { key: 'a', label: '旧照片' },
+  { key: 'b', label: '磁带' },
+  { key: 'c', label: '信纸' },
+]
+
+const timeValue = ref('09:30:00')
+const colorValue = ref('#8c4a3f')
+const splitSizes = ref<number[]>([50, 50])
+const tourOpen = ref(false)
+const paletteOpen = ref(false)
 
 const columns = [
   { key: 'name', title: '名字', sortable: true },
@@ -176,5 +217,52 @@ const anchorItems = [{ href: 'sec-a', title: '区块 A' }]
     <CgxAnchor :items="anchorItems" />
 
     <CgxUpload drag multiple :limit="3" tip="提示" />
+
+    <CgxCascader
+      v-model="cascadeValue"
+      :options="cascadeOptions"
+      filterable
+      placeholder="选择年代"
+    />
+
+    <CgxTransfer
+      v-model="transferValue"
+      :data="transferData"
+      :titles="['待选', '已选']"
+      filterable
+      :height="180"
+    />
+
+    <CgxTimePicker v-model="timeValue" format="HH:mm:ss" />
+    <CgxColorPicker v-model="colorValue" />
+
+    <CgxSplitter v-model="splitSizes" :height="140">
+      <CgxSplitterPanel>
+        <div style="padding: 8px">左</div>
+      </CgxSplitterPanel>
+      <CgxSplitterPanel>
+        <div style="padding: 8px">右</div>
+      </CgxSplitterPanel>
+    </CgxSplitter>
+
+    <CgxScrollbar :height="120" always>
+      <div v-for="i in 30" :key="i" style="padding: 4px 8px">第 {{ i }} 行</div>
+    </CgxScrollbar>
+
+    <CgxTour
+      v-model="tourOpen"
+      :steps="[
+        { title: '第一步', description: '居中展示的引导' },
+        { title: '第二步', description: '没有目标元素也居中' },
+      ]"
+    />
+
+    <CgxCommandPalette
+      v-model="paletteOpen"
+      :items="[
+        { id: 'a', label: '打开老照片', group: '文件', icon: 'photo' },
+        { id: 'b', label: '切换主题', group: '外观', icon: 'sun' },
+      ]"
+    />
   </div>
 </template>
