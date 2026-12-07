@@ -121,6 +121,7 @@ import CgxCopyText from './components/copy-text/CopyText.vue'
 import CgxEllipsis from './components/ellipsis/Ellipsis.vue'
 import CgxMarquee from './components/marquee/Marquee.vue'
 import CgxTimeRangePicker from './components/time-range-picker/TimeRangePicker.vue'
+import CgxQRCode from './components/qrcode/QRCode.vue'
 
 export {
   /* 基础 */
@@ -231,6 +232,7 @@ export {
   CgxEllipsis,
   CgxMarquee,
   CgxTimeRangePicker,
+  CgxQRCode,
 }
 
 /* ---------- 命令式 API ---------- */
@@ -285,6 +287,10 @@ export {
   hexToHsv,
   toneScale,
 } from './components/color-picker/color-utils'
+
+/* ---------- 二维码编码器（可单独拿来自己渲染） ---------- */
+export { encodeQR } from './components/qrcode/qrcode-core'
+export type { QRLevel, QRMatrix, QRMode, QREncodeOptions } from './components/qrcode/types'
 
 /* ---------- 全量注册 ---------- */
 const components = {
@@ -387,6 +393,7 @@ const components = {
   CgxEllipsis,
   CgxMarquee,
   CgxTimeRangePicker,
+  CgxQRCode,
 }
 
 const CgxUI: Plugin = {

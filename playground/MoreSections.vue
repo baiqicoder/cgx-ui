@@ -13,6 +13,7 @@ import {
   CgxImage,
   CgxMenu,
   CgxMenuItem,
+  CgxQRCode,
   CgxSpace,
   CgxSpin,
   CgxSubMenu,
@@ -165,6 +166,17 @@ const remoteFetch = async (kw: string): Promise<AutocompleteItem[]> => {
 }
 
 const countdownText = computed(() => new Date(countdownTarget.value).toLocaleString('zh-CN'))
+
+/* ---------------- QRCode ---------------- */
+const qrValue = ref('https://cgx-ui.dev/components/qrcode')
+const qrLogo =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Crect width='16' height='16' fill='%23f7efe0'/%3E%3Ccircle cx='8' cy='8' r='5' fill='%23a83f34'/%3E%3C/svg%3E"
+const qrStatus = ref<'active' | 'loading' | 'expired'>('active')
+
+function refreshQR() {
+  qrStatus.value = 'loading'
+  setTimeout(() => (qrStatus.value = 'active'), 800)
+}
 </script>
 
 <template>
@@ -407,6 +419,31 @@ const countdownText = computed(() => new Date(countdownTarget.value).toLocaleStr
       accept="image/*,.pdf"
       @change="onUploadChange"
     />
+  </section>
+
+  <section class="pg-section">
+    <h2>二维码</h2>
+    <p class="pg-desc">
+      内置编码器，不依赖第三方包；SVG 渲染、中心 logo、失效遮罩、导出 PNG。
+    </p>
+    <CgxSpace wrap :size="24" align="start">
+      <CgxQRCode :value="qrValue" :size="132">普通码</CgxQRCode>
+      <CgxQRCode value="https://cgx-ui.dev" :size="132" level="H" :icon="qrLogo">
+        带 logo（H 级纠错）
+      </CgxQRCode>
+      <CgxQRCode value="https://cgx-ui.dev" :size="132" color="#7a2f28" bg-color="#f7efe0">
+        自定义配色
+      </CgxQRCode>
+      <CgxQRCode
+        :value="qrValue"
+        :size="132"
+        :status="qrStatus"
+        @refresh="refreshQR"
+      >
+        失效后点一下刷新
+      </CgxQRCode>
+      <CgxQRCode :value="qrValue" :size="132" status="loading">生成中</CgxQRCode>
+    </CgxSpace>
   </section>
 </template>
 

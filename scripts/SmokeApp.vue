@@ -76,6 +76,7 @@ import {
   CgxEllipsis,
   CgxMarquee,
   CgxTimeRangePicker,
+  CgxQRCode,
   type CascaderOption,
   type SliderValue,
   type TransferItem,
@@ -413,5 +414,16 @@ const timeRangeValue = ref<[string, string] | null>(['09:30:00', '17:45:00'])
     <CgxMarquee :items="['旧时光', '老照片']" icon="music" :duration="18" />
 
     <CgxTimeRangePicker v-model="timeRangeValue" />
+
+    <CgxQRCode value="https://cgx-ui.dev" :size="120">扫码看看</CgxQRCode>
+
+    <CgxQRCode
+      value="https://cgx-ui.dev/components/qrcode"
+      :size="120"
+      level="H"
+      icon="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Crect width='8' height='8' fill='%23c0392b'/%3E%3C/svg%3E"
+    />
+
+    <CgxQRCode value="已失效的码" :size="120" status="expired" />
   </div>
 </template>

@@ -87,6 +87,12 @@ const EXPECT = [
   'cgx-marquee',
   'cgx-marquee__item',
   'cgx-time-range-picker',
+  'cgx-qrcode',
+  'cgx-qrcode__canvas',
+  'cgx-qrcode__svg',
+  'cgx-qrcode__modules',
+  'cgx-qrcode__logo',
+  'cgx-qrcode__caption',
 ]
 
 async function main() {

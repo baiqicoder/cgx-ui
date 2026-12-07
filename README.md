@@ -80,6 +80,8 @@ setTheme('lamp', someElement) // 只影响这个元素内部
 
 **布局 / 交互**：Splitter / SplitterPanel（可拖拽分栏，水平 / 垂直）、Scrollbar（自绘滚动条，原生滚动兜底）、Tour（聚光灯引导）、CommandPalette（⌘K 命令面板，模糊匹配 + 虚拟滚动）
 
+**其他**：QRCode（内置编码器，SVG 渲染 / 中心 logo / 失效遮罩 / 导出 PNG）、Marquee（无缝滚动公告）
+
 **弹层**：Modal、Drawer（四个方向）、Tooltip（自动翻转）、Popover（hover / click / focus）、Popconfirm、Dropdown、Tour、CommandPalette
 
 **命令式 API**：message、notification（四角弹出）、dialog（confirm / alert / prompt，返回 Promise）、loading（全屏 / 自动关闭）
@@ -291,6 +293,16 @@ const { copy, copied } = useClipboard()
 await copy('1993 年的夏天')   // copied 会自动在 1.6s 后复位
 
 toneScale('#8c4a3f', 6)      // 同色相生成 6 级明暗阶，可用于主题派生
+```
+
+```vue
+<!-- 二维码：内置编码器（无第三方依赖），SVG 渲染，节点数只有几十个 -->
+<CgxQRCode value="https://cgx-ui.dev" :size="160" level="H" icon="/logo.png">
+  扫码访问
+</CgxQRCode>
+
+<!-- 需要图片时：拿到组件实例调 toDataURL / download -->
+<CgxQRCode ref="qr" value="https://cgx-ui.dev" @error="onTooLong" />
 ```
 
 ---

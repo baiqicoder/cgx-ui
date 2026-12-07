@@ -153,3 +153,6 @@ dist-playground/
 dom.html
 dom.err
 dts-errors.txt
+
+tmp
+.tmp
