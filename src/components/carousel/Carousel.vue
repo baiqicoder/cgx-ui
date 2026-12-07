@@ -1,0 +1,404 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
+import { useNamespace } from '../../composables/use-namespace'
+import { addUnit } from '../../utils'
+import CgxIcon from '../icon/Icon.vue'
+import { CAROUSEL_CONTEXT_KEY } from './context'
+
+defineOptions({ name: 'CgxCarousel' })
+
+const props = withDefaults(
+  defineProps<{
+    /** 当前项（v-model） */
+    modelValue?: number
+    /** 自动播放 */
+    autoplay?: boolean
+    /** 间隔（ms） */
+    interval?: number
+    /** 是否循环 */
+    loop?: boolean
+    /** 指示器 */
+    indicator?: 'inside' | 'outside' | 'none'
+    /** 切换箭头 */
+    arrows?: 'always' | 'hover' | 'never'
+    /** 纵向 */
+    vertical?: boolean
+    /** 高度 */
+    height?: number | string
+    /** 切换动效 */
+    effect?: 'slide' | 'fade'
+    /** 鼠标移入是否暂停 */
+    pauseOnHover?: boolean
+    /** 是否显示序号 */
+    showCounter?: boolean
+  }>(),
+  {
+    autoplay: true,
+    interval: 4000,
+    loop: true,
+    indicator: 'inside',
+    arrows: 'hover',
+    effect: 'slide',
+    pauseOnHover: true,
+    showCounter: false,
+  },
+)
+
+const emit = defineEmits<{
+  (e: 'update:modelValue', index: number): void
+  (e: 'change', index: number, prevIndex: number): void
+}>()
+
+const { b, e, m, is, join } = useNamespace('carousel')
+
+const active = ref(props.modelValue ?? 0)
+const uids = ref<number[]>([])
+const paused = ref(false)
+const direction = ref<'next' | 'prev'>('next')
+
+const count = computed(() => uids.value.length)
+const vertical = computed(() => !!props.vertical)
+
+const register = (uid: number) => {
+  uids.value.push(uid)
+  return uids.value.length - 1
+}
+const unregister = (uid: number) => {
+  const idx = uids.value.indexOf(uid)
+  if (idx > -1) uids.value.splice(idx, 1)
+}
+
+provide(CAROUSEL_CONTEXT_KEY, {
+  active,
+  register,
+  unregister,
+  vertical,
+})
+
+const goTo = (index: number, opts: { silent?: boolean } = {}) => {
+  if (!count.value) return
+  let next = index
+  if (props.loop) next = ((index % count.value) + count.value) % count.value
+  else next = Math.min(Math.max(0, index), count.value - 1)
+  if (next === active.value) return
+  const prev = active.value
+  direction.value = next > prev ? 'next' : 'prev'
+  active.value = next
+  if (!opts.silent) {
+    emit('update:modelValue', next)
+    emit('change', next, prev)
+  }
+}
+
+const next = () => goTo(active.value + 1)
+const prev = () => goTo(active.value - 1)
+
+const canPrev = computed(() => props.loop || active.value > 0)
+const canNext = computed(() => props.loop || active.value < count.value - 1)
+
+let timer: ReturnType<typeof setInterval> | null = null
+
+const stopTimer = () => {
+  if (timer) {
+    clearInterval(timer)
+    timer = null
+  }
+}
+
+const startTimer = () => {
+  stopTimer()
+  if (!props.autoplay || count.value <= 1 || paused.value) return
+  timer = setInterval(() => {
+    if (props.loop) next()
+    else goTo(active.value >= count.value - 1 ? 0 : active.value + 1)
+  }, props.interval)
+}
+
+watch([() => props.autoplay, () => props.interval, count, paused], startTimer)
+watch(
+  () => props.modelValue,
+  (v) => {
+    if (v !== undefined && v !== active.value) goTo(v, { silent: true })
+  },
+)
+
+onMounted(startTimer)
+onBeforeUnmount(stopTimer)
+
+const onEnter = () => {
+  if (props.pauseOnHover) paused.value = true
+}
+const onLeave = () => {
+  if (props.pauseOnHover) paused.value = false
+}
+
+const classes = computed(() =>
+  join(
+    b(),
+    m(props.effect),
+    is('vertical', props.vertical),
+    is('arrows-always', props.arrows === 'always'),
+  ),
+)
+
+const style = computed(() => ({ height: addUnit(props.height) }))
+
+const indicatorStyle = computed(() => (props.indicator === 'outside' ? {} : {}))
+
+defineExpose({ next, prev, goTo, active })
+</script>
+
+<template>
+  <div
+    :class="classes"
+    :style="style"
+    role="region"
+    aria-roledescription="carousel"
+    @mouseenter="onEnter"
+    @mouseleave="onLeave"
+  >
+    <div :class="e('viewport')">
+      <div
+        :class="e('track')"
+        :style="
+          effect === 'slide'
+            ? {
+                transform: vertical
+                  ? `translate3d(0, -${active * 100}%, 0)`
+                  : `translate3d(-${active * 100}%, 0, 0)`,
+              }
+            : {}
+        "
+      >
+        <slot />
+      </div>
+    </div>
+
+    <button
+      v-if="arrows !== 'never' && count > 1"
+      type="button"
+      :class="join(e('arrow'), e('arrow--prev'))"
+      :disabled="!canPrev"
+      aria-label="上一张"
+      @click.stop="prev"
+    >
+      <CgxIcon :name="vertical ? 'chevron-up' : 'chevron-left'" :size="18" :stroke-width="1.8" />
+    </button>
+
+    <button
+      v-if="arrows !== 'never' && count > 1"
+      type="button"
+      :class="join(e('arrow'), e('arrow--next'))"
+      :disabled="!canNext"
+      aria-label="下一张"
+      @click.stop="next"
+    >
+      <CgxIcon :name="vertical ? 'chevron-down' : 'chevron-right'" :size="18" :stroke-width="1.8" />
+    </button>
+
+    <div
+      v-if="indicator !== 'none' && count > 1"
+      :class="join(e('indicators'), m(`indicator-${indicator}`), is('vertical', vertical))"
+      :style="indicatorStyle"
+      role="tablist"
+    >
+      <button
+        v-for="i in count"
+        :key="i"
+        type="button"
+        :class="join(e('dot'), { 'cgx-is-active': i - 1 === active })"
+        role="tab"
+        :aria-selected="i - 1 === active"
+        :aria-label="`第 ${i} 张`"
+        @click.stop="goTo(i - 1)"
+      />
+    </div>
+
+    <div v-if="showCounter && count" :class="e('counter')">
+      {{ active + 1 }} / {{ count }}
+    </div>
+  </div>
+</template>
+
+<style>
+.cgx-carousel {
+  position: relative;
+  width: 100%;
+  border-radius: var(--cgx-radius-lg);
+  overflow: hidden;
+  background: var(--cgx-color-surface-2);
+}
+
+.cgx-carousel__viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.cgx-carousel__track {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  transition: transform var(--cgx-duration-slow) var(--cgx-ease-out);
+  will-change: transform;
+}
+
+.cgx-carousel.cgx-is-vertical .cgx-carousel__track {
+  flex-direction: column;
+}
+
+/* 淡入模式：子项叠在一起 */
+.cgx-carousel--fade .cgx-carousel__track {
+  position: relative;
+  display: block;
+}
+
+.cgx-carousel--fade :deep(.cgx-carousel-item) {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity var(--cgx-duration-slow) var(--cgx-ease);
+  pointer-events: none;
+}
+
+.cgx-carousel--fade :deep(.cgx-carousel-item.cgx-is-active) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* 箭头 */
+.cgx-carousel__arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: var(--cgx-color-text);
+  background: color-mix(in srgb, var(--cgx-color-surface) 82%, transparent);
+  border: 1px solid var(--cgx-color-border);
+  border-radius: 50%;
+  box-shadow: var(--cgx-shadow-sm);
+  cursor: pointer;
+  opacity: 0;
+  backdrop-filter: blur(4px);
+  transition: opacity var(--cgx-duration) var(--cgx-ease),
+    background-color var(--cgx-duration-fast) var(--cgx-ease),
+    transform var(--cgx-duration-fast) var(--cgx-ease);
+}
+
+.cgx-carousel.cgx-is-arrows-always .cgx-carousel__arrow {
+  opacity: 1;
+}
+
+.cgx-carousel:hover .cgx-carousel__arrow {
+  opacity: 1;
+}
+
+.cgx-carousel__arrow:hover:not(:disabled) {
+  background: var(--cgx-color-surface);
+  transform: scale(1.06);
+}
+
+.cgx-carousel__arrow:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
+}
+
+.cgx-carousel__arrow--prev {
+  left: 12px;
+  transform: translateY(-50%);
+}
+
+.cgx-carousel__arrow--next {
+  right: 12px;
+  transform: translateY(-50%);
+}
+
+.cgx-carousel__arrow--prev:hover:not(:disabled) {
+  transform: translateY(-50%) scale(1.06);
+}
+
+.cgx-carousel__arrow--next:hover:not(:disabled) {
+  transform: translateY(-50%) scale(1.06);
+}
+
+.cgx-carousel.cgx-is-vertical .cgx-carousel__arrow {
+  top: auto;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.cgx-carousel.cgx-is-vertical .cgx-carousel__arrow--prev {
+  top: 12px;
+}
+
+.cgx-carousel.cgx-is-vertical .cgx-carousel__arrow--next {
+  bottom: 12px;
+}
+
+/* 指示器 */
+.cgx-carousel__indicators {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  background: color-mix(in srgb, var(--cgx-color-text) 22%, transparent);
+  border-radius: var(--cgx-radius-full);
+  backdrop-filter: blur(6px);
+  transform: translateX(-50%);
+}
+
+.cgx-carousel__indicators.cgx-is-vertical {
+  left: auto;
+  right: 14px;
+  bottom: auto;
+  top: 50%;
+  flex-direction: column;
+  transform: translateY(-50%);
+}
+
+.cgx-carousel__dot {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  background: color-mix(in srgb, var(--cgx-color-surface) 70%, transparent);
+  border: 0;
+  border-radius: var(--cgx-radius-full);
+  cursor: pointer;
+  transition: width var(--cgx-duration) var(--cgx-ease-out),
+    background-color var(--cgx-duration) var(--cgx-ease);
+}
+
+.cgx-carousel__dot.cgx-is-active {
+  width: 20px;
+  background: var(--cgx-color-surface);
+}
+
+.cgx-carousel__indicators.cgx-is-vertical .cgx-carousel__dot.cgx-is-active {
+  width: 7px;
+  height: 20px;
+}
+
+.cgx-carousel__counter {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 2;
+  padding: 3px 9px;
+  font-family: var(--cgx-font-mono);
+  font-size: var(--cgx-font-size-xs);
+  color: var(--cgx-color-text-inverse);
+  background: color-mix(in srgb, var(--cgx-color-text) 40%, transparent);
+  border-radius: var(--cgx-radius-full);
+  backdrop-filter: blur(4px);
+}
+</style>

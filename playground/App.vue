@@ -61,6 +61,7 @@ import {
   type SegmentedValue,
   type SliderValue,
 } from '../src/index'
+import MoreSections from './MoreSections.vue'
 
 const { theme, setTheme } = useTheme()
 
@@ -712,6 +713,8 @@ const themeLabel = computed(() => THEMES.find((t) => t.name === theme.value)?.la
           <CgxButton @click="askAlert">dialog.alert</CgxButton>
         </CgxSpace>
       </section>
+
+      <MoreSections />
 
       <CgxBacktop />
 

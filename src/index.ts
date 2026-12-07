@@ -25,27 +25,42 @@ import CgxCheckboxGroup from './components/checkbox/CheckboxGroup.vue'
 import CgxRadio from './components/radio/Radio.vue'
 import CgxRadioGroup from './components/radio/RadioGroup.vue'
 import CgxSelect from './components/select/Select.vue'
+import CgxAutocomplete from './components/autocomplete/Autocomplete.vue'
+import CgxDatePicker from './components/date-picker/DatePicker.vue'
 import CgxSlider from './components/slider/Slider.vue'
 import CgxRate from './components/rate/Rate.vue'
 import CgxSegmented from './components/segmented/Segmented.vue'
+import CgxUpload from './components/upload/Upload.vue'
 import CgxForm from './components/form/Form.vue'
 import CgxFormItem from './components/form/FormItem.vue'
 
 /* ---------- 数据展示 ---------- */
 import CgxProgress from './components/progress/Progress.vue'
 import CgxSkeleton from './components/skeleton/Skeleton.vue'
+import CgxSpin from './components/spin/Spin.vue'
 import CgxTimeline from './components/timeline/Timeline.vue'
 import CgxTimelineItem from './components/timeline/TimelineItem.vue'
 import CgxTable from './components/table/Table.vue'
+import CgxTree from './components/tree/Tree.vue'
+import CgxVirtualList from './components/virtual-list/VirtualList.vue'
 import CgxPagination from './components/pagination/Pagination.vue'
 import CgxStatistic from './components/statistic/Statistic.vue'
+import CgxCountdown from './components/countdown/Countdown.vue'
 import CgxDescriptions from './components/descriptions/Descriptions.vue'
 import CgxDescriptionsItem from './components/descriptions/DescriptionsItem.vue'
 import CgxWatermark from './components/watermark/Watermark.vue'
+import CgxCalendar from './components/calendar/Calendar.vue'
+import CgxCarousel from './components/carousel/Carousel.vue'
+import CgxCarouselItem from './components/carousel/CarouselItem.vue'
+import CgxImage from './components/image/Image.vue'
 
 /* ---------- 导航 ---------- */
 import CgxTabs from './components/tabs/Tabs.vue'
 import CgxTabPane from './components/tabs/TabPane.vue'
+import CgxMenu from './components/menu/Menu.vue'
+import CgxMenuItem from './components/menu/MenuItem.vue'
+import CgxSubMenu from './components/menu/SubMenu.vue'
+import CgxAnchor from './components/anchor/Anchor.vue'
 import CgxCollapse from './components/collapse/Collapse.vue'
 import CgxCollapseItem from './components/collapse/CollapseItem.vue'
 import CgxSteps from './components/steps/Steps.vue'
@@ -85,25 +100,40 @@ export {
   CgxRadio,
   CgxRadioGroup,
   CgxSelect,
+  CgxAutocomplete,
+  CgxDatePicker,
   CgxSlider,
   CgxRate,
   CgxSegmented,
+  CgxUpload,
   CgxForm,
   CgxFormItem,
   /* 数据展示 */
   CgxProgress,
   CgxSkeleton,
+  CgxSpin,
   CgxTimeline,
   CgxTimelineItem,
   CgxTable,
+  CgxTree,
+  CgxVirtualList,
   CgxPagination,
   CgxStatistic,
+  CgxCountdown,
   CgxDescriptions,
   CgxDescriptionsItem,
   CgxWatermark,
+  CgxCalendar,
+  CgxCarousel,
+  CgxCarouselItem,
+  CgxImage,
   /* 导航 */
   CgxTabs,
   CgxTabPane,
+  CgxMenu,
+  CgxMenuItem,
+  CgxSubMenu,
+  CgxAnchor,
   CgxCollapse,
   CgxCollapseItem,
   CgxSteps,
@@ -137,17 +167,24 @@ export type {
 export { dialog } from './components/dialog'
 export type { DialogApi, DialogOptions, DialogHandle } from './components/dialog'
 
+export { loading } from './components/loading'
+export type { LoadingHandle, LoadingOptions } from './components/loading'
+
 /* ---------- 组合式函数 ---------- */
 export * from './composables'
 
 /* ---------- 类型 ---------- */
 export type { SelectOption, SelectValue } from './components/select/types'
 export type { TableColumn, TableAlign, SortOrder } from './components/table/types'
+export type { TreeNode, FlatTreeNode, CheckState } from './components/tree/types'
 export type { DropdownItem } from './components/dropdown/types'
 export type { FormRule } from './components/form/context'
 export type { SegmentedOption, SegmentedValue } from './components/segmented/types'
 export type { SliderValue } from './components/slider/types'
 export type { StepStatus } from './components/steps/context'
+export type { AnchorItem } from './components/anchor/types'
+export type { AutocompleteItem } from './components/autocomplete/types'
+export type { UploadFile, UploadStatus, UploadRequestFn, UploadRequestOptions } from './components/upload/types'
 export type { IconName } from './components/icon/icons'
 export { ICONS } from './components/icon/icons'
 
@@ -172,23 +209,38 @@ const components = {
   CgxRadio,
   CgxRadioGroup,
   CgxSelect,
+  CgxAutocomplete,
+  CgxDatePicker,
   CgxSlider,
   CgxRate,
   CgxSegmented,
+  CgxUpload,
   CgxForm,
   CgxFormItem,
   CgxProgress,
   CgxSkeleton,
+  CgxSpin,
   CgxTimeline,
   CgxTimelineItem,
   CgxTable,
+  CgxTree,
+  CgxVirtualList,
   CgxPagination,
   CgxStatistic,
+  CgxCountdown,
   CgxDescriptions,
   CgxDescriptionsItem,
   CgxWatermark,
+  CgxCalendar,
+  CgxCarousel,
+  CgxCarouselItem,
+  CgxImage,
   CgxTabs,
   CgxTabPane,
+  CgxMenu,
+  CgxMenuItem,
+  CgxSubMenu,
+  CgxAnchor,
   CgxCollapse,
   CgxCollapseItem,
   CgxSteps,

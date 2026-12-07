@@ -3,16 +3,26 @@ import { ref } from 'vue'
 import {
   CgxAffix,
   CgxAlert,
+  CgxAnchor,
+  CgxAutocomplete,
   CgxBreadcrumb,
   CgxBreadcrumbItem,
   CgxButton,
+  CgxCalendar,
   CgxCard,
+  CgxCarousel,
+  CgxCarouselItem,
+  CgxCountdown,
+  CgxDatePicker,
   CgxDescriptions,
   CgxDescriptionsItem,
   CgxForm,
   CgxFormItem,
+  CgxImage,
   CgxInput,
   CgxInputNumber,
+  CgxMenu,
+  CgxMenuItem,
   CgxPopconfirm,
   CgxPopover,
   CgxRate,
@@ -20,12 +30,18 @@ import {
   CgxSegmented,
   CgxSelect,
   CgxSlider,
+  CgxSpin,
   CgxStatistic,
   CgxStep,
   CgxSteps,
+  CgxSubMenu,
   CgxTable,
+  CgxTree,
+  CgxUpload,
+  CgxVirtualList,
   CgxWatermark,
   type SliderValue,
+  type TreeNode,
 } from '../src/index'
 
 const seg = ref('a')
@@ -41,6 +57,22 @@ const columns = [
   { key: 'year', title: '年份', width: 100 },
 ]
 const data = Array.from({ length: 200 }, (_, i) => ({ name: `照片 ${i}`, year: 1990 + (i % 30) }))
+
+const tree: TreeNode[] = [
+  {
+    key: 'a',
+    label: '照片',
+    children: [
+      { key: 'a1', label: '夏天.jpg' },
+      { key: 'a2', label: '冬天.jpg' },
+    ],
+  },
+]
+const treeExpanded = ref<Array<string | number>>(['a'])
+const treeChecked = ref<Array<string | number>>(['a1'])
+const menuActive = ref('m1')
+const virtualItems = Array.from({ length: 500 }, (_, i) => `第 ${i + 1} 行`)
+const anchorItems = [{ href: 'sec-a', title: '区块 A' }]
 </script>
 
 <template>
@@ -103,5 +135,46 @@ const data = Array.from({ length: 200 }, (_, i) => ({ name: `照片 ${i}`, year:
       </CgxFormItem>
     </CgxForm>
     <CgxTable :columns="columns" :data="data" :height="300" row-key="name" stripe />
+
+    <CgxSpin :spinning="true" tip="加载中" />
+    <CgxSpin :spinning="false" wrapper>
+      <CgxCard title="包裹">内容</CgxCard>
+    </CgxSpin>
+
+    <CgxVirtualList :items="virtualItems" :item-height="40" :height="200">
+      <template #default="{ item }">{{ item }}</template>
+    </CgxVirtualList>
+
+    <CgxCountdown :duration="60000" format="HH:mm:ss" variant="card" />
+    <CgxCountdown :duration="60000" :units="['HH', 'mm', 'ss']" variant="simple" />
+
+    <CgxCarousel :height="200">
+      <CgxCarouselItem>一</CgxCarouselItem>
+      <CgxCarouselItem>二</CgxCarouselItem>
+    </CgxCarousel>
+
+    <CgxImage src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" :width="80" :height="60" preview />
+
+    <CgxTree
+      :data="tree"
+      checkable
+      v-model:expanded-keys="treeExpanded"
+      v-model:checked-keys="treeChecked"
+    />
+
+    <CgxCalendar :first-day-of-week="1" />
+    <CgxDatePicker />
+    <CgxAutocomplete :options="['老照片', '老街']" placeholder="搜索" />
+
+    <CgxMenu v-model="menuActive" :default-open-keys="['sub']">
+      <CgxMenuItem name="m1" icon="photo">照片</CgxMenuItem>
+      <CgxSubMenu name="sub" title="归档">
+        <CgxMenuItem name="m2">1993</CgxMenuItem>
+      </CgxSubMenu>
+    </CgxMenu>
+
+    <CgxAnchor :items="anchorItems" />
+
+    <CgxUpload drag multiple :limit="3" tip="提示" />
   </div>
 </template>

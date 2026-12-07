@@ -72,15 +72,15 @@ setTheme('lamp', someElement) // 只影响这个元素内部
 
 **基础**：Icon（40+ 内置线性图标）、Button、Space、Divider、Tag、Badge、Avatar、Card、Empty、Alert（三种视觉风格）、Result（含 404 / 403 / 500）
 
-**表单**：Input（textarea / autosize / 密码可见 / 字数统计）、InputNumber（长按连续加减 / 精度）、Switch、Checkbox / CheckboxGroup、Radio / RadioGroup（含按钮组）、Select（多选 / 搜索 / 分组 / 虚拟滚动）、Slider（单值 / 区间 / 竖向 / 刻度 / 气泡）、Rate（半星 / 分档文字）、Segmented、Form / FormItem（规则校验）
+**表单**：Input（textarea / autosize / 密码可见 / 字数统计）、InputNumber（长按连续加减 / 精度）、Switch、Checkbox / CheckboxGroup、Radio / RadioGroup（含按钮组）、Select（多选 / 搜索 / 分组 / 虚拟滚动）、Autocomplete（本地 + 远程防抖联想）、DatePicker、Slider（单值 / 区间 / 竖向 / 刻度 / 气泡）、Rate（半星 / 分档文字）、Segmented、Upload（拖拽 / 进度 / 重试）、Form / FormItem（规则校验）
 
-**数据展示**：Table（虚拟滚动 / 排序 / 自定义单元格）、Pagination、Progress（线型 / 环形 / 不确定态）、Skeleton、Timeline / TimelineItem、Statistic（数字滚动动画）、Descriptions / DescriptionsItem、Watermark（canvas 生成，纯 CSS 平铺）
+**数据展示**：Table（虚拟滚动 / 排序 / 自定义单元格）、Tree（勾选联动 / 半选 / 虚拟滚动）、VirtualList（定高虚拟列表 + 无限加载）、Pagination、Progress（线型 / 环形 / 不确定态）、Skeleton、Spin（四种指示器 / 包裹遮罩 / 全屏）、Timeline / TimelineItem、Statistic（数字滚动动画）、Countdown（目标时间 / 剩余时长）、Calendar、Carousel / CarouselItem（slide / fade）、Image（缩放 / 旋转 / 多图预览）、Descriptions / DescriptionsItem、Watermark（canvas 生成，纯 CSS 平铺）
 
-**导航**：Tabs / TabPane（line / card / segment，四个方向）、Collapse / CollapseItem（手风琴）、Steps / Step（横向 / 纵向 / 可点击）、Breadcrumb / BreadcrumbItem、Affix（固钉）、Backtop（带滚动进度环）
+**导航**：Tabs / TabPane（line / card / segment，四个方向）、Menu / SubMenu / MenuItem（纵向 / 横向 / 折叠 / 手风琴）、Anchor（滚动高亮 / 吸顶）、Collapse / CollapseItem（手风琴）、Steps / Step（横向 / 纵向 / 可点击）、Breadcrumb / BreadcrumbItem、Affix（固钉）、Backtop（带滚动进度环）
 
 **弹层**：Modal、Drawer（四个方向）、Tooltip（自动翻转）、Popover（hover / click / focus）、Popconfirm、Dropdown
 
-**命令式 API**：message、notification（四角弹出）、dialog（confirm / alert / prompt，返回 Promise）
+**命令式 API**：message、notification（四角弹出）、dialog（confirm / alert / prompt，返回 Promise）、loading（全屏 / 自动关闭）
 
 ### 几个常用片段
 
@@ -178,16 +178,79 @@ await dialog.confirm({ title: '提交？', beforeConfirm: () => api.submit() })
 </CgxPopconfirm>
 ```
 
+```vue
+<!-- 树：父子联动勾选，2000 节点自动虚拟滚动 -->
+<CgxTree
+  :data="tree"
+  checkable
+  :height="320"
+  v-model:expanded-keys="expanded"
+  v-model:checked-keys="checked"
+  v-model:selected-key="selected"
+  @check="(keys, node, isChecked) => {}"
+/>
+```
+
+```vue
+<!-- 虚拟列表：10000 条只渲染视口内十几行，滚到底自动 load-more -->
+<CgxVirtualList
+  :items="rows"
+  :item-height="56"
+  :height="360"
+  :has-more="hasMore"
+  @load-more="fetchNextPage"
+>
+  <template #default="{ item, index }">
+    {{ index }} · {{ item.title }}
+  </template>
+</CgxVirtualList>
+```
+
+```ts
+// 全屏加载：拿 handle 手动关，或者用 duration 自动关
+const l = loading('正在冲洗底片…')
+await developFilm()
+l.close()
+
+loading.auto(1200, { tip: '保存中', variant: 'dots' })
+loading.closeAll()
+```
+
+```vue
+<!-- 日期 + 联想：都是浮层，都支持键盘与清空 -->
+<CgxDatePicker v-model="day" format="YYYY 年 MM 月 DD 日" :max-date="new Date()" />
+<CgxCalendar v-model="day" :first-day-of-week="1" :disabled-date="(d) => d.getDay() === 0" />
+
+<CgxAutocomplete v-model="kw" :options="history" placeholder="本地联想" />
+<CgxAutocomplete :fetch="searchApi" placeholder="远程联想（防抖 260ms，自动丢弃过期响应）" />
+```
+
+```vue
+<!-- 上传：不传 action 就只收集文件，交给外部处理 -->
+<CgxUpload
+  drag
+  multiple
+  :limit="5"
+  :max-size="10"
+  accept="image/*"
+  action="/api/upload"
+  :headers="{ Authorization: token }"
+  @change="onChange"
+  @success="(res, file) => {}"
+  @error="(err, file) => {}"
+/>
+```
+
 ---
 
 ## 性能是怎么做的
 
-1. **固定行高虚拟滚动**（`useVirtualList`）：可见区间 O(1) 算出来，不做二分、不累计前缀和；`Table` 与 `Select` 共用同一套逻辑。
+1. **固定行高虚拟滚动**（`useVirtualList`）：可见区间 O(1) 算出来，不做二分、不累计前缀和；`Table`、`Select`、`Tree`、`VirtualList` 共用同一套逻辑。
 2. **rAF 合帧**（`rafThrottle`）：滚动 / resize 回调一帧最多执行一次。
 3. **不读 offsetHeight**：容器高度用 `ResizeObserver` 观察，避免强制同步布局。
 4. **CSS 变量换肤**：切主题只改一个 attribute，不碰组件树。
 5. **零运行时依赖**：浮层定位（`useFloating`）自己实现，没有 popper.js / floating-ui。
-6. **虚拟滚动默认值合理**：`Table` 超过 60 行、`Select` 超过 40 条才启用，小数据量走普通渲染，没有额外开销。
+6. **虚拟滚动默认值合理**：`Table` 超过 60 行、`Select` 超过 40 条、`Tree` 超过 80 节点才启用，小数据量走普通渲染，没有额外开销。
 7. **`prefers-reduced-motion`**：所有动效在系统要求减少动效时自动退化为 1ms。
 
 ## 可访问性
@@ -213,7 +276,7 @@ npm run smoke              # SSR 渲染冒烟测试（全部组件跑一遍 rend
 
 ```
 src/
-├─ index.ts                 库入口：组件、composables、message / notification / dialog、install
+├─ index.ts                 库入口：组件、composables、message / notification / dialog / loading、install
 ├─ styles/
 │  ├─ tokens.css            设计令牌 + 三套主题
 │  ├─ base.css              归一化、颗粒 / 暗角 / 滚动条
@@ -236,8 +299,9 @@ scripts/                    SSR 冒烟测试（smoke.ts + SmokeApp.vue）
 ## 已知限制
 
 - 用到 CSS `color-mix()`，Safari < 16.2 会掉色。
-- 虚拟滚动要求固定行高；`Table` 只在给了 `height` / `maxHeight` 时启用（否则量不到可视区高度）。
+- 虚拟滚动要求固定行高；`Table` 只在给了 `height` / `maxHeight` 时启用（否则量不到可视区高度），`Tree` 只在给了 `height` 时启用。
 - `Table` 暂不支持固定列与多选列（`fixed` 字段已预留）。
+- `DatePicker` 只做单选日期，未实现日期区间与时间选择；`Upload` 需要外部提供 `action` 或 `httpRequest`。
 - 演示站会加载 Google Fonts 的 Noto Serif SC，离线时回退到系统衬线字体。
 
 ## License
