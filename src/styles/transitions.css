@@ -1,0 +1,117 @@
+/* =========================================================================
+ * cgx-ui · 过渡动画
+ * 共同气质：轻、慢、有一点胶片感
+ * ========================================================================= */
+
+/* 淡入淡出 */
+.cgx-fade-enter-active,
+.cgx-fade-leave-active {
+  transition: opacity var(--cgx-duration) var(--cgx-ease);
+}
+.cgx-fade-enter-from,
+.cgx-fade-leave-to {
+  opacity: 0;
+}
+
+/* 缩放淡入（弹窗、下拉） */
+.cgx-zoom-enter-active,
+.cgx-zoom-leave-active {
+  transition: opacity var(--cgx-duration) var(--cgx-ease),
+    transform var(--cgx-duration) var(--cgx-ease-out);
+}
+.cgx-zoom-enter-from,
+.cgx-zoom-leave-to {
+  opacity: 0;
+  transform: scale(0.94) translateY(-4px);
+}
+
+/* 从下方浮起（对话框） */
+.cgx-rise-enter-active,
+.cgx-rise-leave-active {
+  transition: opacity var(--cgx-duration) var(--cgx-ease),
+    transform var(--cgx-duration) var(--cgx-ease-out);
+}
+.cgx-rise-enter-from,
+.cgx-rise-leave-to {
+  opacity: 0;
+  transform: translateY(16px) scale(0.98);
+}
+
+/* 抽屉 */
+.cgx-slide-right-enter-active,
+.cgx-slide-right-leave-active,
+.cgx-slide-left-enter-active,
+.cgx-slide-left-leave-active,
+.cgx-slide-up-enter-active,
+.cgx-slide-up-leave-active,
+.cgx-slide-down-enter-active,
+.cgx-slide-down-leave-active {
+  transition: transform var(--cgx-duration-slow) var(--cgx-ease-out),
+    opacity var(--cgx-duration-slow) var(--cgx-ease-out);
+}
+.cgx-slide-right-enter-from,
+.cgx-slide-right-leave-to {
+  transform: translateX(100%);
+  opacity: 0.6;
+}
+.cgx-slide-left-enter-from,
+.cgx-slide-left-leave-to {
+  transform: translateX(-100%);
+  opacity: 0.6;
+}
+.cgx-slide-up-enter-from,
+.cgx-slide-up-leave-to {
+  transform: translateY(100%);
+  opacity: 0.6;
+}
+.cgx-slide-down-enter-from,
+.cgx-slide-down-leave-to {
+  transform: translateY(-100%);
+  opacity: 0.6;
+}
+
+/* 折叠展开（高度由 JS 变量驱动） */
+.cgx-collapse-enter-active,
+.cgx-collapse-leave-active {
+  transition: height var(--cgx-duration) var(--cgx-ease), opacity var(--cgx-duration) var(--cgx-ease);
+  overflow: hidden;
+}
+
+/* 消息条从右侧滑入 */
+.cgx-message-enter-active,
+.cgx-message-leave-active {
+  transition: opacity var(--cgx-duration) var(--cgx-ease),
+    transform var(--cgx-duration) var(--cgx-ease-out);
+}
+.cgx-message-enter-from,
+.cgx-message-leave-to {
+  opacity: 0;
+  transform: translateX(24px);
+}
+.cgx-message-move {
+  transition: transform var(--cgx-duration) var(--cgx-ease);
+}
+
+/* 尊重系统的减少动效偏好 */
+@media (prefers-reduced-motion: reduce) {
+  .cgx-fade-enter-active,
+  .cgx-fade-leave-active,
+  .cgx-zoom-enter-active,
+  .cgx-zoom-leave-active,
+  .cgx-rise-enter-active,
+  .cgx-rise-leave-active,
+  .cgx-slide-right-enter-active,
+  .cgx-slide-right-leave-active,
+  .cgx-slide-left-enter-active,
+  .cgx-slide-left-leave-active,
+  .cgx-slide-up-enter-active,
+  .cgx-slide-up-leave-active,
+  .cgx-slide-down-enter-active,
+  .cgx-slide-down-leave-active,
+  .cgx-collapse-enter-active,
+  .cgx-collapse-leave-active,
+  .cgx-message-enter-active,
+  .cgx-message-leave-active {
+    transition-duration: 1ms !important;
+  }
+}

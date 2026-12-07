@@ -1,2 +1,245 @@
 # cgx-ui
 
+一套为「**逝去的美好**」而作的 Vue 3 组件库。
+
+旧相册的泛黄、暮色里的灰蓝、深夜台灯下的暖黄 —— 三个主题，一套组件。
+慢一点的动效、暖一点的配色，但性能上一点也不含糊：**零第三方运行时依赖，50 个组件，JS 41.5 KB gzip / CSS 14.7 KB gzip**。
+
+```bash
+npm install cgx-ui
+```
+
+```ts
+import { createApp } from 'vue'
+import CgxUI from 'cgx-ui'
+import 'cgx-ui/style.css'
+
+createApp(App).use(CgxUI).mount('#app')
+```
+
+按需引入（推荐，靠 tree-shaking 只打包用到的组件）：
+
+```ts
+import { CgxButton, CgxTable, message, useTheme } from 'cgx-ui'
+import 'cgx-ui/style.css'
+```
+
+---
+
+## 主题
+
+切换主题只需要改 `<html>` 上的一个属性，**不会触发任何组件重渲染** —— 所有颜色、圆角、阴影、动效都是 CSS 变量。
+
+```ts
+import { setTheme, initTheme, useTheme } from 'cgx-ui'
+
+initTheme()          // 应用启动时把上次选的主题刷上去
+setTheme('lamp')     // 'album' | 'dusk' | 'lamp'
+```
+
+| 主题 | `data-cgx-theme` | 气质 |
+| --- | --- | --- |
+| 旧相册 | `album`（默认） | 泛黄的纸、褪色的朱砂、旧墨绿 |
+| 暮色 | `dusk` | 雨后黄昏、灰蓝与旧紫 |
+| 夜灯 | `lamp` | 深夜台灯下的暖黄与旧木（深色） |
+
+也可以做局部主题（嵌套作用域）：
+
+```ts
+setTheme('lamp', someElement) // 只影响这个元素内部
+```
+
+主要设计令牌（全部可在自己的 CSS 里覆盖）：
+
+```css
+--cgx-color-bg / --cgx-color-surface / --cgx-color-surface-2
+--cgx-color-text / --cgx-color-text-2 / --cgx-color-text-3
+--cgx-color-primary / -success / -warning / -danger / -info / -accent
+--cgx-color-border / --cgx-color-border-strong
+--cgx-radius-sm|md|lg|full
+--cgx-control-height-sm|md|lg
+--cgx-duration-fast|(default)|slow
+--cgx-ease / --cgx-ease-out
+--cgx-font-display / --cgx-font-body / --cgx-font-mono
+--cgx-shadow-xs|sm|md|lg
+```
+
+三个质感工具类：`cgx-grain`（纸颗粒）、`cgx-vignette`（暗角）、`cgx-scroll`（细暖滚动条）。
+
+---
+
+## 组件
+
+**基础**：Icon（40+ 内置线性图标）、Button、Space、Divider、Tag、Badge、Avatar、Card、Empty、Alert（三种视觉风格）、Result（含 404 / 403 / 500）
+
+**表单**：Input（textarea / autosize / 密码可见 / 字数统计）、InputNumber（长按连续加减 / 精度）、Switch、Checkbox / CheckboxGroup、Radio / RadioGroup（含按钮组）、Select（多选 / 搜索 / 分组 / 虚拟滚动）、Slider（单值 / 区间 / 竖向 / 刻度 / 气泡）、Rate（半星 / 分档文字）、Segmented、Form / FormItem（规则校验）
+
+**数据展示**：Table（虚拟滚动 / 排序 / 自定义单元格）、Pagination、Progress（线型 / 环形 / 不确定态）、Skeleton、Timeline / TimelineItem、Statistic（数字滚动动画）、Descriptions / DescriptionsItem、Watermark（canvas 生成，纯 CSS 平铺）
+
+**导航**：Tabs / TabPane（line / card / segment，四个方向）、Collapse / CollapseItem（手风琴）、Steps / Step（横向 / 纵向 / 可点击）、Breadcrumb / BreadcrumbItem、Affix（固钉）、Backtop（带滚动进度环）
+
+**弹层**：Modal、Drawer（四个方向）、Tooltip（自动翻转）、Popover（hover / click / focus）、Popconfirm、Dropdown
+
+**命令式 API**：message、notification（四角弹出）、dialog（confirm / alert / prompt，返回 Promise）
+
+### 几个常用片段
+
+```vue
+<!-- 表格：2000 行只渲染可视区的十几行 -->
+<CgxTable
+  :columns="columns"
+  :data="rows"
+  row-key="id"
+  :height="420"
+  stripe
+  @row-click="onRowClick"
+>
+  <template #cell-year="{ value }">
+    <CgxTag size="sm" plain>{{ value }}</CgxTag>
+  </template>
+</CgxTable>
+```
+
+```vue
+<!-- 表单校验 -->
+<CgxForm ref="formRef" :model="form" :rules="rules" label-width="88">
+  <CgxFormItem label="邮箱" prop="mail">
+    <CgxInput v-model="form.mail" />
+  </CgxFormItem>
+</CgxForm>
+
+<script setup>
+const rules = {
+  mail: [
+    { required: true, message: '留个邮箱吧' },
+    { type: 'email', message: '邮箱格式不太对' },
+  ],
+}
+const ok = await formRef.value.validate()
+</script>
+```
+
+```ts
+// 命令式消息：第二个参数可以是毫秒数，也可以是选项对象
+message.success('保存成功')
+message.info('正在整理…', 4000)
+message({ message: '可以手动关闭这条', type: 'info', duration: 0, closable: true })
+message.closeAll()
+
+// 通知：可指定四个角落，支持标题 + 正文
+notification.success({
+  title: '收藏成功',
+  description: '放进了「旧相册」这个文件夹。',
+  position: 'topRight', // topRight | topLeft | bottomRight | bottomLeft
+})
+notification({ title: '普通通知', type: 'info', duration: 0, onClick: () => {} })
+notification.closeAll()
+
+// 对话框：返回 Promise，可以直接 await
+if (await dialog.confirm({ title: '真的要清空吗？', content: '清空之后就找不回来了。' })) {
+  message.success('已经清空')
+}
+
+await dialog.alert('只是一个提示')
+
+const name = await dialog.prompt({
+  title: '给这张照片起个名字',
+  input: {
+    defaultValue: '外婆家门口',
+    validator: (v) => (v.trim() ? true : '名字不能是空的'), // 返回字符串即显示错误
+  },
+})
+if (name === null) {
+  // 用户点了取消
+}
+
+// 异步确认：beforeConfirm 返回 Promise 期间确认按钮自动 loading，返回 false 不关闭
+await dialog.confirm({ title: '提交？', beforeConfirm: () => api.submit() })
+```
+
+```vue
+<!-- 滑块 / 评分 / 数字输入 -->
+<CgxSlider v-model="volume" :marks="{ 0: '静', 50: '中', 100: '满' }" />
+<CgxSlider v-model="span" range show-stops />
+<CgxRate v-model="score" allow-half show-text :texts="['差', '一般', '还行', '不错', '很好']" />
+<CgxInputNumber v-model="count" :min="1" :max="99" suffix="张" />
+
+<!-- 气泡确认：danger 红色确认按钮 + 异步 loading -->
+<CgxPopconfirm
+  title="要丢掉这张照片吗？"
+  description="丢掉之后就真的没有了。"
+  type="danger"
+  :loading="deleting"
+  @confirm="remove"
+>
+  <template #reference>
+    <CgxButton type="danger" plain>删除</CgxButton>
+  </template>
+</CgxPopconfirm>
+```
+
+---
+
+## 性能是怎么做的
+
+1. **固定行高虚拟滚动**（`useVirtualList`）：可见区间 O(1) 算出来，不做二分、不累计前缀和；`Table` 与 `Select` 共用同一套逻辑。
+2. **rAF 合帧**（`rafThrottle`）：滚动 / resize 回调一帧最多执行一次。
+3. **不读 offsetHeight**：容器高度用 `ResizeObserver` 观察，避免强制同步布局。
+4. **CSS 变量换肤**：切主题只改一个 attribute，不碰组件树。
+5. **零运行时依赖**：浮层定位（`useFloating`）自己实现，没有 popper.js / floating-ui。
+6. **虚拟滚动默认值合理**：`Table` 超过 60 行、`Select` 超过 40 条才启用，小数据量走普通渲染，没有额外开销。
+7. **`prefers-reduced-motion`**：所有动效在系统要求减少动效时自动退化为 1ms。
+
+## 可访问性
+
+- 键盘可达：`Select` 支持 ↑ ↓ Enter Esc Backspace，`Tabs` 用 `role="tablist"` + `aria-selected`，`Table` 表头有 `aria-sort`。
+- 弹层：打开时锁定页面滚动（并补滚动条宽度避免跳动）、Esc 关闭、关闭后焦点归还给触发元素。
+- 焦点环只在 `:focus-visible` 时出现，鼠标点击不打扰。
+
+---
+
+## 本地开发
+
+```bash
+npm install
+npm run dev                # 演示站 http://localhost:5173
+npm run typecheck          # vue-tsc 类型检查
+npm run build              # 构建库到 dist/
+npm run build:playground   # 构建演示站到 dist-playground/
+npm run smoke              # SSR 渲染冒烟测试（全部组件跑一遍 renderToString）
+```
+
+目录结构：
+
+```
+src/
+├─ index.ts                 库入口：组件、composables、message / notification / dialog、install
+├─ styles/
+│  ├─ tokens.css            设计令牌 + 三套主题
+│  ├─ base.css              归一化、颗粒 / 暗角 / 滚动条
+│  └─ transitions.css       所有过渡动画
+├─ composables/
+│  ├─ use-namespace.ts      BEM class 助手
+│  ├─ use-virtual-list.ts   定高虚拟滚动
+│  ├─ use-floating.ts       浮层定位 + 自动翻转
+│  ├─ use-overlay.ts        滚动锁定 / Esc / 焦点归还
+│  ├─ use-click-outside.ts
+│  ├─ use-event-listener.ts
+│  ├─ use-resize-observer.ts
+│  └─ use-theme.ts          主题切换与持久化
+├─ utils/                   cx / addUnit / rafThrottle / withInstall
+└─ components/              每个组件一个目录
+playground/                 演示站
+scripts/                    SSR 冒烟测试（smoke.ts + SmokeApp.vue）
+```
+
+## 已知限制
+
+- 用到 CSS `color-mix()`，Safari < 16.2 会掉色。
+- 虚拟滚动要求固定行高；`Table` 只在给了 `height` / `maxHeight` 时启用（否则量不到可视区高度）。
+- `Table` 暂不支持固定列与多选列（`fixed` 字段已预留）。
+- 演示站会加载 Google Fonts 的 Noto Serif SC，离线时回退到系统衬线字体。
+
+## License
+
+MIT

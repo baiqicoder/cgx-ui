@@ -141,3 +141,15 @@ dist
 .yarn/install-state.gz
 .pnp.*
 
+
+dist-playground
+.vite
+*.local
+
+
+# cgx-ui
+dist-playground/
+.smoke/
+dom.html
+dom.err
+dts-errors.txt

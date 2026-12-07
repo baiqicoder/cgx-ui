@@ -1,0 +1,53 @@
+/* =========================================================================
+ * 命令式对话框的附加样式（复用 Modal 的按钮样式）
+ * ========================================================================= */
+
+.cgx-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cgx-space-3);
+}
+
+.cgx-dialog__text {
+  margin: 0;
+  font-size: var(--cgx-font-size-md);
+  line-height: var(--cgx-line-height);
+  color: var(--cgx-color-text-2);
+}
+
+.cgx-dialog__input {
+  width: 100%;
+  height: var(--cgx-control-height-md);
+  padding: 0 10px;
+  font-family: var(--cgx-font-body);
+  font-size: var(--cgx-font-size-md);
+  color: var(--cgx-color-text);
+  background: var(--cgx-color-surface);
+  border: 1px solid var(--cgx-color-border);
+  border-radius: var(--cgx-radius-md);
+  outline: none;
+  transition: border-color var(--cgx-duration-fast) var(--cgx-ease),
+    box-shadow var(--cgx-duration-fast) var(--cgx-ease);
+}
+
+.cgx-dialog__input:focus {
+  border-color: var(--cgx-color-primary);
+  box-shadow: 0 0 0 var(--cgx-focus-ring-width) var(--cgx-color-primary-soft);
+}
+
+.cgx-dialog__input--error {
+  border-color: var(--cgx-color-danger);
+}
+
+.cgx-dialog__error {
+  margin: 0;
+  font-size: var(--cgx-font-size-xs);
+  color: var(--cgx-color-danger);
+}
+
+.cgx-dialog__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--cgx-space-2);
+}

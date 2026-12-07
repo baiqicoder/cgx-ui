@@ -1,0 +1,202 @@
+/* =========================================================================
+ * cgx-ui · 设计令牌
+ * 主题：「逝去的美好」——旧相册 / 暮色 / 夜灯
+ * 所有可调项都是 CSS 变量，切换主题 = 换一个 data-cgx-theme
+ * ========================================================================= */
+
+:root {
+  /* ---- 排版 ---- */
+  --cgx-font-display: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'SimSun', Georgia, serif;
+  --cgx-font-body: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', ui-sans-serif, system-ui,
+    sans-serif;
+  --cgx-font-mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+
+  --cgx-font-size-xs: 12px;
+  --cgx-font-size-sm: 13px;
+  --cgx-font-size-md: 14px;
+  --cgx-font-size-lg: 16px;
+  --cgx-font-size-xl: 20px;
+  --cgx-font-size-2xl: 26px;
+  --cgx-line-height: 1.6;
+
+  /* ---- 尺寸 ---- */
+  --cgx-radius-sm: 4px;
+  --cgx-radius-md: 8px;
+  --cgx-radius-lg: 14px;
+  --cgx-radius-full: 999px;
+
+  --cgx-control-height-sm: 28px;
+  --cgx-control-height-md: 36px;
+  --cgx-control-height-lg: 44px;
+
+  --cgx-space-1: 4px;
+  --cgx-space-2: 8px;
+  --cgx-space-3: 12px;
+  --cgx-space-4: 16px;
+  --cgx-space-5: 24px;
+  --cgx-space-6: 32px;
+
+  /* ---- 动效：慢一点，像旧胶片 ---- */
+  --cgx-duration-fast: 140ms;
+  --cgx-duration: 240ms;
+  --cgx-duration-slow: 380ms;
+  --cgx-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --cgx-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* ---- 层级 ---- */
+  --cgx-z-dropdown: 1000;
+  --cgx-z-modal: 1100;
+  --cgx-z-message: 1200;
+
+  /* ---- 组件级可覆盖项 ---- */
+  --cgx-button-font-weight: 500;
+  --cgx-focus-ring-width: 3px;
+}
+
+/* =========================================================================
+ * 主题一 · 旧相册（默认）：泛黄的纸、褪色的朱砂、旧墨绿
+ * ========================================================================= */
+:root,
+[data-cgx-theme='album'] {
+  color-scheme: light;
+
+  --cgx-color-bg: #f4eee1;
+  --cgx-color-bg-soft: #ece2d0;
+  --cgx-color-surface: #fffdf6;
+  --cgx-color-surface-2: #faf4e8;
+  --cgx-color-surface-hover: #f5ecdd;
+  --cgx-color-surface-active: #efe3d1;
+
+  --cgx-color-border: #e2d7c3;
+  --cgx-color-border-strong: #cbbda2;
+
+  --cgx-color-text: #3a332c;
+  --cgx-color-text-2: #6d6355;
+  --cgx-color-text-3: #9c9184;
+  --cgx-color-text-inverse: #fffdf6;
+
+  --cgx-color-primary: #8c4a3f;
+  --cgx-color-primary-hover: #a05a4d;
+  --cgx-color-primary-active: #743a31;
+  --cgx-color-primary-soft: rgba(140, 74, 63, 0.1);
+  --cgx-color-primary-border: rgba(140, 74, 63, 0.32);
+
+  --cgx-color-success: #55705a;
+  --cgx-color-success-soft: rgba(85, 112, 90, 0.12);
+  --cgx-color-warning: #b1842f;
+  --cgx-color-warning-soft: rgba(177, 132, 47, 0.14);
+  --cgx-color-danger: #b23a2b;
+  --cgx-color-danger-soft: rgba(178, 58, 43, 0.12);
+  --cgx-color-info: #6b8299;
+  --cgx-color-info-soft: rgba(107, 130, 153, 0.14);
+  --cgx-color-accent: #c9a227;
+
+  --cgx-color-mask: rgba(58, 46, 33, 0.42);
+
+  --cgx-shadow-xs: 0 1px 2px rgba(78, 60, 40, 0.06);
+  --cgx-shadow-sm: 0 2px 8px rgba(78, 60, 40, 0.08);
+  --cgx-shadow-md: 0 10px 26px -8px rgba(78, 60, 40, 0.18), 0 2px 6px rgba(78, 60, 40, 0.06);
+  --cgx-shadow-lg: 0 26px 64px -16px rgba(64, 48, 32, 0.28), 0 8px 20px -10px rgba(64, 48, 32, 0.14);
+  --cgx-shadow-inset: inset 0 1px 2px rgba(78, 60, 40, 0.07);
+
+  --cgx-grain-opacity: 0.32;
+  --cgx-grain-blend: multiply;
+}
+
+/* =========================================================================
+ * 主题二 · 暮色：雨后黄昏、灰蓝与旧紫
+ * ========================================================================= */
+[data-cgx-theme='dusk'] {
+  color-scheme: light;
+
+  --cgx-color-bg: #eceef3;
+  --cgx-color-bg-soft: #e0e4ec;
+  --cgx-color-surface: #fdfdff;
+  --cgx-color-surface-2: #f4f5fa;
+  --cgx-color-surface-hover: #eceef7;
+  --cgx-color-surface-active: #e2e5f1;
+
+  --cgx-color-border: #d8dce8;
+  --cgx-color-border-strong: #bcc2d4;
+
+  --cgx-color-text: #2f3240;
+  --cgx-color-text-2: #5f6579;
+  --cgx-color-text-3: #9297a8;
+  --cgx-color-text-inverse: #fdfdff;
+
+  --cgx-color-primary: #55658c;
+  --cgx-color-primary-hover: #65779f;
+  --cgx-color-primary-active: #455371;
+  --cgx-color-primary-soft: rgba(85, 101, 140, 0.1);
+  --cgx-color-primary-border: rgba(85, 101, 140, 0.3);
+
+  --cgx-color-success: #4f7a6d;
+  --cgx-color-success-soft: rgba(79, 122, 109, 0.12);
+  --cgx-color-warning: #b1832f;
+  --cgx-color-warning-soft: rgba(177, 131, 47, 0.14);
+  --cgx-color-danger: #a8434c;
+  --cgx-color-danger-soft: rgba(168, 67, 76, 0.12);
+  --cgx-color-info: #5c7d99;
+  --cgx-color-info-soft: rgba(92, 125, 153, 0.14);
+  --cgx-color-accent: #8e7bb5;
+
+  --cgx-color-mask: rgba(38, 42, 56, 0.44);
+
+  --cgx-shadow-xs: 0 1px 2px rgba(50, 56, 76, 0.06);
+  --cgx-shadow-sm: 0 2px 8px rgba(50, 56, 76, 0.08);
+  --cgx-shadow-md: 0 10px 26px -8px rgba(50, 56, 76, 0.2), 0 2px 6px rgba(50, 56, 76, 0.06);
+  --cgx-shadow-lg: 0 26px 64px -16px rgba(38, 42, 56, 0.3), 0 8px 20px -10px rgba(38, 42, 56, 0.16);
+  --cgx-shadow-inset: inset 0 1px 2px rgba(50, 56, 76, 0.07);
+
+  --cgx-grain-opacity: 0.2;
+  --cgx-grain-blend: soft-light;
+}
+
+/* =========================================================================
+ * 主题三 · 夜灯：深夜台灯下的暖黄与旧木
+ * ========================================================================= */
+[data-cgx-theme='lamp'] {
+  color-scheme: dark;
+
+  --cgx-color-bg: #17140f;
+  --cgx-color-bg-soft: #1e1a14;
+  --cgx-color-surface: #221d16;
+  --cgx-color-surface-2: #292319;
+  --cgx-color-surface-hover: #2f281d;
+  --cgx-color-surface-active: #372e21;
+
+  --cgx-color-border: #3a3125;
+  --cgx-color-border-strong: #4e4331;
+
+  --cgx-color-text: #e9dfcb;
+  --cgx-color-text-2: #b3a68c;
+  --cgx-color-text-3: #857a66;
+  --cgx-color-text-inverse: #1a160f;
+
+  --cgx-color-primary: #d19a6a;
+  --cgx-color-primary-hover: #e0ac7d;
+  --cgx-color-primary-active: #b98456;
+  --cgx-color-primary-soft: rgba(209, 154, 106, 0.14);
+  --cgx-color-primary-border: rgba(209, 154, 106, 0.36);
+
+  --cgx-color-success: #86a882;
+  --cgx-color-success-soft: rgba(134, 168, 130, 0.16);
+  --cgx-color-warning: #d9b25c;
+  --cgx-color-warning-soft: rgba(217, 178, 92, 0.16);
+  --cgx-color-danger: #d4735f;
+  --cgx-color-danger-soft: rgba(212, 115, 95, 0.16);
+  --cgx-color-info: #8ba8c0;
+  --cgx-color-info-soft: rgba(139, 168, 192, 0.16);
+  --cgx-color-accent: #d9c07a;
+
+  --cgx-color-mask: rgba(8, 6, 4, 0.66);
+
+  --cgx-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --cgx-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.45);
+  --cgx-shadow-md: 0 12px 30px -10px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.4);
+  --cgx-shadow-lg: 0 30px 70px -18px rgba(0, 0, 0, 0.75), 0 10px 24px -12px rgba(0, 0, 0, 0.5);
+  --cgx-shadow-inset: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+
+  --cgx-grain-opacity: 0.22;
+  --cgx-grain-blend: overlay;
+}
