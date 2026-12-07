@@ -89,13 +89,15 @@ setTheme('lamp', someElement) // 只影响这个元素内部
 ### 几个常用片段
 
 ```vue
-<!-- 表格：2000 行只渲染可视区的十几行 -->
+<!-- 表格：2000 行只渲染可视区的十几行，带多选列 -->
 <CgxTable
   :columns="columns"
   :data="rows"
   row-key="id"
   :height="420"
   stripe
+  selectable
+  @selection-change="onSelectionChange"
   @row-click="onRowClick"
 >
   <template #cell-year="{ value }">
@@ -409,10 +411,10 @@ scripts/                    SSR 冒烟测试（smoke.ts + SmokeApp.vue）
 
 - 用到 CSS `color-mix()`，Safari < 16.2 会掉色。
 - 虚拟滚动要求固定行高；`Table` 只在给了 `height` / `maxHeight` 时启用（否则量不到可视区高度），`Tree` 只在给了 `height` 时启用。
-- `Table` 固定列（`fixed: 'left' | 'right'`）需要给该列 `width`，否则用 `minWidth` / `minColumnWidth` 兜底；列宽拖拽需显式开启 `resizable`；多选列仍未支持。
+- `Table` 固定列（`fixed: 'left' | 'right'`）需要给该列 `width`，否则用 `minWidth` / `minColumnWidth` 兜底；列宽拖拽需显式开启 `resizable`。多选列用 `selectable` 开启（建议同时给 `row-key`），支持 `v-model:selected-keys` 受控、`selection-change(keys, rows)` 事件和 `clearSelection()` 方法；暂不支持行禁用选择。
 - `DatePicker` 只做单选日期，未实现日期区间与时间选择；`Upload` 需要外部提供 `action` 或 `httpRequest`。
 - `Cascader` 没有做父子关联（父级勾选不会带上子级），也没有开启列虚拟滚动；单列超过 200 条时建议先过滤。
-- `ColorPicker` 只支持 `#rrggbb`，未实现透明度（alpha）与吸管（EyeDropper）接口。
+- `ColorPicker` 默认只支持 `#rrggbb`；加 `show-alpha` 后值为 `#rrggbbaa`（面板里多一条透明度滑块）。未实现吸管（EyeDropper）接口。
 - `Splitter` 只支持相邻两块之间的拖拽，没有嵌套 `Splitter` 的自动计算。
 - `Tour` 的步骤跳转不会自动滚动目标元素到视口内（只会在滚动时重新定位）。
 - `TimePicker` 是“列选择 + 确定”式，不支持直接在输入框里敲时间。

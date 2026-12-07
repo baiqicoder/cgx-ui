@@ -29,6 +29,24 @@ export function hexToRgb(hex: string): Rgb | null {
 export const rgbToHex = ({ r, g, b }: Rgb): string =>
   `#${[r, g, b].map((v) => clamp255(v).toString(16).padStart(2, '0')).join('')}`
 
+/** 0-1 的透明度 → 两位十六进制 */
+export const alphaToHex = (alpha: number): string =>
+  clamp255(Math.min(1, Math.max(0, alpha)) * 255)
+    .toString(16)
+    .padStart(2, '0')
+
+/** 取 #rrggbbaa 里的透明度（0-1），没有 alpha 段时返回 1 */
+export function hexToAlpha(hex: string): number {
+  const h = hex.trim().replace(/^#/, '')
+  if (h.length !== 8) return 1
+  const a = parseInt(h.slice(6, 8), 16)
+  return Number.isNaN(a) ? 1 : Math.round((a / 255) * 100) / 100
+}
+
+/** 给 #rrggbb 拼上透明度，得到 #rrggbbaa */
+export const withAlpha = (hex: string, alpha: number): string =>
+  `${hex.trim().slice(0, 7).toLowerCase()}${alphaToHex(alpha)}`
+
 export function rgbToHsv({ r, g, b }: Rgb): Hsv {
   const rr = r / 255
   const gg = g / 255

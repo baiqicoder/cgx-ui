@@ -429,7 +429,7 @@ const themeLabel = computed(() => THEMES.find((t) => t.name === theme.value)?.la
 
       <!-- 表格 -->
       <section class="pg-section">
-        <h2>表格 · 2000 行虚拟滚动 + 排序 + 固定列 + 拖拽列宽</h2>
+        <h2>表格 · 2000 行虚拟滚动 + 排序 + 固定列 + 拖拽列宽 + 多选</h2>
         <p class="pg-desc">{{ clicked }}</p>
         <CgxTable
           :columns="columns"
@@ -439,6 +439,8 @@ const themeLabel = computed(() => THEMES.find((t) => t.name === theme.value)?.la
           stripe
           bordered
           resizable
+          selectable
+          @selection-change="(keys: Array<string | number>) => (clicked = `已选中 ${keys.length} 行`)"
           @column-resize="(key: string, width: number) => (clicked = `列 ${key} 宽度 → ${width}px`)"
           @row-click="(row: any) => (clicked = `选中了：${row.name}（${row.year}）`)"
         >

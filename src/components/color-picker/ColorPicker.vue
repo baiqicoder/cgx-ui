@@ -5,7 +5,17 @@ import { useFloating } from '../../composables/use-floating'
 import { useClickOutside } from '../../composables/use-click-outside'
 import { useEscapeKey } from '../../composables/use-overlay'
 import CgxIcon from '../icon/Icon.vue'
-import { hexToHsv, hsvToHex, isLightColor, toneScale, type Hsv } from './color-utils'
+import {
+  alphaToHex,
+  hexToAlpha,
+  hexToHsv,
+  hexToRgb,
+  hsvToHex,
+  isLightColor,
+  toneScale,
+  withAlpha,
+  type Hsv,
+} from './color-utils'
 
 defineOptions({ name: 'CgxColorPicker' })
 
@@ -21,6 +31,8 @@ const props = withDefaults(
     presets?: string[]
     /** 面板里显示 HEX 输入框 */
     showInput?: boolean
+    /** 支持透明度：值为 #rrggbbaa */
+    showAlpha?: boolean
     /** 是否显示清空 */
     showAlphaHint?: boolean
     status?: 'default' | 'error'
@@ -44,6 +56,7 @@ const props = withDefaults(
       '#3a332c',
     ],
     showInput: true,
+    showAlpha: false,
     status: 'default',
   },
 )
@@ -63,6 +76,8 @@ const svRef = ref<HTMLElement | null>(null)
 const open = ref(false)
 const focused = ref(false)
 const draft = ref<Hsv>({ h: 20, s: 0.55, v: 0.55 })
+/** 透明度 0-1，仅在 showAlpha 时参与输出 */
+const alpha = ref(1)
 const hexInput = ref('')
 
 const setOpen = (next: boolean) => {
@@ -71,7 +86,8 @@ const setOpen = (next: boolean) => {
   if (next) {
     const hsv = hexToHsv(props.modelValue) ?? { h: 20, s: 0.55, v: 0.55 }
     draft.value = hsv
-    hexInput.value = props.modelValue || hsvToHex(hsv)
+    alpha.value = hexToAlpha(props.modelValue)
+    hexInput.value = props.modelValue || draftValue.value
     nextTick(() => floating.update())
   }
 }
@@ -91,6 +107,11 @@ useEscapeKey(() => setOpen(false), () => open.value)
 
 const draftHex = computed(() => hsvToHex(draft.value))
 
+/** 实际输出的颜色：开了 showAlpha 就是 #rrggbbaa */
+const draftValue = computed(() =>
+  props.showAlpha ? withAlpha(draftHex.value, alpha.value) : draftHex.value,
+)
+
 /** 拖动 SV 面板 */
 let dragging = false
 
@@ -101,7 +122,7 @@ const updateSV = (event: PointerEvent) => {
   const s = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
   const v = 1 - Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height))
   draft.value = { ...draft.value, s, v }
-  hexInput.value = draftHex.value
+  hexInput.value = draftValue.value
 }
 
 const onSvDown = (event: PointerEvent) => {
@@ -124,18 +145,24 @@ const onSvUp = () => {
 const onHueInput = (event: Event) => {
   const h = Number((event.target as HTMLInputElement).value)
   draft.value = { ...draft.value, h }
-  hexInput.value = draftHex.value
+  hexInput.value = draftValue.value
+}
+
+const onAlphaInput = (event: Event) => {
+  alpha.value = Number((event.target as HTMLInputElement).value) / 100
+  hexInput.value = draftValue.value
 }
 
 const pickPreset = (hex: string) => {
   const hsv = hexToHsv(hex)
   if (hsv) draft.value = hsv
-  hexInput.value = hex
-  commit(hex)
+  const value = props.showAlpha ? withAlpha(hex, alpha.value) : hex
+  hexInput.value = value
+  commit(value)
 }
 
 const commit = (hex?: string) => {
-  const value = hex ?? draftHex.value
+  const value = hex ?? draftValue.value
   emit('update:modelValue', value)
   emit('change', value)
   setOpen(false)
@@ -151,9 +178,14 @@ const onHexCommit = () => {
   const hsv = hexToHsv(v)
   if (hsv) {
     draft.value = hsv
-    hexInput.value = v.toLowerCase()
+    if (props.showAlpha) {
+      alpha.value = hexToAlpha(v)
+      hexInput.value = withAlpha(hsvToHex(hsv), alpha.value)
+    } else {
+      hexInput.value = hsvToHex(hsv)
+    }
   } else {
-    hexInput.value = draftHex.value
+    hexInput.value = draftValue.value
   }
 }
 
@@ -195,6 +227,25 @@ const swatchStyle = computed(() =>
           'repeating-conic-gradient(var(--cgx-color-border) 0% 25%, transparent 0% 50%) 50% / 8px 8px',
       },
 )
+
+/** 透明度滑块的轨道：底层棋盘格 + 上层从透明到当前色 */
+const alphaTrackStyle = computed(() => ({
+  backgroundImage: `linear-gradient(to right, transparent, ${draftHex.value}), repeating-conic-gradient(var(--cgx-color-border) 0% 25%, transparent 0% 50%)`,
+  backgroundSize: 'auto, 8px 8px',
+}))
+
+/** HEX 预览小方块：有透明度时也铺棋盘格 */
+const hexPreviewStyle = computed(() => {
+  if (!props.showAlpha) return { background: draftHex.value }
+  const rgb = hexToRgb(draftHex.value)
+  const solid = rgb
+    ? `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha.value})`
+    : draftHex.value
+  return {
+    backgroundImage: `linear-gradient(${solid}, ${solid}), repeating-conic-gradient(var(--cgx-color-border) 0% 25%, transparent 0% 50%)`,
+    backgroundSize: 'auto, 8px 8px',
+  }
+})
 
 const onFocus = () => {
   focused.value = true
@@ -269,8 +320,21 @@ defineExpose({ open: () => setOpen(true), close: () => setOpen(false) })
           />
         </div>
 
+        <div v-if="showAlpha" :class="b('alpha')">
+          <input
+            type="range"
+            min="0"
+            max="100"
+            :value="Math.round(alpha * 100)"
+            :class="[b('hue-input'), b('alpha-input')]"
+            :style="alphaTrackStyle"
+            aria-label="透明度"
+            @input="onAlphaInput"
+          />
+        </div>
+
         <div v-if="showInput" :class="b('hex')">
-          <span :class="b('hex-preview')" :style="{ background: draftHex }" />
+          <span :class="b('hex-preview')" :style="hexPreviewStyle" />
           <input
             :class="b('hex-input')"
             :value="hexInput"
@@ -446,6 +510,10 @@ defineExpose({ open: () => setOpen(true), close: () => setOpen(false) })
 }
 
 .cgx-color-picker__hue {
+  margin-top: 10px;
+}
+
+.cgx-color-picker__alpha {
   margin-top: 10px;
 }
 

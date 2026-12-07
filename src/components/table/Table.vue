@@ -5,6 +5,7 @@ import { useVirtualList } from '../../composables/use-virtual-list'
 import { cx } from '../../utils'
 import CgxIcon from '../icon/Icon.vue'
 import CgxEmpty from '../empty/Empty.vue'
+import CgxCheckbox from '../checkbox/Checkbox.vue'
 import CgxSkeleton from '../skeleton/Skeleton.vue'
 import type { SortOrder, TableColumn } from './types'
 
@@ -35,6 +36,14 @@ const props = withDefaults(
     rowHeight?: number
     loading?: boolean
     emptyText?: string
+    /** 显示多选列（建议同时传 row-key，否则按行下标记录） */
+    selectable?: boolean
+    /** 受控选中行的 key 列表 */
+    selectedKeys?: Array<string | number>
+    /** 多选列宽度 */
+    selectionWidth?: number
+    /** 哪些行可勾选（返回 false 则该行 checkbox 置灰、全选时跳过） */
+    rowSelectable?: (row: Row, index: number) => boolean
   }>(),
   {
     size: 'md',
@@ -45,6 +54,8 @@ const props = withDefaults(
     minColumnWidth: 72,
     loading: false,
     emptyText: '暂无数据',
+    selectable: false,
+    selectionWidth: 44,
   },
 )
 
@@ -52,6 +63,8 @@ const emit = defineEmits<{
   (e: 'row-click', row: Row, index: number, event: MouseEvent): void
   (e: 'sort-change', key: string, order: SortOrder): void
   (e: 'column-resize', key: string, width: number): void
+  (e: 'update:selectedKeys', keys: Array<string | number>): void
+  (e: 'selection-change', keys: Array<string | number>, rows: Row[]): void
 }>()
 
 const { b, e, m, is, join } = useNamespace('table')
@@ -143,6 +156,72 @@ const cellText = (row: Row, col: TableColumn, index: number) => {
   return String(v)
 }
 
+/** ---------------- 多选列 ---------------- */
+const selectionPx = computed(() => `${props.selectionWidth}px`)
+
+const selectionCellStyle = computed<Record<string, string>>(() => ({
+  flex: `0 0 ${selectionPx.value}`,
+  width: selectionPx.value,
+  minWidth: selectionPx.value,
+  maxWidth: selectionPx.value,
+}))
+
+const innerSelectedKeys = ref<Array<string | number>>([])
+
+/** 传了 selectedKeys 就按受控模式处理 */
+const selectionControlled = computed(() => props.selectedKeys !== undefined)
+
+const currentSelectedKeys = computed<Array<string | number>>(
+  () => (selectionControlled.value ? (props.selectedKeys as Array<string | number>) : innerSelectedKeys.value),
+)
+
+const selectedKeySet = computed(() => new Set(currentSelectedKeys.value))
+
+const isRowSelectable = (row: Row, index: number) =>
+  props.rowSelectable ? props.rowSelectable(row, index) : true
+
+const allRowKeys = computed(() =>
+  sortedData.value
+    .map((row, index) => (isRowSelectable(row, index) ? keyOf(row, index) : null))
+    .filter((key): key is string | number => key !== null),
+)
+
+const isRowSelected = (row: Row, index: number) => selectedKeySet.value.has(keyOf(row, index))
+
+const allSelected = computed(
+  () => allRowKeys.value.length > 0 && allRowKeys.value.every((k) => selectedKeySet.value.has(k)),
+)
+
+const someSelected = computed(
+  () => !allSelected.value && allRowKeys.value.some((k) => selectedKeySet.value.has(k)),
+)
+
+const commitSelection = (keys: Array<string | number>) => {
+  if (!selectionControlled.value) innerSelectedKeys.value = keys
+  const keySet = new Set(keys)
+  const rows = sortedData.value.filter((row, index) => keySet.has(keyOf(row, index)))
+  emit('update:selectedKeys', keys)
+  emit('selection-change', keys, rows)
+}
+
+const toggleRowSelection = (row: Row, index: number) => {
+  if (!isRowSelectable(row, index)) return
+  const key = keyOf(row, index)
+  const next = new Set(selectedKeySet.value)
+  if (next.has(key)) next.delete(key)
+  else next.add(key)
+  commitSelection([...next])
+}
+
+const toggleAllSelection = () => {
+  commitSelection(allSelected.value ? [] : [...allRowKeys.value])
+}
+
+/** 清空选中（也支持 ref 调用） */
+const clearSelection = () => commitSelection([])
+
+defineExpose({ clearSelection, selectedKeys: currentSelectedKeys })
+
 /** ---------------- 列宽 / 固定列 ---------------- */
 const widthOverrides = ref<Record<string, number>>({})
 
@@ -166,7 +245,8 @@ const fixedInfo = computed(() => {
   }
   const widthFor = (col: TableColumn) => widthOf(col) ?? minWidthOf(col)
   const leftOffsets: Record<string, number> = {}
-  let acc = 0
+  // 多选列本身 sticky 在最左，固定左列要顺延它的宽度
+  let acc = props.selectable ? props.selectionWidth : 0
   for (const col of left) {
     leftOffsets[col.key] = acc
     acc += widthFor(col)
@@ -353,6 +433,21 @@ const classes = computed(() =>
     <div ref="headerRef" :class="e('header')" role="rowgroup" @scroll="onHeaderScroll">
       <div :class="e('row')" role="row" :style="headerRowStyle">
         <div
+          v-if="selectable"
+          :class="cx(e('th'), 'cgx-table__cell--selection')"
+          :style="selectionCellStyle"
+          role="columnheader"
+        >
+          <CgxCheckbox
+            :model-value="allSelected"
+            :indeterminate="someSelected"
+            :disabled="!allRowKeys.length"
+            size="sm"
+            @update:model-value="toggleAllSelection"
+            @click.stop
+          />
+        </div>
+        <div
           v-for="col in columns"
           :key="col.key"
           :class="thClass(col)"
@@ -414,6 +509,20 @@ const classes = computed(() =>
           @click="onRowClick(item.row, item.index, $event)"
         >
           <div
+            v-if="selectable"
+            :class="cx(e('td'), 'cgx-table__cell--selection')"
+            :style="selectionCellStyle"
+            role="cell"
+          >
+            <CgxCheckbox
+              :model-value="isRowSelected(item.row, item.index)"
+              :disabled="!isRowSelectable(item.row, item.index)"
+              size="sm"
+              @update:model-value="toggleRowSelection(item.row, item.index)"
+              @click.stop
+            />
+          </div>
+          <div
             v-for="col in columns"
             :key="col.key"
             :class="cellClass(col)"
@@ -442,6 +551,20 @@ const classes = computed(() =>
           role="row"
           @click="onRowClick(item.row, item.index, $event)"
         >
+          <div
+            v-if="selectable"
+            :class="cx(e('td'), 'cgx-table__cell--selection')"
+            :style="selectionCellStyle"
+            role="cell"
+          >
+            <CgxCheckbox
+              :model-value="isRowSelected(item.row, item.index)"
+              :disabled="!isRowSelectable(item.row, item.index)"
+              size="sm"
+              @update:model-value="toggleRowSelection(item.row, item.index)"
+              @click.stop
+            />
+          </div>
           <div
             v-for="col in columns"
             :key="col.key"
@@ -708,6 +831,21 @@ const classes = computed(() =>
 .cgx-table__td.cgx-is-first-fixed-right,
 .cgx-table__th.cgx-is-first-fixed-right {
   box-shadow: -6px 0 8px -8px rgb(0 0 0 / 45%);
+}
+
+/* ---------------- 多选列 ---------------- */
+.cgx-table__th.cgx-table__cell--selection,
+.cgx-table__td.cgx-table__cell--selection {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  flex: 0 0 auto;
+  justify-content: center;
+  padding: 0 8px;
+}
+
+.cgx-table__th.cgx-table__cell--selection {
+  z-index: 3;
 }
 
 /* ---------------- 列宽拖拽 ---------------- */

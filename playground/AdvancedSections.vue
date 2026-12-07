@@ -58,6 +58,7 @@ const transferData: TransferItem[] = [
 /* ---- 时间 / 颜色 ---- */
 const time = ref('17:42:00')
 const color = ref('#8c4a3f')
+const alphaColor = ref('#8c4a3fcc')
 
 /* ---- 分栏 ---- */
 const sizes = ref<number[]>([28, 44, 28])
@@ -141,6 +142,10 @@ const lines = Array.from({ length: 60 }, (_, i) => i + 1)
         <h3 class="adv-card-title" style="margin-top: 16px">ColorPicker 取色器</h3>
         <CgxColorPicker v-model="color" />
         <p class="adv-value">当前值：{{ color || '（空）' }}</p>
+
+        <h3 class="adv-card-title" style="margin-top: 16px">ColorPicker（带透明度）</h3>
+        <CgxColorPicker v-model="alphaColor" show-alpha />
+        <p class="adv-value">当前值：{{ alphaColor || '（空）' }}</p>
       </section>
     </div>
 
