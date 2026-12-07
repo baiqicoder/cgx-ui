@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { isLightColor } from '../color-picker/color-utils'
 import CgxIcon from '../icon/Icon.vue'
 
 defineOptions({ name: 'CgxTag' })
@@ -14,11 +15,21 @@ const props = withDefaults(
     closable?: boolean
     /** 带左边框的「封条」样式 */
     bordered?: boolean
+    /** 自定义颜色（覆盖 type 配色，自动选深浅文字色） */
+    color?: string
+    /** 可点击选中（配合 v-model:checked） */
+    checkable?: boolean
+    checked?: boolean
+    disabled?: boolean
   }>(),
-  { type: 'default', size: 'md', bordered: true },
+  { type: 'default', size: 'md', bordered: true, checked: false },
 )
 
-const emit = defineEmits<{ (e: 'close', event: MouseEvent): void }>()
+const emit = defineEmits<{
+  (e: 'close', event: MouseEvent): void
+  (e: 'update:checked', checked: boolean): void
+  (e: 'change', checked: boolean, event: MouseEvent | KeyboardEvent): void
+}>()
 
 const { b, m, is, join } = useNamespace('tag')
 
@@ -30,12 +41,57 @@ const classes = computed(() =>
     is('plain', props.plain),
     is('round', props.round),
     is('bordered', props.bordered),
+    is('checkable', props.checkable),
+    is('checked', props.checkable && props.checked),
+    is('disabled', props.disabled),
+    is('custom', !!props.color),
   ),
 )
+
+/** color 自定义配色：实色用对比文字，plain 用半透明底色 */
+const customStyle = computed(() => {
+  if (!props.color) return undefined
+  const color = props.color
+  if (props.plain) {
+    return {
+      '--cgx-tag-color': color,
+      '--cgx-tag-bg': `color-mix(in srgb, ${color} 14%, transparent)`,
+      '--cgx-tag-border': `color-mix(in srgb, ${color} 38%, transparent)`,
+    }
+  }
+  return {
+    '--cgx-tag-color': isLightColor(color) ? 'var(--cgx-color-text)' : '#fff',
+    '--cgx-tag-bg': color,
+    '--cgx-tag-border': color,
+  }
+})
+
+const toggle = (event: MouseEvent | KeyboardEvent) => {
+  if (!props.checkable || props.disabled) return
+  const next = !props.checked
+  emit('update:checked', next)
+  emit('change', next, event)
+}
 </script>
 
 <template>
-  <span :class="classes">
+  <span
+    :class="classes"
+    :style="customStyle"
+    :role="checkable ? 'checkbox' : undefined"
+    :aria-checked="checkable ? !!checked : undefined"
+    :aria-disabled="checkable && disabled ? true : undefined"
+    :tabindex="checkable && !disabled ? 0 : undefined"
+    @click="toggle"
+    @keydown.enter.prevent="toggle"
+    @keydown.space.prevent="toggle"
+  >
+    <CgxIcon
+      v-if="checkable && checked && !$slots.icon"
+      name="check"
+      :size="11"
+      :stroke-width="2.6"
+    />
     <slot name="icon" />
     <span v-if="$slots.default" :class="b('text')"><slot /></span>
     <button
@@ -77,6 +133,36 @@ const classes = computed(() =>
 .cgx-tag.cgx-is-round {
   border-radius: var(--cgx-radius-full);
   padding: 0 10px;
+}
+
+/* 可选中 */
+.cgx-tag.cgx-is-checkable {
+  cursor: pointer;
+  user-select: none;
+}
+
+.cgx-tag.cgx-is-checkable:not(.cgx-is-checked) {
+  border-style: dashed;
+  opacity: 0.78;
+}
+
+.cgx-tag.cgx-is-checkable:not(.cgx-is-checked):hover {
+  opacity: 1;
+  border-color: var(--cgx-color-primary-border);
+}
+
+.cgx-tag.cgx-is-checked {
+  font-weight: 500;
+}
+
+.cgx-tag.cgx-is-checkable:focus-visible {
+  outline: 2px solid var(--cgx-color-primary-border);
+  outline-offset: 1px;
+}
+
+.cgx-tag.cgx-is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .cgx-tag--sm {

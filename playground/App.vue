@@ -78,6 +78,8 @@ const num = ref<number | null>(6)
 const sliderVal = ref<SliderValue>(42)
 const sliderRange = ref<SliderValue>([20, 70])
 const rateVal = ref(3.5)
+/** Tag 可选中示例 */
+const tagPicked = ref(true)
 
 const onConfirmDrop = () => message.warning('算了，还是留着吧')
 
@@ -290,6 +292,10 @@ const themeLabel = computed(() => THEMES.find((t) => t.name === theme.value)?.la
           <CgxTag type="warning" round>圆角</CgxTag>
           <CgxTag type="danger" closable @close="message.info('关掉了一个标签')">可关闭</CgxTag>
           <CgxTag type="info" size="sm">小号</CgxTag>
+          <CgxTag color="#8a6b4f">自定义颜色</CgxTag>
+          <CgxTag color="#4f7a8a" plain>自定义淡色</CgxTag>
+          <CgxTag v-model:checked="tagPicked" checkable type="primary">可选中</CgxTag>
+          <CgxTag checkable disabled>禁用选中</CgxTag>
         </CgxSpace>
 
         <CgxSpace :size="16" class="pg-gap">
@@ -471,6 +477,7 @@ const themeLabel = computed(() => THEMES.find((t) => t.name === theme.value)?.la
             <CgxProgress :percentage="68" />
             <CgxProgress :percentage="42" variant="gradient" status="warning" />
             <CgxProgress :percentage="88" variant="dashed" status="success" />
+        <CgxProgress :percentage="58" striped animated status="warning" />
             <CgxProgress indeterminate />
             <CgxSpace :size="20">
               <CgxProgress type="circle" :percentage="76" :size="82" />

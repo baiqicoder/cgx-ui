@@ -66,6 +66,27 @@ export const ICONS: Record<string, string> = {
     '<path d="M19 11.5l-7.6 7.6a4.6 4.6 0 0 1-6.5-6.5l8-8a3.2 3.2 0 0 1 4.5 4.5l-7.6 7.6a1.8 1.8 0 0 1-2.5-2.5l6.6-6.6"/>',
   copy:
     '<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 5.8A1.8 1.8 0 0 0 13.2 4H5.8A1.8 1.8 0 0 0 4 5.8v7.4A1.8 1.8 0 0 0 5.8 15"/>',
+  /** 吸管取色 */
+  pipette:
+    '<path d="M15.4 4.2l4.4 4.4M17.6 6.4l-8.2 8.2-3.4.8.8-3.4 8.2-8.2a1.6 1.6 0 0 1 2.6 2.6z"/><path d="M9.4 14.6l-4.8 4.8"/>',
+  'eye-off':
+    '<path d="M4 4l16 16"/><path d="M9.6 5.3A9.4 9.4 0 0 1 12 5c5.8 0 9.4 7 9.4 7a16 16 0 0 1-2.9 3.7"/><path d="M6.2 7.4A15.7 15.7 0 0 0 2.6 12S6.2 19 12 19a9.6 9.6 0 0 0 3.9-.8"/><path d="M9.9 10.1a3 3 0 0 0 4.1 4.2"/>',
+  filter: '<path d="M3.5 5.5h17l-6.6 7.6V20l-3.8-2.2v-4.7z"/>',
+  settings:
+    '<circle cx="12" cy="12" r="3"/><path d="M12 3.2v2.2M12 18.6v2.2M4.8 7.9l1.9 1.1M17.3 15l1.9 1.1M19.2 7.9l-1.9 1.1M6.7 15l-1.9 1.1"/>',
+  grid: '<rect x="4" y="4" width="6.4" height="6.4" rx="1.4"/><rect x="13.6" y="4" width="6.4" height="6.4" rx="1.4"/><rect x="4" y="13.6" width="6.4" height="6.4" rx="1.4"/><rect x="13.6" y="13.6" width="6.4" height="6.4" rx="1.4"/>',
+  list: '<path d="M8.6 6.4h11M8.6 12h11M8.6 17.6h11"/><circle cx="4.6" cy="6.4" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.6" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.6" cy="17.6" r="1.2" fill="currentColor" stroke="none"/>',
+  menu: '<path d="M4 6.5h16M4 12h16M4 17.5h16"/>',
+  'external-link':
+    '<path d="M13.4 4.6H19.4v6"/><path d="M19.4 4.6l-8.2 8.2"/><path d="M18 14v4.4a1.6 1.6 0 0 1-1.6 1.6H5.6A1.6 1.6 0 0 1 4 18.4V7.6A1.6 1.6 0 0 1 5.6 6H10"/>',
+  save: '<path d="M4.6 5.6A1.6 1.6 0 0 1 6.2 4h9l4.2 4.2v10.2a1.6 1.6 0 0 1-1.6 1.6H6.2a1.6 1.6 0 0 1-1.6-1.6z"/><path d="M8 4v5h6.4V4"/><rect x="7.6" y="13" width="8.8" height="7"/>',
+  phone:
+    '<path d="M6.4 3.8h3l1.4 3.6-2 1.4a10.6 10.6 0 0 0 5.4 5.4l1.4-2 3.6 1.4v3a2 2 0 0 1-2.2 2A16.6 16.6 0 0 1 4.4 6a2 2 0 0 1 2-2.2z"/>',
+  location:
+    '<path d="M12 21c4.2-4.6 6.4-8 6.4-11A6.4 6.4 0 0 0 5.6 10c0 3 2.2 6.4 6.4 11z"/><circle cx="12" cy="10" r="2.4"/>',
+  sort: '<path d="M8 8.6L12 4l4 4.6M8 15.4L12 20l4-4.6"/>',
+  /** 拖动把手 */
+  drag: '<circle cx="9" cy="6" r="1.3" fill="currentColor" stroke="none"/><circle cx="15" cy="6" r="1.3" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="9" cy="18" r="1.3" fill="currentColor" stroke="none"/><circle cx="15" cy="18" r="1.3" fill="currentColor" stroke="none"/>',
 }
 
 export type IconName = keyof typeof ICONS

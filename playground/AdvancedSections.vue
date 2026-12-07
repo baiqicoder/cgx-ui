@@ -144,8 +144,8 @@ const lines = Array.from({ length: 60 }, (_, i) => i + 1)
         <p class="adv-value">当前值：{{ color || '（空）' }}</p>
 
         <h3 class="adv-card-title" style="margin-top: 16px">ColorPicker（带透明度）</h3>
-        <CgxColorPicker v-model="alphaColor" show-alpha />
-        <p class="adv-value">当前值：{{ alphaColor || '（空）' }}</p>
+        <CgxColorPicker v-model="alphaColor" show-alpha eyedropper />
+        <p class="adv-value">当前值：{{ alphaColor || '（空）' }}（吸管需要 Chromium 95+）</p>
       </section>
     </div>
 

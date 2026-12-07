@@ -70,11 +70,11 @@ setTheme('lamp', someElement) // 只影响这个元素内部
 
 ## 组件
 
-**基础**：Icon（40+ 内置线性图标）、Button、Space、Divider、Tag、Badge、Avatar、Card、Empty、Alert（三种视觉风格）、Result（含 404 / 403 / 500）
+**基础**：Icon（50+ 内置线性图标）、Button、Space、Divider、Tag（自定义颜色 / 可选中 / 可关闭）、Badge、Avatar、Card、Empty、Alert（三种视觉风格）、Result（含 404 / 403 / 500）
 
-**表单**：Input（textarea / autosize / 密码可见 / 字数统计）、InputNumber（长按连续加减 / 精度）、Switch、Checkbox / CheckboxGroup、Radio / RadioGroup（含按钮组）、Select（多选 / 搜索 / 分组 / 虚拟滚动）、Autocomplete（本地 + 远程防抖联想）、DatePicker、TimePicker（时分秒 / 步长 / 范围限制）、ColorPicker（HSV 面板 / 预设 / 色调阶）、Cascader（多列级联 / 搜索 / 任意层级提交）、Transfer（穿梭框 / 搜索 / 虚拟滚动）、Slider（单值 / 区间 / 竖向 / 刻度 / 气泡）、Rate（半星 / 分档文字）、Segmented、Upload（拖拽 / 进度 / 重试）、Form / FormItem（规则校验）
+**表单**：Input（textarea / autosize / 密码可见 / 字数统计）、InputNumber（长按连续加减 / 精度）、Switch、Checkbox / CheckboxGroup、Radio / RadioGroup（含按钮组）、Select（多选 / 搜索 / 分组 / 虚拟滚动）、Autocomplete（本地 + 远程防抖联想）、DatePicker、TimePicker（时分秒 / 步长 / 范围限制）、ColorPicker（HSV 面板 / 预设 / 色调阶 / 吸管取色）、Cascader（多列级联 / 搜索 / 任意层级提交）、Transfer（穿梭框 / 搜索 / 虚拟滚动）、Slider（单值 / 区间 / 竖向 / 刻度 / 气泡）、Rate（半星 / 分档文字）、Segmented、Upload（拖拽 / 进度 / 重试）、Form / FormItem（规则校验）
 
-**数据展示**：Table（虚拟滚动 / 排序 / 自定义单元格 / 固定列 / 拖拽列宽）、Tree（勾选联动 / 半选 / 虚拟滚动 / 懒加载）、VirtualList（定高虚拟列表 + 无限加载）、Pagination、Progress（线型 / 环形 / 不确定态）、Skeleton、Spin（四种指示器 / 包裹遮罩 / 全屏）、Timeline / TimelineItem、Statistic（数字滚动动画）、Countdown（目标时间 / 剩余时长）、Calendar、Carousel / CarouselItem（slide / fade）、Image（缩放 / 旋转 / 多图预览）、Descriptions / DescriptionsItem、Watermark（canvas 生成，纯 CSS 平铺）
+**数据展示**：Table（虚拟滚动 / 排序 / 自定义单元格 / 固定列 / 拖拽列宽）、Tree（勾选联动 / 半选 / 虚拟滚动 / 懒加载）、VirtualList（定高虚拟列表 + 无限加载）、Pagination、Progress（线型 / 环形 / 不确定态 / 条纹动画）、Skeleton、Spin（四种指示器 / 包裹遮罩 / 全屏）、Timeline / TimelineItem、Statistic（数字滚动动画）、Countdown（目标时间 / 剩余时长）、Calendar、Carousel / CarouselItem（slide / fade）、Image（缩放 / 旋转 / 多图预览）、Descriptions / DescriptionsItem、Watermark（canvas 生成，纯 CSS 平铺）
 
 **导航**：Tabs / TabPane（line / card / segment，四个方向）、Menu / SubMenu / MenuItem（纵向 / 横向 / 折叠 / 手风琴）、Anchor（滚动高亮 / 吸顶）、Collapse / CollapseItem（手风琴）、Steps / Step（横向 / 纵向 / 可点击）、Breadcrumb / BreadcrumbItem、Affix（固钉）、Backtop（带滚动进度环）
 
@@ -265,7 +265,11 @@ loading.closeAll()
 ```vue
 <!-- 时间 / 颜色：都是零依赖手写，不引 dayjs / color 库 -->
 <CgxTimePicker v-model="time" format="HH:mm:ss" :minute-step="5" min-time="08:00" max-time="22:00" />
-<CgxColorPicker v-model="brand" :presets="palette" />
+<CgxColorPicker v-model="brand" :presets="palette" show-alpha eyedropper />
+
+<!-- 标签：自定义颜色（自动选深浅文字）+ 可点击选中 -->
+<CgxTag color="#8a6b4f">自定义色</CgxTag>
+<CgxTag v-model:checked="picked" checkable type="primary">可选中</CgxTag>
 
 <!-- 分栏：拖动中间细条，最小 12%，比例通过 v-model 拿 -->
 <CgxSplitter v-model="sizes" :height="320" :min-size="12">
@@ -411,10 +415,10 @@ scripts/                    SSR 冒烟测试（smoke.ts + SmokeApp.vue）
 
 - 用到 CSS `color-mix()`，Safari < 16.2 会掉色。
 - 虚拟滚动要求固定行高；`Table` 只在给了 `height` / `maxHeight` 时启用（否则量不到可视区高度），`Tree` 只在给了 `height` 时启用。
-- `Table` 固定列（`fixed: 'left' | 'right'`）需要给该列 `width`，否则用 `minWidth` / `minColumnWidth` 兜底；列宽拖拽需显式开启 `resizable`。多选列用 `selectable` 开启（建议同时给 `row-key`），支持 `v-model:selected-keys` 受控、`selection-change(keys, rows)` 事件和 `clearSelection()` 方法；暂不支持行禁用选择。
+- `Table` 固定列（`fixed: 'left' | 'right'`）需要给该列 `width`，否则用 `minWidth` / `minColumnWidth` 兜底；列宽拖拽需显式开启 `resizable`。多选列用 `selectable` 开启（建议同时给 `row-key`），支持 `v-model:selected-keys` 受控、`selection-change(keys, rows)` 事件和 `clearSelection()` 方法；单行禁用选择用 `rowSelectable(row, index) => boolean`，返回 `false` 的行复选框置灰且全选不会选中它。
 - `DatePicker` 只做单选日期，未实现日期区间与时间选择；`Upload` 需要外部提供 `action` 或 `httpRequest`。
 - `Cascader` 没有做父子关联（父级勾选不会带上子级），也没有开启列虚拟滚动；单列超过 200 条时建议先过滤。
-- `ColorPicker` 默认只支持 `#rrggbb`；加 `show-alpha` 后值为 `#rrggbbaa`（面板里多一条透明度滑块）。未实现吸管（EyeDropper）接口。
+- `ColorPicker` 默认只支持 `#rrggbb`；加 `show-alpha` 后值为 `#rrggbbaa`（面板里多一条透明度滑块）。吸管取色需要浏览器支持 `EyeDropper` API（Chromium 95+），加 `eyedropper` 开启，不支持时按钮不渲染。
 - `Splitter` 只支持相邻两块之间的拖拽，没有嵌套 `Splitter` 的自动计算。
 - `Tour` 的步骤跳转不会自动滚动目标元素到视口内（只会在滚动时重新定位）。
 - `TimePicker` 是“列选择 + 确定”式，不支持直接在输入框里敲时间。

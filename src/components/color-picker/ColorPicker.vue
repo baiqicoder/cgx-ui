@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
 import { useFloating } from '../../composables/use-floating'
 import { useClickOutside } from '../../composables/use-click-outside'
@@ -35,6 +35,8 @@ const props = withDefaults(
     showAlpha?: boolean
     /** 是否显示清空 */
     showAlphaHint?: boolean
+    /** 面板里显示吸管按钮（需要浏览器支持 EyeDropper API） */
+    eyedropper?: boolean
     status?: 'default' | 'error'
     name?: string
   }>(),
@@ -57,6 +59,7 @@ const props = withDefaults(
     ],
     showInput: true,
     showAlpha: false,
+    eyedropper: false,
     status: 'default',
   },
 )
@@ -79,6 +82,12 @@ const draft = ref<Hsv>({ h: 20, s: 0.55, v: 0.55 })
 /** 透明度 0-1，仅在 showAlpha 时参与输出 */
 const alpha = ref(1)
 const hexInput = ref('')
+
+/** 浏览器是否支持 EyeDropper（Chromium 95+ 才有） */
+const eyedropperSupported = ref(false)
+onMounted(() => {
+  eyedropperSupported.value = typeof window !== 'undefined' && 'EyeDropper' in window
+})
 
 const setOpen = (next: boolean) => {
   if (props.disabled || open.value === next) return
@@ -161,11 +170,34 @@ const pickPreset = (hex: string) => {
   commit(value)
 }
 
-const commit = (hex?: string) => {
+const commit = (hex?: string, closePanel = true) => {
   const value = hex ?? draftValue.value
   emit('update:modelValue', value)
   emit('change', value)
-  setOpen(false)
+  if (closePanel) setOpen(false)
+}
+
+/** 吸管取色：调用浏览器 EyeDropper，用户取消时静默返回 */
+const pickWithEyedropper = async () => {
+  const ctor = (
+    window as unknown as {
+      EyeDropper?: new () => { open: () => Promise<{ sRGBHex?: string }> }
+    }
+  ).EyeDropper
+  if (!ctor) return
+  try {
+    const result = await new ctor().open()
+    const hex = result?.sRGBHex
+    const hsv = hex ? hexToHsv(hex) : null
+    if (!hex || !hsv) return
+    draft.value = hsv
+    const value = props.showAlpha ? withAlpha(hex, alpha.value) : hex
+    hexInput.value = value
+    emit('update:modelValue', value)
+    emit('change', value)
+  } catch {
+    /* 用户按 Esc 取消取色 */
+  }
 }
 
 const onHexInput = (event: Event) => {
@@ -246,6 +278,9 @@ const hexPreviewStyle = computed(() => {
     backgroundSize: 'auto, 8px 8px',
   }
 })
+
+/** 吸管按钮是否可用 */
+const canUseEyedropper = computed(() => props.eyedropper && eyedropperSupported.value)
 
 const onFocus = () => {
   focused.value = true
@@ -333,17 +368,29 @@ defineExpose({ open: () => setOpen(true), close: () => setOpen(false) })
           />
         </div>
 
-        <div v-if="showInput" :class="b('hex')">
-          <span :class="b('hex-preview')" :style="hexPreviewStyle" />
-          <input
-            :class="b('hex-input')"
-            :value="hexInput"
-            spellcheck="false"
-            aria-label="十六进制颜色"
-            @input="onHexInput"
-            @blur="onHexCommit"
-            @keydown.enter.prevent="onHexCommit"
-          />
+        <div v-if="showInput || canUseEyedropper" :class="b('hex')">
+          <template v-if="showInput">
+            <span :class="b('hex-preview')" :style="hexPreviewStyle" />
+            <input
+              :class="b('hex-input')"
+              :value="hexInput"
+              spellcheck="false"
+              aria-label="十六进制颜色"
+              @input="onHexInput"
+              @blur="onHexCommit"
+              @keydown.enter.prevent="onHexCommit"
+            />
+          </template>
+          <button
+            v-if="canUseEyedropper"
+            type="button"
+            :class="b('eyedropper')"
+            title="吸管取色"
+            aria-label="吸管取色"
+            @click.stop="pickWithEyedropper"
+          >
+            <CgxIcon name="pipette" :size="13" :stroke-width="1.9" />
+          </button>
         </div>
 
         <div v-if="presets.length" :class="b('presets')">
@@ -585,6 +632,29 @@ defineExpose({ open: () => setOpen(true), close: () => setOpen(false) })
   background: transparent;
   border: 0;
   outline: none;
+}
+
+.cgx-color-picker__eyedropper {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  margin-left: auto;
+  color: var(--cgx-color-text-3);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--cgx-radius-sm);
+  transition: color var(--cgx-duration-fast) var(--cgx-ease),
+    background-color var(--cgx-duration-fast) var(--cgx-ease);
+}
+
+.cgx-color-picker__eyedropper:hover {
+  color: var(--cgx-color-primary);
+  background: var(--cgx-color-primary-soft);
 }
 
 .cgx-color-picker__presets {

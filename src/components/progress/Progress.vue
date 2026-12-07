@@ -25,6 +25,10 @@ const props = withDefaults(
     /** 圆环缺口角度（0-360） */
     gap?: number
     color?: string
+    /** 斜向条纹 */
+    striped?: boolean
+    /** 条纹滚动动画（需同时 striped） */
+    animated?: boolean
   }>(),
   { percentage: 0, type: 'line', status: 'normal', strokeWidth: 8, variant: 'solid', showText: true },
 )
@@ -40,6 +44,8 @@ const classes = computed(() =>
     m(`status-${props.status === 'danger' ? 'error' : props.status}`),
     m(props.variant),
     is('indeterminate', props.indeterminate),
+    is('striped', props.striped),
+    is('animated', props.striped && props.animated),
   ),
 )
 
@@ -174,6 +180,30 @@ const displayText = computed(() => props.text ?? `${Math.round(safePercent.value
   );
 }
 
+.cgx-progress.cgx-is-striped .cgx-progress__bar {
+  background-image: linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--cgx-progress-color) 30%, #fff) 25%,
+    transparent 25% 50%,
+    color-mix(in srgb, var(--cgx-progress-color) 30%, #fff) 50% 75%,
+    transparent 75%
+  );
+  background-size: 14px 14px;
+}
+
+.cgx-progress.cgx-is-animated .cgx-progress__bar {
+  animation: cgx-progress-stripes 0.8s linear infinite;
+}
+
+@keyframes cgx-progress-stripes {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 14px 0;
+  }
+}
+
 .cgx-progress.cgx-is-indeterminate .cgx-progress__bar {
   width: 40% !important;
   animation: cgx-progress-flow 1.6s var(--cgx-ease) infinite;
@@ -246,7 +276,8 @@ const displayText = computed(() => props.text ?? `${Math.round(safePercent.value
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cgx-progress.cgx-is-indeterminate .cgx-progress__bar {
+  .cgx-progress.cgx-is-indeterminate .cgx-progress__bar,
+  .cgx-progress.cgx-is-animated .cgx-progress__bar {
     animation: none;
   }
 }
