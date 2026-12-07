@@ -36,6 +36,10 @@ const props = withDefaults(
     itemHeight?: number
     virtualThreshold?: number
     emptyText?: string
+    /** 懒加载：没有 children 且未标记 isLeaf 的节点也显示展开箭头 */
+    lazy?: boolean
+    /** 异步加载子节点（配合 lazy）：在回调里给节点补 children 即可 */
+    loadData?: (node: TreeNode) => Promise<unknown> | unknown
     /** 点击整行即选中 */
     selectable?: boolean
     /** 展开/收起动效 */
@@ -46,6 +50,7 @@ const props = withDefaults(
     itemHeight: 34,
     virtualThreshold: 80,
     emptyText: '没有内容',
+    lazy: false,
     selectable: true,
     animated: true,
     checkStrictly: false,
@@ -59,6 +64,7 @@ const emit = defineEmits<{
   (e: 'node-click', node: TreeNode, flat: FlatTreeNode): void
   (e: 'check', keys: Key[], node: TreeNode, checked: boolean): void
   (e: 'expand', keys: Key[], node: TreeNode, expanded: boolean): void
+  (e: 'load-error', node: TreeNode, error: unknown): void
 }>()
 
 const { b, e, m, is, join, cssVars } = useNamespace('tree')
@@ -95,12 +101,20 @@ const setExpanded = (keys: Key[]) => {
   emit('update:expandedKeys', keys)
 }
 
+/** ---------------- 懒加载 ---------------- */
+/** 懒加载模式下：没有 children 且未显式标记为叶子，就当作可展开 */
+const isLazyExpandable = (node: TreeNode) =>
+  props.lazy && !node.isLeaf && !node.children?.length
+
+const loadingKeys = ref<Key[]>([])
+const isLoading = (key: Key) => loadingKeys.value.includes(key)
+
 /** ---------------- 扁平化 ---------------- */
 const flatNodes = computed<FlatTreeNode[]>(() => {
   const out: FlatTreeNode[] = []
   const walk = (nodes: TreeNode[], level: number, parentKey: Key | null) => {
     nodes.forEach((node, i) => {
-      const hasChildren = !!node.children?.length
+      const hasChildren = !!node.children?.length || isLazyExpandable(node)
       const expanded = expandedSet.value.has(node.key)
       out.push({
         node,
@@ -111,7 +125,7 @@ const flatNodes = computed<FlatTreeNode[]>(() => {
         hasChildren,
         lastChild: i === nodes.length - 1,
       })
-      if (hasChildren && expanded) walk(node.children!, level + 1, node.key)
+      if (node.children?.length && expanded) walk(node.children, level + 1, node.key)
     })
   }
   walk(props.data, 0, null)
@@ -222,6 +236,18 @@ const selectNode = (flat: FlatTreeNode) => {
   emit('node-click', flat.node, flat)
 }
 
+const loadChildren = async (node: TreeNode) => {
+  if (!props.loadData || isLoading(node.key)) return
+  loadingKeys.value = [...loadingKeys.value, node.key]
+  try {
+    await props.loadData(node)
+  } catch (error) {
+    emit('load-error', node, error)
+  } finally {
+    loadingKeys.value = loadingKeys.value.filter((k) => k !== node.key)
+  }
+}
+
 const toggleExpand = (flat: FlatTreeNode) => {
   if (!flat.hasChildren) return
   const set = new Set(expandedKeys.value)
@@ -230,6 +256,8 @@ const toggleExpand = (flat: FlatTreeNode) => {
   else set.delete(flat.key)
   setExpanded([...set])
   emit('expand', [...set], flat.node, next)
+  // 懒加载：展开时还没拿到子节点就去拉一次
+  if (next && !flat.node.children?.length) void loadChildren(flat.node)
 }
 
 const onRowClick = (flat: FlatTreeNode) => {
@@ -344,13 +372,25 @@ defineExpose({
           />
 
           <span
-            :class="join(e('switcher'), is('leaf', !row.flat.hasChildren))"
+            :class="
+              join(
+                e('switcher'),
+                is('leaf', !row.flat.hasChildren),
+                is('loading', isLoading(row.flat.key)),
+              )
+            "
             role="button"
             :aria-label="row.flat.expanded ? '收起' : '展开'"
+            :aria-busy="isLoading(row.flat.key) || undefined"
             @click.stop="toggleExpand(row.flat)"
           >
+            <span
+              v-if="isLoading(row.flat.key)"
+              :class="e('spinner')"
+              aria-hidden="true"
+            />
             <CgxIcon
-              v-if="row.flat.hasChildren"
+              v-else-if="row.flat.hasChildren"
               name="chevron-right"
               :size="12"
               :stroke-width="2.2"
@@ -402,6 +442,21 @@ defineExpose({
   font-family: var(--cgx-font-body);
   font-size: var(--cgx-font-size-md);
   color: var(--cgx-color-text-2);
+}
+
+.cgx-tree__spinner {
+  width: 10px;
+  height: 10px;
+  border: 1.6px solid var(--cgx-color-text-3);
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: cgx-tree-spin 0.7s linear infinite;
+}
+
+@keyframes cgx-tree-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .cgx-tree__viewport {
@@ -477,6 +532,11 @@ defineExpose({
 
 .cgx-tree__node.cgx-is-expanded > .cgx-tree__switcher {
   transform: rotate(90deg);
+}
+
+/* 加载中不跟着展开态一起转，避免和自旋叠加 */
+.cgx-tree__node.cgx-is-expanded > .cgx-tree__switcher.cgx-is-loading {
+  transform: none;
 }
 
 .cgx-tree__switcher.cgx-is-leaf {

@@ -64,6 +64,8 @@ export const ICONS: Record<string, string> = {
     '<path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v4.4h-4.4"/>',
   paperclip:
     '<path d="M19 11.5l-7.6 7.6a4.6 4.6 0 0 1-6.5-6.5l8-8a3.2 3.2 0 0 1 4.5 4.5l-7.6 7.6a1.8 1.8 0 0 1-2.5-2.5l6.6-6.6"/>',
+  copy:
+    '<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 5.8A1.8 1.8 0 0 0 13.2 4H5.8A1.8 1.8 0 0 0 4 5.8v7.4A1.8 1.8 0 0 0 5.8 15"/>',
 }
 
 export type IconName = keyof typeof ICONS

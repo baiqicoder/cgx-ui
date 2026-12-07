@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
 import { useVirtualList } from '../../composables/use-virtual-list'
 import { cx } from '../../utils'
@@ -21,6 +21,10 @@ const props = withDefaults(
     size?: 'sm' | 'md' | 'lg'
     stripe?: boolean
     bordered?: boolean
+    /** 列宽可拖拽调整 */
+    resizable?: boolean
+    /** 拖拽 / 固定列的兜底最小宽度 */
+    minColumnWidth?: number
     /** 表格高度（数字按 px）：给了高度才会固定表头 + 内部滚动 */
     height?: number | string
     maxHeight?: number | string
@@ -37,6 +41,8 @@ const props = withDefaults(
     virtual: 'auto',
     virtualThreshold: 60,
     rowHeight: 44,
+    resizable: false,
+    minColumnWidth: 72,
     loading: false,
     emptyText: '暂无数据',
   },
@@ -45,6 +51,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'row-click', row: Row, index: number, event: MouseEvent): void
   (e: 'sort-change', key: string, order: SortOrder): void
+  (e: 'column-resize', key: string, width: number): void
 }>()
 
 const { b, e, m, is, join } = useNamespace('table')
@@ -136,12 +143,178 @@ const cellText = (row: Row, col: TableColumn, index: number) => {
   return String(v)
 }
 
-/** 列宽：给了 width 就固定，否则等分 */
-const colStyle = (col: TableColumn) => {
-  const w = typeof col.width === 'number' ? `${col.width}px` : col.width
-  const minW = typeof col.minWidth === 'number' ? `${col.minWidth}px` : col.minWidth
-  if (w) return { flex: `0 0 ${w}`, width: w, minWidth: minW }
-  return { flex: '1 1 0', minWidth: minW ?? '72px' }
+/** ---------------- 列宽 / 固定列 ---------------- */
+const widthOverrides = ref<Record<string, number>>({})
+
+const pxOf = (v: number | string | undefined): number | undefined => {
+  if (typeof v === 'number') return v
+  if (typeof v === 'string' && /^\d+(\.\d+)?px$/.test(v.trim())) return parseFloat(v)
+  return undefined
+}
+
+const widthOf = (col: TableColumn): number | undefined =>
+  widthOverrides.value[col.key] ?? pxOf(col.width)
+
+const minWidthOf = (col: TableColumn): number => pxOf(col.minWidth) ?? props.minColumnWidth
+
+const fixedInfo = computed(() => {
+  const left: TableColumn[] = []
+  const right: TableColumn[] = []
+  for (const col of props.columns) {
+    if (col.fixed === 'left') left.push(col)
+    else if (col.fixed === 'right') right.push(col)
+  }
+  const widthFor = (col: TableColumn) => widthOf(col) ?? minWidthOf(col)
+  const leftOffsets: Record<string, number> = {}
+  let acc = 0
+  for (const col of left) {
+    leftOffsets[col.key] = acc
+    acc += widthFor(col)
+  }
+  const rightOffsets: Record<string, number> = {}
+  acc = 0
+  for (let i = right.length - 1; i >= 0; i--) {
+    rightOffsets[right[i].key] = acc
+    acc += widthFor(right[i])
+  }
+  return {
+    leftOffsets,
+    rightOffsets,
+    lastLeft: left.length ? left[left.length - 1].key : '',
+    firstRight: right.length ? right[0].key : '',
+  }
+})
+
+const hasFixed = computed(
+  () => props.columns.some((c) => c.fixed === 'left') || props.columns.some((c) => c.fixed === 'right'),
+)
+
+/** 列宽：给了 width 就固定，否则等分；固定列必须有确定宽度，否则用 minWidth 兜底 */
+const colStyle = (col: TableColumn): Record<string, string> => {
+  const fixed = col.fixed === 'left' || col.fixed === 'right'
+  const w = widthOf(col) ?? (fixed ? minWidthOf(col) : undefined)
+  const minW = `${minWidthOf(col)}px`
+  if (w) return { flex: `0 0 ${w}px`, width: `${w}px`, minWidth: minW }
+  return { flex: '1 1 0', minWidth: minW }
+}
+
+/** 单元格样式：固定列额外挂 sticky 偏移 */
+const cellStyle = (col: TableColumn) => {
+  const style: Record<string, string> = colStyle(col)
+  if (col.fixed === 'left') {
+    style.position = 'sticky'
+    style.left = `${fixedInfo.value.leftOffsets[col.key] ?? 0}px`
+  } else if (col.fixed === 'right') {
+    style.position = 'sticky'
+    style.right = `${fixedInfo.value.rightOffsets[col.key] ?? 0}px`
+  }
+  return style
+}
+
+const fixedClass = (col: TableColumn) =>
+  cx(
+    col.fixed === 'left' && 'cgx-table__cell--fixed-left',
+    col.fixed === 'right' && 'cgx-table__cell--fixed-right',
+    col.fixed === 'left' && col.key === fixedInfo.value.lastLeft && 'cgx-is-last-fixed-left',
+    col.fixed === 'right' && col.key === fixedInfo.value.firstRight && 'cgx-is-first-fixed-right',
+  )
+
+const thClass = (col: TableColumn) =>
+  cx(
+    e('th'),
+    col.sortable && 'cgx-is-sortable',
+    col.align && `cgx-table__cell--${col.align}`,
+    fixedClass(col),
+  )
+
+const cellClass = (col: TableColumn) =>
+  cx(
+    e('td'),
+    col.align && `cgx-table__cell--${col.align}`,
+    col.ellipsis && 'cgx-is-ellipsis',
+    fixedClass(col),
+  )
+
+/** ---------------- 横向滚动同步（表头跟着表体走） ---------------- */
+const headerRef = ref<HTMLElement | null>(null)
+const gutter = ref(0)
+let syncing = false
+
+const onBodyScroll = (event: Event) => {
+  virtual.onScroll(event)
+  if (syncing) return
+  const header = headerRef.value
+  if (!header) return
+  syncing = true
+  header.scrollLeft = (event.currentTarget as HTMLElement).scrollLeft
+  syncing = false
+}
+
+const onHeaderScroll = (event: Event) => {
+  if (syncing) return
+  const body = bodyRef.value
+  if (!body) return
+  syncing = true
+  body.scrollLeft = (event.currentTarget as HTMLElement).scrollLeft
+  syncing = false
+}
+
+/** 表体出现纵向滚动条时，表头右侧留出同样宽度，避免列错位 */
+const updateGutter = () => {
+  const el = bodyRef.value
+  if (!el) return
+  gutter.value = Math.max(0, el.offsetWidth - el.clientWidth)
+}
+
+const headerRowStyle = computed(() =>
+  gutter.value > 0 ? { paddingRight: `${gutter.value}px` } : {},
+)
+
+let gutterObserver: ResizeObserver | null = null
+onMounted(() => {
+  nextTick(updateGutter)
+  if (typeof ResizeObserver !== 'undefined' && bodyRef.value) {
+    gutterObserver = new ResizeObserver(updateGutter)
+    gutterObserver.observe(bodyRef.value)
+  }
+})
+onBeforeUnmount(() => {
+  gutterObserver?.disconnect()
+  gutterObserver = null
+})
+watch(
+  () => [props.data, props.height, props.maxHeight, props.resizable],
+  () => nextTick(updateGutter),
+)
+
+/** ---------------- 拖拽调列宽 ---------------- */
+const resizingKey = ref('')
+
+const startResize = (event: MouseEvent, col: TableColumn) => {
+  if (!props.resizable) return
+  const handle = event.currentTarget as HTMLElement
+  const th = handle.closest(`.${e('th')}`) as HTMLElement | null
+  const startWidth = th?.offsetWidth ?? widthOf(col) ?? minWidthOf(col)
+  const startX = event.clientX
+  const minW = minWidthOf(col)
+  resizingKey.value = col.key
+
+  const onMove = (moveEvent: MouseEvent) => {
+    const next = Math.max(minW, Math.round(startWidth + moveEvent.clientX - startX))
+    widthOverrides.value = { ...widthOverrides.value, [col.key]: next }
+  }
+  const onUp = () => {
+    window.removeEventListener('mousemove', onMove)
+    window.removeEventListener('mouseup', onUp)
+    document.body.style.userSelect = ''
+    resizingKey.value = ''
+    const final = widthOverrides.value[col.key]
+    if (final !== undefined) emit('column-resize', col.key, final)
+  }
+
+  window.addEventListener('mousemove', onMove)
+  window.addEventListener('mouseup', onUp)
+  document.body.style.userSelect = 'none'
 }
 
 const tableStyle = computed(() => ({
@@ -169,25 +342,21 @@ const classes = computed(() =>
     is('bordered', props.bordered),
     is('fixed-header', !!viewportHeight.value),
     is('virtual', virtualEnabled.value),
+    is('fixed-columns', hasFixed.value),
+    is('resizable', props.resizable),
   ),
 )
 </script>
 
 <template>
   <div :class="classes" :style="tableStyle" role="table">
-    <div :class="e('header')" role="rowgroup">
-      <div :class="e('row')" role="row">
+    <div ref="headerRef" :class="e('header')" role="rowgroup" @scroll="onHeaderScroll">
+      <div :class="e('row')" role="row" :style="headerRowStyle">
         <div
           v-for="col in columns"
           :key="col.key"
-          :class="
-            cx(
-              e('th'),
-              col.sortable && 'cgx-is-sortable',
-              col.align && `cgx-table__cell--${col.align}`,
-            )
-          "
-          :style="colStyle(col)"
+          :class="thClass(col)"
+          :style="cellStyle(col)"
           role="columnheader"
           :aria-sort="
             sortKey === col.key
@@ -217,6 +386,13 @@ const classes = computed(() =>
               />
             </span>
           </span>
+          <span
+            v-if="resizable"
+            :class="join(e('resizer'), resizingKey === col.key && 'cgx-is-active')"
+            aria-hidden="true"
+            @mousedown.stop.prevent="startResize($event, col)"
+            @click.stop
+          />
         </div>
       </div>
     </div>
@@ -226,7 +402,7 @@ const classes = computed(() =>
       :class="cx(e('body'), 'cgx-scroll')"
       :style="bodyStyle"
       role="rowgroup"
-      @scroll="virtual.onScroll"
+      @scroll="onBodyScroll"
     >
       <div v-if="virtualEnabled" :class="e('spacer')" :style="spacerStyle">
         <div
@@ -240,14 +416,8 @@ const classes = computed(() =>
           <div
             v-for="col in columns"
             :key="col.key"
-            :class="
-              cx(
-                e('td'),
-                col.align && `cgx-table__cell--${col.align}`,
-                col.ellipsis && 'cgx-is-ellipsis',
-              )
-            "
-            :style="colStyle(col)"
+            :class="cellClass(col)"
+            :style="cellStyle(col)"
             role="cell"
           >
             <slot
@@ -275,14 +445,8 @@ const classes = computed(() =>
           <div
             v-for="col in columns"
             :key="col.key"
-            :class="
-              cx(
-                e('td'),
-                col.align && `cgx-table__cell--${col.align}`,
-                col.ellipsis && 'cgx-is-ellipsis',
-              )
-            "
-            :style="colStyle(col)"
+            :class="cellClass(col)"
+            :style="cellStyle(col)"
             role="cell"
           >
             <slot
@@ -335,7 +499,14 @@ const classes = computed(() =>
 
 .cgx-table__header {
   flex: none;
+  overflow-x: auto;
+  overflow-y: hidden;
   background: var(--cgx-table-head-bg);
+  scrollbar-width: none;
+}
+
+.cgx-table__header::-webkit-scrollbar {
+  display: none;
 }
 
 .cgx-table__row {
@@ -353,6 +524,7 @@ const classes = computed(() =>
 }
 
 .cgx-table__th {
+  position: relative;
   display: flex;
   align-items: center;
   flex: 1 1 0;
@@ -426,7 +598,7 @@ const classes = computed(() =>
   position: relative;
   flex: none;
   overflow-y: auto;
-  overflow-x: hidden;
+  overflow-x: auto;
   overscroll-behavior: contain;
 }
 
@@ -514,10 +686,65 @@ const classes = computed(() =>
   border-right: 0;
 }
 
+/* ---------------- 固定列 ---------------- */
+.cgx-table__th.cgx-table__cell--fixed-left,
+.cgx-table__th.cgx-table__cell--fixed-right,
+.cgx-table__td.cgx-table__cell--fixed-left,
+.cgx-table__td.cgx-table__cell--fixed-right {
+  position: sticky;
+  z-index: 2;
+}
+
+.cgx-table__th.cgx-table__cell--fixed-left,
+.cgx-table__th.cgx-table__cell--fixed-right {
+  z-index: 3;
+}
+
+.cgx-table__td.cgx-is-last-fixed-left,
+.cgx-table__th.cgx-is-last-fixed-left {
+  box-shadow: 6px 0 8px -8px rgb(0 0 0 / 45%);
+}
+
+.cgx-table__td.cgx-is-first-fixed-right,
+.cgx-table__th.cgx-is-first-fixed-right {
+  box-shadow: -6px 0 8px -8px rgb(0 0 0 / 45%);
+}
+
+/* ---------------- 列宽拖拽 ---------------- */
+.cgx-table__resizer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 8px;
+  height: 100%;
+  cursor: col-resize;
+  user-select: none;
+  z-index: 1;
+}
+
+.cgx-table__resizer::after {
+  content: '';
+  position: absolute;
+  top: 28%;
+  right: 3px;
+  width: 2px;
+  height: 44%;
+  background: var(--cgx-color-border);
+  border-radius: 1px;
+  opacity: 0;
+  transition: opacity var(--cgx-duration-fast) var(--cgx-ease),
+    background-color var(--cgx-duration-fast) var(--cgx-ease);
+}
+
+.cgx-table__resizer:hover::after,
+.cgx-table__resizer.cgx-is-active::after {
+  opacity: 1;
+  background: var(--cgx-color-primary);
+}
+
 .cgx-table__empty {
   padding: var(--cgx-space-2);
 }
-
 .cgx-table__loading {
   position: absolute;
   inset: 0;

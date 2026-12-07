@@ -74,7 +74,7 @@ setTheme('lamp', someElement) // 只影响这个元素内部
 
 **表单**：Input（textarea / autosize / 密码可见 / 字数统计）、InputNumber（长按连续加减 / 精度）、Switch、Checkbox / CheckboxGroup、Radio / RadioGroup（含按钮组）、Select（多选 / 搜索 / 分组 / 虚拟滚动）、Autocomplete（本地 + 远程防抖联想）、DatePicker、TimePicker（时分秒 / 步长 / 范围限制）、ColorPicker（HSV 面板 / 预设 / 色调阶）、Cascader（多列级联 / 搜索 / 任意层级提交）、Transfer（穿梭框 / 搜索 / 虚拟滚动）、Slider（单值 / 区间 / 竖向 / 刻度 / 气泡）、Rate（半星 / 分档文字）、Segmented、Upload（拖拽 / 进度 / 重试）、Form / FormItem（规则校验）
 
-**数据展示**：Table（虚拟滚动 / 排序 / 自定义单元格）、Tree（勾选联动 / 半选 / 虚拟滚动）、VirtualList（定高虚拟列表 + 无限加载）、Pagination、Progress（线型 / 环形 / 不确定态）、Skeleton、Spin（四种指示器 / 包裹遮罩 / 全屏）、Timeline / TimelineItem、Statistic（数字滚动动画）、Countdown（目标时间 / 剩余时长）、Calendar、Carousel / CarouselItem（slide / fade）、Image（缩放 / 旋转 / 多图预览）、Descriptions / DescriptionsItem、Watermark（canvas 生成，纯 CSS 平铺）
+**数据展示**：Table（虚拟滚动 / 排序 / 自定义单元格 / 固定列 / 拖拽列宽）、Tree（勾选联动 / 半选 / 虚拟滚动 / 懒加载）、VirtualList（定高虚拟列表 + 无限加载）、Pagination、Progress（线型 / 环形 / 不确定态）、Skeleton、Spin（四种指示器 / 包裹遮罩 / 全屏）、Timeline / TimelineItem、Statistic（数字滚动动画）、Countdown（目标时间 / 剩余时长）、Calendar、Carousel / CarouselItem（slide / fade）、Image（缩放 / 旋转 / 多图预览）、Descriptions / DescriptionsItem、Watermark（canvas 生成，纯 CSS 平铺）
 
 **导航**：Tabs / TabPane（line / card / segment，四个方向）、Menu / SubMenu / MenuItem（纵向 / 横向 / 折叠 / 手风琴）、Anchor（滚动高亮 / 吸顶）、Collapse / CollapseItem（手风琴）、Steps / Step（横向 / 纵向 / 可点击）、Breadcrumb / BreadcrumbItem、Affix（固钉）、Backtop（带滚动进度环）
 
@@ -356,7 +356,7 @@ scripts/                    SSR 冒烟测试（smoke.ts + SmokeApp.vue）
 
 - 用到 CSS `color-mix()`，Safari < 16.2 会掉色。
 - 虚拟滚动要求固定行高；`Table` 只在给了 `height` / `maxHeight` 时启用（否则量不到可视区高度），`Tree` 只在给了 `height` 时启用。
-- `Table` 暂不支持固定列与多选列（`fixed` 字段已预留）。
+- `Table` 固定列（`fixed: 'left' | 'right'`）需要给该列 `width`，否则用 `minWidth` / `minColumnWidth` 兜底；列宽拖拽需显式开启 `resizable`；多选列仍未支持。
 - `DatePicker` 只做单选日期，未实现日期区间与时间选择；`Upload` 需要外部提供 `action` 或 `httpRequest`。
 - `Cascader` 没有做父子关联（父级勾选不会带上子级），也没有开启列虚拟滚动；单列超过 200 条时建议先过滤。
 - `ColorPicker` 只支持 `#rrggbb`，未实现透明度（alpha）与吸管（EyeDropper）接口。

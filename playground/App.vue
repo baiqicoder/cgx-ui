@@ -163,11 +163,12 @@ const reset = () => {
 
 /* ---------------- 表格 ---------------- */
 const columns: TableColumn[] = [
-  { key: 'id', title: '#', width: 80, align: 'center' },
-  { key: 'name', title: '名字', minWidth: 140, sortable: true, ellipsis: true },
+  { key: 'id', title: '#', width: 80, align: 'center', fixed: 'left' },
+  { key: 'name', title: '名字', width: 180, sortable: true, ellipsis: true, fixed: 'left' },
   { key: 'year', title: '年份', width: 100, align: 'right', sortable: true },
   { key: 'place', title: '地方', minWidth: 120, ellipsis: true },
   { key: 'note', title: '备注', minWidth: 200, ellipsis: true },
+  { key: 'op', title: '操作', width: 90, align: 'center', fixed: 'right' },
 ]
 
 const PLACES = ['杭州', '成都', '青岛', '西安', '厦门', '苏州', '大理', '洛阳']
@@ -428,7 +429,7 @@ const themeLabel = computed(() => THEMES.find((t) => t.name === theme.value)?.la
 
       <!-- 表格 -->
       <section class="pg-section">
-        <h2>表格 · 2000 行虚拟滚动 + 排序</h2>
+        <h2>表格 · 2000 行虚拟滚动 + 排序 + 固定列 + 拖拽列宽</h2>
         <p class="pg-desc">{{ clicked }}</p>
         <CgxTable
           :columns="columns"
@@ -437,6 +438,8 @@ const themeLabel = computed(() => THEMES.find((t) => t.name === theme.value)?.la
           :height="420"
           stripe
           bordered
+          resizable
+          @column-resize="(key: string, width: number) => (clicked = `列 ${key} 宽度 → ${width}px`)"
           @row-click="(row: any) => (clicked = `选中了：${row.name}（${row.year}）`)"
         >
           <template #cell-year="{ value }">

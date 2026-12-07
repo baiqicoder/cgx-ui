@@ -5,6 +5,7 @@ import {
   CgxAlert,
   CgxAnchor,
   CgxAutocomplete,
+  CgxAvatar,
   CgxBreadcrumb,
   CgxBreadcrumbItem,
   CgxButton,
@@ -49,6 +50,32 @@ import {
   CgxUpload,
   CgxVirtualList,
   CgxWatermark,
+  /* 本轮新增 */
+  CgxRow,
+  CgxCol,
+  CgxLayout,
+  CgxHeader,
+  CgxSider,
+  CgxContent,
+  CgxFooter,
+  CgxPageHeader,
+  CgxTitle,
+  CgxText,
+  CgxParagraph,
+  CgxLink,
+  CgxList,
+  CgxTreeSelect,
+  CgxDateRangePicker,
+  CgxMentions,
+  CgxAvatarGroup,
+  CgxFloatButton,
+  CgxTagInput,
+  CgxComment,
+  CgxHighlight,
+  CgxCopyText,
+  CgxEllipsis,
+  CgxMarquee,
+  CgxTimeRangePicker,
   type CascaderOption,
   type SliderValue,
   type TransferItem,
@@ -99,6 +126,23 @@ const columns = [
 ]
 const data = Array.from({ length: 200 }, (_, i) => ({ name: `照片 ${i}`, year: 1990 + (i % 30) }))
 
+/* 固定列 + 可拖拽列宽 */
+const fixedColumns = [
+  { key: 'name', title: '名字', width: 160, fixed: 'left' as const },
+  { key: 'year', title: '年份', width: 120, sortable: true },
+  { key: 'note', title: '备注' },
+  { key: 'op', title: '操作', width: 100, fixed: 'right' as const },
+]
+
+/* 懒加载树 */
+const lazyTree: TreeNode[] = [
+  { key: 'lz1', label: '懒加载 1' },
+  { key: 'lz2', label: '懒加载 2' },
+]
+const loadLazy = async (node: TreeNode) => {
+  node.children = [{ key: `${String(node.key)}-c`, label: '子节点' }]
+}
+
 const tree: TreeNode[] = [
   {
     key: 'a',
@@ -114,6 +158,16 @@ const treeChecked = ref<Array<string | number>>(['a1'])
 const menuActive = ref('m1')
 const virtualItems = Array.from({ length: 500 }, (_, i) => `第 ${i + 1} 行`)
 const anchorItems = [{ href: 'sec-a', title: '区块 A' }]
+
+/* 本轮新增组件的状态 */
+const listData = [{ name: '1993 · 夏' }, { name: '1994 · 秋' }, { name: '1996 · 冬' }]
+const treeSelectValue = ref<string | number | null>('a1')
+const rangeValue = ref<[Date, Date] | null>(null)
+const mentionValue = ref('')
+
+/* 细节增强组件 */
+const tagInputValue = ref<string[]>(['旧照片', '磁带'])
+const timeRangeValue = ref<[string, string] | null>(['09:30:00', '17:45:00'])
 </script>
 
 <template>
@@ -177,6 +231,15 @@ const anchorItems = [{ href: 'sec-a', title: '区块 A' }]
     </CgxForm>
     <CgxTable :columns="columns" :data="data" :height="300" row-key="name" stripe />
 
+    <CgxTable
+      :columns="fixedColumns"
+      :data="data"
+      :height="240"
+      row-key="name"
+      bordered
+      resizable
+    />
+
     <CgxSpin :spinning="true" tip="加载中" />
     <CgxSpin :spinning="false" wrapper>
       <CgxCard title="包裹">内容</CgxCard>
@@ -202,6 +265,8 @@ const anchorItems = [{ href: 'sec-a', title: '区块 A' }]
       v-model:expanded-keys="treeExpanded"
       v-model:checked-keys="treeChecked"
     />
+
+    <CgxTree :data="lazyTree" lazy :load-data="loadLazy" />
 
     <CgxCalendar :first-day-of-week="1" />
     <CgxDatePicker />
@@ -264,5 +329,89 @@ const anchorItems = [{ href: 'sec-a', title: '区块 A' }]
         { id: 'b', label: '切换主题', group: '外观', icon: 'sun' },
       ]"
     />
+
+    <!-- ========== 本轮新增 ========== -->
+    <CgxLayout has-sider>
+      <CgxSider :width="180" :collapsible="false">
+        <CgxText size="sm">侧边</CgxText>
+      </CgxSider>
+      <CgxLayout>
+        <CgxHeader :height="48">页眉</CgxHeader>
+        <CgxContent :padding="12">
+          <CgxRow :gutter="[12, 12]" justify="space-between">
+            <CgxCol :span="12" :md="8" :lg="6">A</CgxCol>
+            <CgxCol :span="12" :md="8" :lg="6">B</CgxCol>
+            <CgxCol :span="24" :md="8" :lg="6">C</CgxCol>
+          </CgxRow>
+        </CgxContent>
+        <CgxFooter :bordered="true">页脚</CgxFooter>
+      </CgxLayout>
+    </CgxLayout>
+
+    <CgxPageHeader title="旧时光" subtitle="那些回不去的下午" back icon="photo">
+      <template #extra>
+        <CgxButton size="sm">收藏</CgxButton>
+      </template>
+    </CgxPageHeader>
+
+    <CgxTitle :level="2" mark>一级标题</CgxTitle>
+    <CgxText strong>加粗文字</CgxText>
+    <CgxText code>const a = 1</CgxText>
+    <CgxText :ellipsis="{ rows: 2 }">多行省略的多行省略的多行省略</CgxText>
+    <CgxParagraph indent :ellipsis="2">
+      那年的夏天很长，长到我们以为永远不会结束。
+    </CgxParagraph>
+    <CgxLink href="#top" external>外部链接</CgxLink>
+
+    <CgxList :data="listData" row-key="name" bordered clickable :grid="{ xs: 1, sm: 2 }">
+      <template #header>归档</template>
+      <template #item="{ item }">{{ item.name }}</template>
+    </CgxList>
+
+    <CgxTreeSelect
+      v-model="treeSelectValue"
+      :data="tree"
+      placeholder="选择节点"
+      clearable
+    />
+
+    <CgxDateRangePicker v-model="rangeValue" />
+
+    <CgxMentions
+      v-model="mentionValue"
+      :options="[
+        { value: 'lin', label: '林', description: '1993 届' },
+        { value: 'yu', label: '雨', description: '1994 届' },
+      ]"
+    />
+
+    <CgxAvatarGroup :max="3" :total="5">
+      <CgxAvatar alt="林" />
+      <CgxAvatar alt="雨" />
+    </CgxAvatarGroup>
+
+    <CgxFloatButton icon="plus" description="记录" :fixed="false" />
+
+    <!-- ========== 细节增强 ========== -->
+    <CgxTagInput v-model="tagInputValue" placeholder="输入后回车" :max-count="5" />
+
+    <CgxComment
+      author="林"
+      datetime="1994-08-12"
+      content="那年夏天的雨下得很长。"
+      highlighted
+    >
+      <template #actions>
+        <CgxCopyText text="那年夏天的雨下得很长。" size="sm" />
+      </template>
+    </CgxComment>
+
+    <CgxHighlight text="老街的旧书店还开着门" :keyword="['旧', '书店']" />
+
+    <CgxEllipsis :content="'很长很长的一段回忆'" :rows="2" expandable />
+
+    <CgxMarquee :items="['旧时光', '老照片']" icon="music" :duration="18" />
+
+    <CgxTimeRangePicker v-model="timeRangeValue" />
   </div>
 </template>

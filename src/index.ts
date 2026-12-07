@@ -89,6 +89,39 @@ import CgxTransfer from './components/transfer/Transfer.vue'
 import CgxTimePicker from './components/time-picker/TimePicker.vue'
 import CgxColorPicker from './components/color-picker/ColorPicker.vue'
 
+/* ---------- 栅格 / 布局 ---------- */
+import CgxRow from './components/grid/Row.vue'
+import CgxCol from './components/grid/Col.vue'
+import CgxLayout from './components/layout/Layout.vue'
+import CgxHeader from './components/layout/Header.vue'
+import CgxSider from './components/layout/Sider.vue'
+import CgxContent from './components/layout/Content.vue'
+import CgxFooter from './components/layout/Footer.vue'
+import CgxPageHeader from './components/page-header/PageHeader.vue'
+
+/* ---------- 排版 ---------- */
+import CgxTitle from './components/typography/Title.vue'
+import CgxText from './components/typography/Text.vue'
+import CgxParagraph from './components/typography/Paragraph.vue'
+import CgxLink from './components/typography/Link.vue'
+
+/* ---------- 补充表单 / 数据 ---------- */
+import CgxList from './components/list/List.vue'
+import CgxTreeSelect from './components/tree-select/TreeSelect.vue'
+import CgxDateRangePicker from './components/date-range-picker/DateRangePicker.vue'
+import CgxMentions from './components/mentions/Mentions.vue'
+import CgxAvatarGroup from './components/avatar/AvatarGroup.vue'
+import CgxFloatButton from './components/float-button/FloatButton.vue'
+
+/* ---------- 细节增强 ---------- */
+import CgxTagInput from './components/tag-input/TagInput.vue'
+import CgxComment from './components/comment/Comment.vue'
+import CgxHighlight from './components/highlight/Highlight.vue'
+import CgxCopyText from './components/copy-text/CopyText.vue'
+import CgxEllipsis from './components/ellipsis/Ellipsis.vue'
+import CgxMarquee from './components/marquee/Marquee.vue'
+import CgxTimeRangePicker from './components/time-range-picker/TimeRangePicker.vue'
+
 export {
   /* 基础 */
   CgxIcon,
@@ -170,6 +203,34 @@ export {
   CgxColorPicker,
   CgxTour,
   CgxCommandPalette,
+  /* 栅格 / 布局 */
+  CgxRow,
+  CgxCol,
+  CgxLayout,
+  CgxHeader,
+  CgxSider,
+  CgxContent,
+  CgxFooter,
+  CgxPageHeader,
+  /* 排版 */
+  CgxTitle,
+  CgxText,
+  CgxParagraph,
+  CgxLink,
+  /* 补充表单 / 数据 */
+  CgxList,
+  CgxTreeSelect,
+  CgxDateRangePicker,
+  CgxMentions,
+  CgxAvatarGroup,
+  CgxFloatButton,
+  CgxTagInput,
+  CgxComment,
+  CgxHighlight,
+  CgxCopyText,
+  CgxEllipsis,
+  CgxMarquee,
+  CgxTimeRangePicker,
 }
 
 /* ---------- 命令式 API ---------- */
@@ -206,6 +267,8 @@ export type { StepStatus } from './components/steps/context'
 export type { AnchorItem } from './components/anchor/types'
 export type { AutocompleteItem } from './components/autocomplete/types'
 export type { UploadFile, UploadStatus, UploadRequestFn, UploadRequestOptions } from './components/upload/types'
+export type { MentionOption } from './components/mentions/types'
+export type { ColSize } from './components/grid/types'
 export type { IconName } from './components/icon/icons'
 export { ICONS } from './components/icon/icons'
 export type { CascaderOption, CascaderValue } from './components/cascader/types'
@@ -299,6 +362,31 @@ const components = {
   CgxColorPicker,
   CgxTour,
   CgxCommandPalette,
+  CgxRow,
+  CgxCol,
+  CgxLayout,
+  CgxHeader,
+  CgxSider,
+  CgxContent,
+  CgxFooter,
+  CgxPageHeader,
+  CgxTitle,
+  CgxText,
+  CgxParagraph,
+  CgxLink,
+  CgxList,
+  CgxTreeSelect,
+  CgxDateRangePicker,
+  CgxMentions,
+  CgxAvatarGroup,
+  CgxFloatButton,
+  CgxTagInput,
+  CgxComment,
+  CgxHighlight,
+  CgxCopyText,
+  CgxEllipsis,
+  CgxMarquee,
+  CgxTimeRangePicker,
 }
 
 const CgxUI: Plugin = {
