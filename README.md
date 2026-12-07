@@ -80,7 +80,7 @@ setTheme('lamp', someElement) // 只影响这个元素内部
 
 **布局 / 交互**：Splitter / SplitterPanel（可拖拽分栏，水平 / 垂直）、Scrollbar（自绘滚动条，原生滚动兜底）、Tour（聚光灯引导）、CommandPalette（⌘K 命令面板，模糊匹配 + 虚拟滚动）
 
-**其他**：QRCode（内置编码器，SVG 渲染 / 中心 logo / 失效遮罩 / 导出 PNG）、Marquee（无缝滚动公告）
+**其他**：QRCode（内置编码器，SVG 渲染 / 中心 logo / 失效遮罩 / 导出 PNG）、Barcode（内置 Code128 / Code39 / EAN-13 / EAN-8 / UPC-A / ITF-14 编码器，条宽可调 / 保护条自动加长 / 导出 PNG）、PinInput（验证码分段输入，自动跳格 / 粘贴分发 / 密码遮罩 / 分组分隔符）、JsonViewer（JSON 树，折叠 / 搜索高亮 / 复制路径 / 深浅主题）、Signature（Canvas 手写签名，撤销 / 清空 / 导出自动裁白边）、ImageCropper（拖拽裁剪，缩放 / 固定比例 / 圆形 / 自定义导出尺寸）、Marquee（无缝滚动公告）
 
 **弹层**：Modal、Drawer（四个方向）、Tooltip（自动翻转）、Popover（hover / click / focus）、Popconfirm、Dropdown、Tour、CommandPalette
 
@@ -305,6 +305,47 @@ toneScale('#8c4a3f', 6)      // 同色相生成 6 级明暗阶，可用于主题
 <CgxQRCode ref="qr" value="https://cgx-ui.dev" @error="onTooLong" />
 ```
 
+```vue
+<!-- 条形码：Code128 / Code39 / EAN-13 / EAN-8 / UPC-A / ITF-14，内置编码器零依赖；SVG 渲染，缩放不糊 -->
+<CgxBarcode value="CGX-1994-0812" :height="64" />
+<CgxBarcode value="6901234567892" format="EAN13" :width="2.4" bordered />
+<CgxBarcode value="036000291452" format="UPCA" :height="64" bordered />
+<CgxBarcode value="12345678901231" format="ITF14" :height="64" bordered />
+
+<!-- 商品码少一位会自动补校验位；位数够时会校验最后一位，不对就抛 error -->
+<CgxBarcode value="690123456789" format="EAN13" show-text @error="onBadCode" />
+
+```
+
+```vue
+<!-- 验证码输入：粘贴一整段会自动分发到各格，退格回退，满位触发 complete -->
+<CgxPinInput v-model="code" :length="4" @complete="verify" />
+<CgxPinInput v-model="pwd" :length="6" type="number" mask size="lg" />
+<!-- 6 位分两组显示，填满自动失焦 -->
+<CgxPinInput v-model="sms" :length="6" :group-size="3" separator="-" auto-blur />
+```
+
+```vue
+<!-- JSON 查看器：可折叠 / 搜索高亮 / 点键名复制路径，零依赖 -->
+<CgxJsonViewer :data="payload" :deep="2" :max-height="360" @copy="onCopyPath" />
+<CgxJsonViewer :json="rawText" theme="dark" highlight="summer" @error="onBadJson" />
+<!-- 实例方法：viewerRef.value.expandAll() / collapseAll() / setExpanded('root.list', true) -->
+<!-- 键盘：Tab 到折叠箭头，Enter / 空格展开或折叠 -->
+```
+
+```vue
+<!-- 手写签名：Canvas 手写，撤销 / 清空，导出自动裁掉空白 -->
+<CgxSignature v-model="signature" :width="420" :height="180" bg-color="#fffdf8" />
+<!-- 实例方法：signRef.value.toDataURL() / undo() / clear() -->
+```
+
+```vue
+<!-- 图片裁剪：拖框移动、拖角缩放、滚轮缩放，支持固定比例 / 圆形 / 自定义导出尺寸 -->
+<CgxImageCropper :src="file.url" :aspect-ratio="1" :height="280" :output-width="480" @change="onCrop" />
+<!-- 实例方法：cropperRef.value.crop() 返回 dataURL -->
+<!-- 键盘：Tab 聚焦裁剪框，方向键移动，Alt + 方向键改大小，Shift 加速 -->
+```
+
 ---
 
 ## 性能是怎么做的
@@ -323,7 +364,7 @@ toneScale('#8c4a3f', 6)      // 同色相生成 6 级明暗阶，可用于主题
 
 ## 可访问性
 
-- 键盘可达：`Select` 支持 ↑ ↓ Enter Esc Backspace，`Tabs` 用 `role="tablist"` + `aria-selected`，`Table` 表头有 `aria-sort`。
+- 键盘可达：`Select` 支持 ↑ ↓ Enter Esc Backspace，`Tabs` 用 `role="tablist"` + `aria-selected`，`Table` 表头有 `aria-sort`，`JsonViewer` 是 `role="tree"` + `aria-expanded`（Enter / 空格折叠），`ImageCropper` 的裁剪框可聚焦并用方向键微调。
 - 弹层：打开时锁定页面滚动（并补滚动条宽度避免跳动）、Esc 关闭、关闭后焦点归还给触发元素。
 - 焦点环只在 `:focus-visible` 时出现，鼠标点击不打扰。
 
@@ -375,6 +416,9 @@ scripts/                    SSR 冒烟测试（smoke.ts + SmokeApp.vue）
 - `Splitter` 只支持相邻两块之间的拖拽，没有嵌套 `Splitter` 的自动计算。
 - `Tour` 的步骤跳转不会自动滚动目标元素到视口内（只会在滚动时重新定位）。
 - `TimePicker` 是“列选择 + 确定”式，不支持直接在输入框里敲时间。
+- `Barcode` 只支持 Code128 / Code39 / EAN-13 / EAN-8 / UPC-A / ITF-14；PDF417、DataMatrix 之类二维码没有实现（二维码用 `QRCode`）。
+- `JsonViewer` 没有虚拟滚动，几千行以上的大 JSON 建议用 `deep` 控制默认展开层数；复制优先用 `navigator.clipboard`，非安全上下文（http）下自动回退到 `textarea`。
+- `Signature` / `ImageCropper` 依赖 Canvas，SSR 时只渲染容器，真实绘制要等客户端 `onMounted`；`ImageCropper` 不支持旋转 / 翻转，需要 canvas 导出时请给 `crossorigin="anonymous"` 且图片服务器带 CORS 头。
 - 演示站会加载 Google Fonts 的 Noto Serif SC，离线时回退到系统衬线字体。
 
 ## License

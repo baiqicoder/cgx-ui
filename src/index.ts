@@ -122,6 +122,11 @@ import CgxEllipsis from './components/ellipsis/Ellipsis.vue'
 import CgxMarquee from './components/marquee/Marquee.vue'
 import CgxTimeRangePicker from './components/time-range-picker/TimeRangePicker.vue'
 import CgxQRCode from './components/qrcode/QRCode.vue'
+import CgxBarcode from './components/barcode/Barcode.vue'
+import CgxPinInput from './components/pin-input/PinInput.vue'
+import CgxJsonViewer from './components/json-viewer/JsonViewer.vue'
+import CgxSignature from './components/signature/Signature.vue'
+import CgxImageCropper from './components/image-cropper/ImageCropper.vue'
 
 export {
   /* 基础 */
@@ -233,6 +238,11 @@ export {
   CgxMarquee,
   CgxTimeRangePicker,
   CgxQRCode,
+  CgxBarcode,
+  CgxPinInput,
+  CgxJsonViewer,
+  CgxSignature,
+  CgxImageCropper,
 }
 
 /* ---------- 命令式 API ---------- */
@@ -291,6 +301,33 @@ export {
 /* ---------- 二维码编码器（可单独拿来自己渲染） ---------- */
 export { encodeQR } from './components/qrcode/qrcode-core'
 export type { QRLevel, QRMatrix, QRMode, QREncodeOptions } from './components/qrcode/types'
+export type { JsonRow, JsonValueType } from './components/json-viewer/types'
+
+/* ---------- 条形码编码器（Code128 / Code39 / EAN-13 / EAN-8 / UPC-A / ITF-14） ---------- */
+export {
+  code39Checksum,
+  ean13Checksum,
+  encodeBarcode,
+  encodeCode128,
+  encodeCode39,
+  encodeEAN13,
+  encodeEAN8,
+  encodeITF14,
+  encodeUPCA,
+  mod10Checksum,
+} from './components/barcode/barcode-codec'
+export type {
+  BarcodeFormat,
+  BarcodeResult,
+  Code128Result,
+  Code128Set,
+  Code39Result,
+  Ean13Result,
+  Ean8Result,
+  Itf14Result,
+  TextGroup,
+  UpcAResult,
+} from './components/barcode/barcode-codec'
 
 /* ---------- 全量注册 ---------- */
 const components = {
@@ -394,6 +431,11 @@ const components = {
   CgxMarquee,
   CgxTimeRangePicker,
   CgxQRCode,
+  CgxBarcode,
+  CgxPinInput,
+  CgxJsonViewer,
+  CgxSignature,
+  CgxImageCropper,
 }
 
 const CgxUI: Plugin = {

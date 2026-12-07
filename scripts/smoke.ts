@@ -93,6 +93,21 @@ const EXPECT = [
   'cgx-qrcode__modules',
   'cgx-qrcode__logo',
   'cgx-qrcode__caption',
+  'cgx-barcode',
+  'cgx-barcode__bars',
+  'cgx-barcode__guard',
+  'cgx-barcode__text',
+  'cgx-pin-input',
+  'cgx-pin-input__cell',
+  'cgx-pin-input__separator',
+  'cgx-json-viewer',
+  'cgx-json-viewer__row',
+  'cgx-json-viewer__key',
+  'cgx-signature',
+  'cgx-signature__canvas',
+  'cgx-image-cropper',
+  'cgx-image-cropper__box',
+  'cgx-image-cropper__handle',
 ]
 
 async function main() {
@@ -111,6 +126,14 @@ async function main() {
   const marqueeItems = (html.match(/cgx-marquee__item\b/g) ?? []).length
   const fixedLeftCells = (html.match(/cgx-table__cell--fixed-left/g) ?? []).length
   const resizerCount = (html.match(/cgx-table__resizer\b/g) ?? []).length
+  const pinCells = (html.match(/cgx-pin-input__cell(?![\w-])/g) ?? []).length
+  const pinSeparators = (html.match(/cgx-pin-input__separator/g) ?? []).length
+  const barcodeBars = (html.match(/cgx-barcode__bars/g) ?? []).length
+  const barcodeGuards = (html.match(/cgx-barcode__guard/g) ?? []).length
+  const jsonRows = (html.match(/cgx-json-viewer__row\b/g) ?? []).length
+  const cropperHandles = (html.match(/cgx-image-cropper__handle\b/g) ?? []).length
+  const jsonTrees = (html.match(/cgx-json-viewer__body[^>]*role="tree"/g) ?? []).length
+  const cropperFocusable = (html.match(/cgx-image-cropper__box[^>]*tabindex="0"/g) ?? []).length
 
   console.log(`html length: ${html.length}`)
   console.log(`table rows rendered: ${rowCount} (200 行数据，虚拟滚动应只渲染少量)`)
@@ -124,6 +147,49 @@ async function main() {
   console.log(`marquee items: ${marqueeItems} (2 条 × 2 份 = 4)`)
   console.log(`table fixed-left cells: ${fixedLeftCells} (固定列表头 + 若干行)`)
   console.log(`table column resizers: ${resizerCount} (固定列表演例 4 列)`)
+  console.log(`pin input cells: ${pinCells} (4 + 6 = 10)`)
+  console.log(`pin input separators: ${pinSeparators} (6 位分组 3-3 = 1)`)
+  console.log(`barcode bars: ${barcodeBars} (6 个条码，商品码多一段保护条 = 10)`)
+  console.log(`barcode guard paths: ${barcodeGuards} (EAN13 / EAN8 / UPCA / ITF14 = 4)`)
+  console.log(`json viewer rows: ${jsonRows} (两个查看器，默认展开深度不同)`)
+  console.log(`image cropper handles: ${cropperHandles} (4 个角)`)
+  console.log(`json viewer trees: ${jsonTrees} (两个查看器都有 role="tree"，Tree 组件另算)`)
+  console.log(`image cropper focusable box: ${cropperFocusable} (应 >= 1)`)
+
+  if (jsonTrees < 2) {
+    console.error(`JSON VIEWER A11Y WRONG: expected >= 2 tree roles, got ${jsonTrees}`)
+    process.exit(1)
+  }
+  if (cropperFocusable < 1) {
+    console.error(`IMAGE CROPPER A11Y WRONG: crop box is not focusable`)
+    process.exit(1)
+  }
+
+  if (jsonRows < 8) {
+    console.error(`JSON VIEWER WRONG: expected >= 8 rows, got ${jsonRows}`)
+    process.exit(1)
+  }
+  if (cropperHandles !== 4) {
+    console.error(`IMAGE CROPPER WRONG: expected 4 handles, got ${cropperHandles}`)
+    process.exit(1)
+  }
+
+  if (pinCells !== 10) {
+    console.error(`PIN INPUT WRONG: expected 10 cells, got ${pinCells}`)
+    process.exit(1)
+  }
+  if (pinSeparators !== 1) {
+    console.error(`PIN INPUT SEPARATOR WRONG: expected 1, got ${pinSeparators}`)
+    process.exit(1)
+  }
+  if (barcodeBars !== 10) {
+    console.error(`BARCODE WRONG: expected 10 bars paths, got ${barcodeBars}`)
+    process.exit(1)
+  }
+  if (barcodeGuards !== 4) {
+    console.error(`BARCODE GUARD WRONG: expected 4 guard paths, got ${barcodeGuards}`)
+    process.exit(1)
+  }
 
   if (calendarCells !== 42) {
     console.error(`CALENDAR GRID WRONG: expected 42 cells, got ${calendarCells}`)

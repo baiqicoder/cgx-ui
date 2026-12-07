@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import type { BarcodeFormat } from '../src'
 import {
   CgxAnchor,
   CgxAutocomplete,
@@ -14,6 +15,11 @@ import {
   CgxMenu,
   CgxMenuItem,
   CgxQRCode,
+  CgxBarcode,
+  CgxPinInput,
+  CgxJsonViewer,
+  CgxSignature,
+  CgxImageCropper,
   CgxSpace,
   CgxSpin,
   CgxSubMenu,
@@ -176,6 +182,79 @@ const qrStatus = ref<'active' | 'loading' | 'expired'>('active')
 function refreshQR() {
   qrStatus.value = 'loading'
   setTimeout(() => (qrStatus.value = 'active'), 800)
+}
+
+/* ---------------- Barcode ---------------- */
+const barcodeFormats: Array<{ label: string; value: BarcodeFormat; sample: string }> = [
+  { label: 'Code128', value: 'CODE128', sample: 'CGX-1994-0812' },
+  { label: 'Code39', value: 'CODE39', sample: 'CGX-1994' },
+  { label: 'EAN-13', value: 'EAN13', sample: '6901234567892' },
+  { label: 'EAN-8', value: 'EAN8', sample: '96385074' },
+  { label: 'UPC-A', value: 'UPCA', sample: '036000291452' },
+  { label: 'ITF-14', value: 'ITF14', sample: '12345678901231' },
+]
+const barcodeValue = ref('CGX-1994-0812')
+const barcodeFormat = ref<BarcodeFormat>('CODE128')
+
+function setBarcodeFormat(format: BarcodeFormat) {
+  barcodeFormat.value = format
+  barcodeValue.value = barcodeFormats.find((item) => item.value === format)?.sample ?? ''
+}
+
+/* ---------------- PinInput ---------------- */
+const pinValue = ref('')
+const pinMasked = ref('')
+const pinGrouped = ref('')
+const pinTip = ref('')
+
+function onPinComplete(value: string) {
+  pinTip.value = `已填满：${value}`
+}
+
+/* ---------------- JSON 查看器 ---------------- */
+const jsonKeyword = ref('summer')
+const jsonSample = {
+  name: 'cgx-ui',
+  version: '0.1.0',
+  summer: 1994,
+  zeroDeps: true,
+  tags: ['vue3', 'design-system', 'nostalgia'],
+  author: { name: '逝去的美好', links: { site: 'https://cgx-ui.dev', repo: null } },
+  components: [
+    { name: 'Barcode', formats: 6 },
+    { name: 'JsonViewer', formats: null },
+  ],
+}
+const jsonBroken = '{ "name": "cgx-ui", "oops": }'
+
+function onJsonCopy(path: string) {
+  message.success(`已复制路径：${path}`)
+}
+
+function onJsonError(error: unknown) {
+  message.error(`JSON 解析失败：${(error as Error)?.message ?? '格式不正确'}`)
+}
+
+/* ---------------- 手写签名 ---------------- */
+const signValue = ref('')
+
+/* ---------------- 图片裁剪 ---------------- */
+const cropSrc =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400">' +
+      '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0" stop-color="#f7d9b8"/><stop offset="1" stop-color="#8a5a44"/>' +
+      '</linearGradient></defs>' +
+      '<rect width="640" height="400" fill="url(#g)"/>' +
+      '<circle cx="470" cy="130" r="72" fill="#fff6e6" opacity="0.85"/>' +
+      '<text x="44" y="330" font-size="44" font-family="serif" fill="#fff6e6">1994</text>' +
+      '</svg>',
+  )
+const cropResult = ref('')
+
+function onCropChange(dataURL: string) {
+  cropResult.value = dataURL
 }
 </script>
 
@@ -445,6 +524,117 @@ function refreshQR() {
       <CgxQRCode :value="qrValue" :size="132" status="loading">生成中</CgxQRCode>
     </CgxSpace>
   </section>
+
+  <section class="pg-section">
+    <h2>条形码</h2>
+    <p class="pg-desc">
+      内置 Code128 / Code39 / EAN-13 / EAN-8 / UPC-A / ITF-14 编码器，零依赖；SVG 渲染不会糊。
+      商品码少一位会自动补校验位，保护条会自动加长。
+    </p>
+    <CgxSpace direction="vertical" :size="16" align="start">
+      <CgxSpace wrap :size="8" align="center">
+        <CgxButton
+          v-for="fmt in barcodeFormats"
+          :key="fmt.value"
+          size="sm"
+          :type="barcodeFormat === fmt.value ? 'primary' : 'default'"
+          @click="setBarcodeFormat(fmt.value)"
+        >
+          {{ fmt.label }}
+        </CgxButton>
+        <CgxInput v-model="barcodeValue" size="sm" style="width: 220px" placeholder="输入条码内容" />
+      </CgxSpace>
+      <CgxSpace wrap :size="20" align="end">
+        <CgxBarcode :value="barcodeValue" :format="barcodeFormat" :height="64" bordered />
+        <CgxBarcode value="6901234567892" format="EAN13" :height="64" :width="2.4" bordered />
+        <CgxBarcode value="96385074" format="EAN8" :height="64" :width="2.4" bordered />
+        <CgxBarcode value="036000291452" format="UPCA" :height="64" :width="2.4" bordered />
+        <CgxBarcode value="12345678901231" format="ITF14" :height="64" :width="2" bordered />
+        <CgxBarcode
+          value="CGX-1994"
+          format="CODE39"
+          :height="64"
+          color="#7a2f28"
+          bg-color="#f7efe0"
+          bordered
+        />
+      </CgxSpace>
+    </CgxSpace>
+  </section>
+
+  <section class="pg-section">
+    <h2>验证码输入</h2>
+    <p class="pg-desc">
+      逐格输入、自动跳格、粘贴整段自动分发、退格回退；支持数字过滤、密码遮罩、分组分隔符与状态色。
+    </p>
+    <CgxSpace wrap :size="24" align="center">
+      <CgxSpace direction="vertical" :size="6" align="start">
+        <CgxPinInput v-model="pinValue" :length="4" @complete="onPinComplete" />
+        <span class="pg-tip">{{ pinTip || '输入满 4 位会触发 complete' }}</span>
+      </CgxSpace>
+      <CgxPinInput v-model="pinGrouped" :length="6" :group-size="3" size="lg" />
+      <CgxPinInput v-model="pinMasked" :length="6" type="number" mask size="lg" status="error" />
+      <CgxPinInput model-value="1234" :length="4" size="sm" disabled />
+    </CgxSpace>
+  </section>
+
+  <section class="pg-section">
+    <h2>JSON 查看器</h2>
+    <p class="pg-desc">
+      零依赖的 JSON 树：可折叠、可搜索高亮、点键名复制路径，节点数 / 层数 / 体积一眼看清。
+    </p>
+    <CgxSpace direction="vertical" :size="14" align="start" style="width: 100%">
+      <CgxJsonViewer
+        :data="jsonSample"
+        :deep="2"
+        :highlight="jsonKeyword"
+        :max-height="320"
+        @copy="onJsonCopy"
+      />
+      <CgxSpace wrap :size="8" align="center">
+        <CgxInput v-model="jsonKeyword" size="sm" style="width: 200px" placeholder="高亮关键字，如 summer" />
+        <CgxButton size="sm" @click="jsonKeyword = ''">清空关键字</CgxButton>
+      </CgxSpace>
+      <CgxJsonViewer :json="jsonBroken" :max-height="120" @error="onJsonError" />
+    </CgxSpace>
+  </section>
+
+  <section class="pg-section">
+    <h2>手写签名</h2>
+    <p class="pg-desc">
+      Canvas 手写，支持撤销 / 清空，导出时自动裁掉四周空白；v-model 直接拿到 dataURL，可直接提交。
+    </p>
+    <CgxSpace wrap :size="24" align="start">
+      <CgxSignature v-model="signValue" :width="420" :height="180" bg-color="#fffdf8" />
+      <CgxSpace direction="vertical" :size="6" align="start">
+        <span class="pg-tip">{{ signValue ? '已生成签名图' : '在上面签个字试试' }}</span>
+        <img v-if="signValue" :src="signValue" class="pg-sign-preview" alt="签名预览" />
+      </CgxSpace>
+    </CgxSpace>
+  </section>
+
+  <section class="pg-section">
+    <h2>图片裁剪</h2>
+    <p class="pg-desc">
+      拖动裁剪框、拖四角改大小、滚轮或滑杆缩放图片；支持固定比例、圆形裁剪和自定义导出尺寸。
+    </p>
+    <CgxSpace wrap :size="24" align="start">
+      <div style="width: 360px">
+        <CgxImageCropper
+          :src="cropSrc"
+          :aspect-ratio="1"
+          :height="260"
+          :output-width="320"
+          crossorigin=""
+          @change="onCropChange"
+        />
+      </div>
+      <CgxSpace direction="vertical" :size="6" align="start">
+        <span class="pg-tip">裁剪结果</span>
+        <img v-if="cropResult" :src="cropResult" class="pg-crop-preview" alt="裁剪结果" />
+      </CgxSpace>
+    </CgxSpace>
+  </section>
 </template>
 
 <style>
@@ -518,5 +708,22 @@ function refreshQR() {
   letter-spacing: 0.14em;
   color: rgba(255, 255, 255, 0.94);
   text-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+}
+
+.pg-sign-preview {
+  max-width: 260px;
+  padding: 6px 10px;
+  background: #fffdf8;
+  border: 1px dashed var(--cgx-color-border-2);
+  border-radius: var(--cgx-radius-sm);
+}
+
+.pg-crop-preview {
+  width: 160px;
+  height: 160px;
+  object-fit: cover;
+  background: #fffdf8;
+  border: 1px solid var(--cgx-color-border-2);
+  border-radius: var(--cgx-radius-sm);
 }
 </style>

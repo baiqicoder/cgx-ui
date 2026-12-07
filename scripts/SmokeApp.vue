@@ -77,6 +77,11 @@ import {
   CgxMarquee,
   CgxTimeRangePicker,
   CgxQRCode,
+  CgxBarcode,
+  CgxPinInput,
+  CgxJsonViewer,
+  CgxSignature,
+  CgxImageCropper,
   type CascaderOption,
   type SliderValue,
   type TransferItem,
@@ -90,6 +95,21 @@ const range = ref<SliderValue>([20, 80])
 const rate = ref(3.5)
 const step = ref(1)
 const form = ref({ name: '', city: '' })
+
+/* JSON 查看器 / 裁剪用到的数据 */
+const smokeJson = '{"name":"cgx-ui","tags":["summer","1994"],"meta":{"ok":true,"score":9.5,"none":null}}'
+const smokeData = {
+  name: '逝去的美好',
+  summer: 1994,
+  list: [
+    { id: 1, title: '旧电视' },
+    { id: 2, title: '磁带' },
+  ],
+  nested: { deep: { deeper: ['a', 'b'] } },
+}
+/** 1x1 透明 PNG，避免冒烟测试依赖网络 */
+const smokeImage =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
 
 const cascadeValue = ref<(string | number)[]>(['1990', 'summer'])
 const cascadeOptions: CascaderOption[] = [
@@ -167,6 +187,7 @@ const rangeValue = ref<[Date, Date] | null>(null)
 const mentionValue = ref('')
 
 /* 细节增强组件 */
+const pinValue = ref('12')
 const tagInputValue = ref<string[]>(['旧照片', '磁带'])
 const timeRangeValue = ref<[string, string] | null>(['09:30:00', '17:45:00'])
 </script>
@@ -425,5 +446,31 @@ const timeRangeValue = ref<[string, string] | null>(['09:30:00', '17:45:00'])
     />
 
     <CgxQRCode value="已失效的码" :size="120" status="expired" />
+
+    <!-- ========== 条形码 / 验证码输入 ========== -->
+    <CgxBarcode value="CGX-1994-0812" :height="56" />
+
+    <CgxBarcode value="6901234567892" format="EAN13" :height="56" />
+
+    <CgxBarcode value="96385074" format="EAN8" :height="56" />
+
+    <CgxBarcode value="036000291452" format="UPCA" :height="56" />
+
+    <CgxBarcode value="12345678901231" format="ITF14" :height="56" />
+
+    <CgxBarcode value="CGX-1994" format="CODE39" :height="56" />
+
+    <CgxPinInput v-model="pinValue" :length="4" />
+
+    <CgxPinInput model-value="" :length="6" :group-size="3" />
+
+    <!-- ========== JSON 查看器 / 签名 / 图片裁剪 ========== -->
+    <CgxJsonViewer :json="smokeJson" :deep="1" />
+
+    <CgxJsonViewer :data="smokeData" :deep="3" theme="dark" highlight="summer" />
+
+    <CgxSignature :width="320" :height="140" />
+
+    <CgxImageCropper :src="smokeImage" :aspect-ratio="1" :height="200" />
   </div>
 </template>
