@@ -696,31 +696,58 @@ function graveEl(p: Palette, f: Frame): string {
     `<path d="M${c.w / 2 + w * 0.17} ${top + h * 0.3} v ${h * 0.3}"/>` +
     `</g>`
 
-  /* 碑前：一束花、三炷香 */
-  const fx = c.w / 2 - w * 1.05
-  const fy = base + h * 0.05
-  const flowers =
-    `<g opacity=".85">` +
-    `<path d="M${fx} ${fy} q ${-w * 0.1} ${-h * 0.16} ${-w * 0.02} ${-h * 0.24}" stroke="${p.ink}" stroke-width="${t ? 2.4 : 1.8}" fill="none" opacity=".5"/>` +
-    `<circle cx="${fx - w * 0.02}" cy="${fy - h * 0.26}" r="${w * 0.09}" fill="#c76a5a"/>` +
-    `<circle cx="${fx + w * 0.14}" cy="${fy - h * 0.16}" r="${w * 0.07}" fill="#d8b46a"/>` +
-    `<circle cx="${fx - w * 0.16}" cy="${fy - h * 0.14}" r="${w * 0.06}" fill="#b8a86c"/>` +
-    `</g>`
+  /* 碑前摆的东西：中间三炷香，左右紧挨着花和供果
+   * 顺序按「香炉 → 花 → 供果」排，都在碑脚一线，别散到两边去 */
+  const fy = base + h * 0.06
+  const side = w * 0.5
 
-  const sx = c.w / 2 + w * 0.95
+  /* 三炷香：居中，中间那炷略高 */
+  const cx = c.w / 2
+  const stick = (dx: number, len: number) =>
+    `<path d="M${cx + dx} ${fy} v ${-len}"/>`
+  const tip = (dx: number, len: number, r: number) =>
+    `<circle cx="${cx + dx}" cy="${fy - len}" r="${r}"/>`
+
+  const burner =
+    `<ellipse cx="${cx}" cy="${fy}" rx="${w * 0.17}" ry="${w * 0.05}" fill="${stone}" opacity=".8"/>` +
+    `<path d="M${cx - w * 0.17} ${fy} a ${w * 0.17} ${w * 0.09} 0 0 0 ${w * 0.34} 0" fill="${stone}" opacity=".55"/>`
+
   const incense =
-    `<g stroke="${p.ink}" stroke-width="${t ? 2.4 : 1.8}" opacity=".5" stroke-linecap="round">` +
-    `<path d="M${sx} ${fy} v ${-h * 0.2}"/>` +
-    `<path d="M${sx + w * 0.08} ${fy} v ${-h * 0.17}"/>` +
-    `<path d="M${sx - w * 0.08} ${fy} v ${-h * 0.17}"/>` +
+    burner +
+    `<g stroke="${p.ink}" stroke-width="${t ? 2.2 : 1.6}" opacity=".55" stroke-linecap="round">` +
+    stick(0, h * 0.23) +
+    stick(w * 0.07, h * 0.2) +
+    stick(-w * 0.07, h * 0.2) +
     `</g>` +
-    `<g fill="#c76a5a" opacity=".9">` +
-    `<circle cx="${sx}" cy="${fy - h * 0.21}" r="${t ? 2.6 : 2}"/>` +
-    `<circle cx="${sx + w * 0.08}" cy="${fy - h * 0.18}" r="${t ? 2.6 : 2}"/>` +
-    `<circle cx="${sx - w * 0.08}" cy="${fy - h * 0.18}" r="${t ? 2.6 : 2}"/>` +
+    `<g fill="#c76a5a" opacity=".92">` +
+    tip(0, h * 0.23, t ? 2.8 : 2.1) +
+    tip(w * 0.07, h * 0.2, t ? 2.5 : 1.9) +
+    tip(-w * 0.07, h * 0.2, t ? 2.5 : 1.9) +
     `</g>`
 
-  return houses + mound + tablet + flowers + incense
+  /* 左边一束花，紧挨着香 */
+  const fx = cx - side
+  const flowers =
+    `<g opacity=".9">` +
+    `<path d="M${fx} ${fy} q ${-w * 0.07} ${-h * 0.12} ${-w * 0.03} ${-h * 0.19}" stroke="${p.ink}" stroke-width="${t ? 2.2 : 1.6}" fill="none" opacity=".5"/>` +
+    `<path d="M${fx} ${fy} q ${w * 0.02} ${-h * 0.11} ${w * 0.06} ${-h * 0.16}" stroke="${p.ink}" stroke-width="${t ? 2 : 1.5}" fill="none" opacity=".45"/>` +
+    `<circle cx="${fx - w * 0.03}" cy="${fy - h * 0.2}" r="${w * 0.085}" fill="#c76a5a"/>` +
+    `<circle cx="${fx + w * 0.07}" cy="${fy - h * 0.17}" r="${w * 0.065}" fill="#d8b46a"/>` +
+    `<circle cx="${fx - w * 0.11}" cy="${fy - h * 0.12}" r="${w * 0.055}" fill="#b8a86c"/>` +
+    `</g>`
+
+  /* 右边一盘供果，紧挨着香 */
+  const ox = cx + side
+  const offerings =
+    `<g opacity=".92">` +
+    `<ellipse cx="${ox}" cy="${fy}" rx="${w * 0.18}" ry="${w * 0.055}" fill="${stone}" opacity=".8"/>` +
+    `<ellipse cx="${ox}" cy="${fy}" rx="${w * 0.18}" ry="${w * 0.055}" fill="none" stroke="${p.ink}" stroke-width="${t ? 1.6 : 1.2}" opacity=".3"/>` +
+    `<circle cx="${ox - w * 0.075}" cy="${fy - w * 0.065}" r="${w * 0.055}" fill="#c98a4a"/>` +
+    `<circle cx="${ox + w * 0.015}" cy="${fy - w * 0.08}" r="${w * 0.06}" fill="#c76a5a"/>` +
+    `<circle cx="${ox + w * 0.1}" cy="${fy - w * 0.055}" r="${w * 0.05}" fill="#d8b46a"/>` +
+    `</g>`
+
+  return houses + mound + tablet + flowers + offerings + incense
 }
 
 function trailBody(key: TrailKey, p: Palette, f: Frame): string {

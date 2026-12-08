@@ -24,6 +24,7 @@ import {
   CgxInput,
   CgxBarrage,
   CgxRate,
+  CgxScrollView,
   CgxSegmented,
   CgxStatistic,
   CgxStep,
@@ -35,6 +36,9 @@ import {
   CgxTimelineItem,
 } from '../../src/index'
 import type { Frame, MessageItem, PhotoKey, TrailKey } from './data'
+import MemorialWeather from './MemorialWeather.vue'
+import MemorialWeatherLayer from './MemorialWeatherLayer.vue'
+import HeroWeather from './HeroWeather.vue'
 import {
   authorRoles,
   family,
@@ -162,7 +166,8 @@ const stats = computed(() => [
 
 /* ---------------- 一生 / 上山的路 ---------------- */
 
-const trailIndex = ref(2)
+/** 默认停在「坟前」——上山的路一共五站，最后那一站才是要看的 */
+const trailIndex = ref(pathSteps.findIndex((s) => s.key === 'grave'))
 
 /* ---------------- 屏宽 → 插图版本 ----------------
  * PC 用 wide（800 × 520 横版），移动端用 tall（620 × 900 竖版）。
@@ -321,7 +326,14 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+  <!-- 整页滚动交给 CgxScrollView：自绘滚动条，不用原生那条 -->
+  <CgxScrollView class="memorial-scroll" height="100dvh" scrollbar="hover" :fade="false">
   <div ref="rootRef" class="memorial" :data-mood="mood">
+    <!-- 全页天气遮罩：铺满视口，pointer-events: none，鼠标完全穿透到页面 -->
+    <Teleport to="body">
+      <MemorialWeatherLayer />
+    </Teleport>
+
     <!-- 阅读进度 -->
     <div class="read-bar" aria-hidden="true"><span :style="{ width: `${progress}%` }" /></div>
 
@@ -337,6 +349,9 @@ onBeforeUnmount(() => {
       <div class="hero-motes" aria-hidden="true">
         <span v-for="mote in motes" :key="mote.id" class="mote" :style="mote.style" />
       </div>
+
+      <!-- 此刻的天气：大屏上一眼可见，点城市可切换 -->
+      <HeroWeather />
 
       <div class="hero-inner">
         <p class="hero-eyebrow">枇杷坳 · 半岭村 · 海拔七百八十米</p>
@@ -396,6 +411,18 @@ onBeforeUnmount(() => {
       </button>
     </header>
 
+    <!-- 此刻的山上：天气 + 时间，跟着真实时刻走 -->
+    <section id="sky" class="sec sec-sky">
+      <div class="sec-head" v-reveal>
+        <span class="sec-line" />
+        <h2>此刻的山上</h2>
+        <span class="sec-desc">山外的天，山里的钟</span>
+      </div>
+      <div v-reveal="80" class="sky-wrap">
+        <MemorialWeather />
+      </div>
+    </section>
+
     <!-- 她说过的话，一直在飘 -->
     <section id="whispers" class="sec sec-whispers">
       <div class="sec-head" v-reveal>
@@ -435,6 +462,7 @@ onBeforeUnmount(() => {
         class="album"
         effect="fade"
         :interval="4200"
+        indicator="outside"
         height="clamp(360px, 30vw, 620px)"
       >
         <CgxCarouselItem v-for="it in album" :key="it.key">
@@ -790,12 +818,19 @@ onBeforeUnmount(() => {
       <p class="foot-small">页面里的照片都是用 SVG 现画的，不联网也能看</p>
     </footer>
 
-    <CgxBacktop target=".doc-main" :visibility-height="300" />
+    <CgxBacktop target=".memorial-scroll .cgx-scrollbar__view" :visibility-height="300" />
   </div>
+  </CgxScrollView>
 </template>
 
 <style scoped>
 /* ---------------- 基础 ---------------- */
+
+/* 滚动容器撑满视口；原生滚动条由 CgxScrollbar 接管 */
+.memorial-scroll {
+  height: 100dvh;
+  overflow: hidden;
+}
 
 .memorial {
   --m-tint: 24, 20, 14;
@@ -967,12 +1002,56 @@ onBeforeUnmount(() => {
   animation: fadeUp 0.9s var(--cgx-ease-out) 1s both;
 }
 
+/* 首屏压着照片，照片本身亮度不可控：
+ * 组件默认是浅色主题配色（深棕 / 深绿 / 深金），在这儿和背景融成一片。
+ * 所以不靠照片变暗，而是给标签自己垫一层深色底 + 浅色字，对比度就稳了。 */
+.hero-tags :deep(.cgx-tag.cgx-is-plain) {
+  --cgx-tag-color: #f8f1e2;
+  --cgx-tag-bg: rgba(20, 16, 11, 0.52);
+  --cgx-tag-border: rgba(255, 246, 232, 0.3);
+  backdrop-filter: blur(6px);
+  font-weight: 500;
+}
+
+/* 四个标签保留一点各自的色相，但都压到能看清的亮度 */
+.hero-tags :deep(.cgx-tag.cgx-is-plain.cgx-tag--primary) {
+  --cgx-tag-color: #f7cdb8;
+  --cgx-tag-border: rgba(247, 205, 184, 0.42);
+}
+
+.hero-tags :deep(.cgx-tag.cgx-is-plain.cgx-tag--success) {
+  --cgx-tag-color: #d2e3c6;
+  --cgx-tag-border: rgba(210, 227, 198, 0.42);
+}
+
+.hero-tags :deep(.cgx-tag.cgx-is-plain.cgx-tag--warning) {
+  --cgx-tag-color: #f2dba4;
+  --cgx-tag-border: rgba(242, 219, 164, 0.42);
+}
+
+.hero-tags :deep(.cgx-tag.cgx-is-plain.cgx-tag--info) {
+  --cgx-tag-color: #cfdded;
+  --cgx-tag-border: rgba(207, 221, 237, 0.42);
+}
+
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
   margin-bottom: 26px;
   animation: fadeUp 0.9s var(--cgx-ease-out) 1.15s both;
+}
+
+/* 文字按钮默认用主色（深棕），在照片上等于没有。
+ * 同样是「自己垫深底」：浅字 + 半透明深底 + 一圈细描边，仍是次要按钮的分量。 */
+.hero-actions :deep(.cgx-button--text) {
+  --cgx-button-color: #f8f1e2;
+  --cgx-button-color-hover: #fffdf6;
+  --cgx-button-bg: rgba(20, 16, 11, 0.46);
+  --cgx-button-bg-hover: rgba(20, 16, 11, 0.64);
+  --cgx-button-border: rgba(255, 246, 232, 0.28);
+  --cgx-button-border-hover: rgba(255, 246, 232, 0.52);
+  backdrop-filter: blur(6px);
 }
 
 .mood-switch {
@@ -1101,6 +1180,16 @@ onBeforeUnmount(() => {
   opacity: 0.55;
 }
 
+/* ---------------- 此刻的山上 ---------------- */
+
+.sec-sky {
+  padding-top: 26px;
+}
+
+.sky-wrap {
+  width: 100%;
+}
+
 /* 数字 */
 .sec-stats {
   display: grid;
@@ -1135,6 +1224,11 @@ onBeforeUnmount(() => {
 
 .album {
   border-radius: var(--cgx-radius-lg);
+}
+
+/* 圆角与阴影只给照片本身：指示器在照片下方单独一行，不该套进卡片里 */
+.album :deep(.cgx-carousel__viewport) {
+  border-radius: var(--cgx-radius-lg);
   overflow: hidden;
   box-shadow: var(--cgx-shadow-md);
 }
@@ -1160,8 +1254,9 @@ onBeforeUnmount(() => {
 .album-caption {
   position: absolute;
   left: 18px;
-  right: 18px;
   bottom: 16px;
+  /* 宽屏下别横贯整张照片，按文字长度收住 */
+  max-width: min(560px, calc(100% - 36px));
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -1180,6 +1275,7 @@ onBeforeUnmount(() => {
 
 .album-text {
   font-size: var(--cgx-font-size-sm);
+  line-height: 1.5;
 }
 
 .village-card {
@@ -1528,19 +1624,29 @@ onBeforeUnmount(() => {
 
 .days {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  /* 左列按日历本身的宽度收住，剩下的都给右边，避免日历缩在一角、中间空一大块 */
+  grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
   gap: 18px;
   align-items: start;
 }
 
 .days-calendar {
+  /* 组件默认 max-width: 320px，这里要跟着列宽走，否则窄屏右边会空一条 */
+  width: 100%;
+  max-width: none;
   border: 1px solid var(--cgx-color-border);
   border-radius: var(--cgx-radius-lg);
   overflow: hidden;
 }
 
-.days-calendar :deep(.cgx-calendar__day-extra) {
+/* 只给未选中的格子染主色；选中格交给组件自己反色 */
+.days-calendar :deep(.cgx-calendar__cell:not(.cgx-is-selected) .cgx-calendar__day-extra) {
   color: var(--cgx-color-primary);
+  font-size: 10px;
+  line-height: 1;
+}
+
+.days-calendar :deep(.cgx-calendar__day-extra) {
   font-size: 10px;
   line-height: 1;
 }
@@ -2120,6 +2226,11 @@ onBeforeUnmount(() => {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* 手机上日历要占满整行 */
+  .days-calendar {
+    max-width: none;
+  }
+
   .trail-panel {
     position: static;
   }
@@ -2131,6 +2242,18 @@ onBeforeUnmount(() => {
 
   .hero-altar {
     display: none;
+  }
+
+  /* 相册：窄屏把说明条贴边收紧，别压住画面主体 */
+  .album-caption {
+    left: 12px;
+    bottom: 12px;
+    max-width: calc(100% - 24px);
+    padding: 8px 11px;
+  }
+
+  .album-text {
+    font-size: 12.5px;
   }
 }
 

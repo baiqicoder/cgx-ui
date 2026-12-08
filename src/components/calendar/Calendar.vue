@@ -383,6 +383,12 @@ defineExpose({ shiftMonth, shiftYear, goToday, cursor })
   background: var(--cgx-color-text-inverse);
 }
 
+/* 选中格是深底，自定义标记（dateCellRender 输出）要跟着反过来，
+ * 否则外面把标记设成主色时会和底色撞成一片、完全看不见 */
+.cgx-calendar__cell.cgx-is-selected .cgx-calendar__day-extra {
+  color: var(--cgx-color-text-inverse);
+}
+
 .cgx-calendar__cell.cgx-is-disabled {
   opacity: 0.32;
   cursor: not-allowed;

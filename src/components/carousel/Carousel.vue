@@ -138,12 +138,22 @@ const classes = computed(() =>
     m(props.effect),
     is('vertical', props.vertical),
     is('arrows-always', props.arrows === 'always'),
+    // 指示器放到外面时，根节点要改成纵向布局
+    is('indicator-outside', props.indicator === 'outside'),
   ),
 )
 
-const style = computed(() => ({ height: addUnit(props.height) }))
+/**
+ * 指示器在图片内时，高度直接给根节点；
+ * 放到外面时，高度给视口，指示器另占一行 —— 根节点自然撑高。
+ */
+const rootStyle = computed(() =>
+  props.indicator === 'outside' ? {} : { height: addUnit(props.height) },
+)
 
-const indicatorStyle = computed(() => (props.indicator === 'outside' ? {} : {}))
+const viewportStyle = computed(() =>
+  props.indicator === 'outside' ? { height: addUnit(props.height) } : {},
+)
 
 defineExpose({ next, prev, goTo, active })
 </script>
@@ -151,13 +161,13 @@ defineExpose({ next, prev, goTo, active })
 <template>
   <div
     :class="classes"
-    :style="style"
+    :style="rootStyle"
     role="region"
     aria-roledescription="carousel"
     @mouseenter="onEnter"
     @mouseleave="onLeave"
   >
-    <div :class="e('viewport')">
+    <div :class="e('viewport')" :style="viewportStyle">
       <div
         :class="e('track')"
         :style="
@@ -199,7 +209,6 @@ defineExpose({ next, prev, goTo, active })
     <div
       v-if="indicator !== 'none' && count > 1"
       :class="join(e('indicators'), m(`indicator-${indicator}`), is('vertical', vertical))"
-      :style="indicatorStyle"
       role="tablist"
     >
       <button
@@ -364,6 +373,47 @@ defineExpose({ next, prev, goTo, active })
   top: 50%;
   flex-direction: column;
   transform: translateY(-50%);
+}
+
+/* 指示器放到外面：独立占一行，不压内容 */
+.cgx-carousel.cgx-is-indicator-outside {
+  display: flex;
+  flex-direction: column;
+  background: transparent;
+  /* 指示器那一行占的高度 = 点高 7 + 上下外边距 10 / 2，箭头据此在图片区域居中 */
+  --cgx-carousel-indicator-row: calc(7px + 10px + 2px);
+}
+
+/* 根节点多出指示器那一行，箭头要往上让一半才对着图片中心 */
+.cgx-carousel.cgx-is-indicator-outside .cgx-carousel__arrow {
+  top: calc(50% - var(--cgx-carousel-indicator-row) / 2);
+}
+
+.cgx-carousel.cgx-is-indicator-outside .cgx-carousel__viewport {
+  flex: none;
+}
+
+.cgx-carousel__indicators.cgx-carousel--indicator-outside {
+  position: static;
+  left: auto;
+  right: auto;
+  top: auto;
+  bottom: auto;
+  align-self: center;
+  margin: 10px 0 2px;
+  padding: 0;
+  background: transparent;
+  backdrop-filter: none;
+  transform: none;
+}
+
+/* 外面没有图片垫底，点要用主题色，不然白点在浅色页面上看不见 */
+.cgx-carousel__indicators.cgx-carousel--indicator-outside .cgx-carousel__dot {
+  background: var(--cgx-color-border-strong);
+}
+
+.cgx-carousel__indicators.cgx-carousel--indicator-outside .cgx-carousel__dot.cgx-is-active {
+  background: var(--cgx-color-primary);
 }
 
 .cgx-carousel__dot {
