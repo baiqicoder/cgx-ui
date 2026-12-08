@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useMergedDisabled, useMergedSize } from '../config-provider/context'
 
 defineOptions({ name: 'CgxSwitch' })
 
@@ -22,7 +23,7 @@ const props = withDefaults(
     status?: 'default' | 'error'
     name?: string
   }>(),
-  { modelValue: false, activeValue: true, inactiveValue: false, size: 'md', status: 'default' },
+  { modelValue: false, activeValue: true, inactiveValue: false, status: 'default' },
 )
 
 const emit = defineEmits<{
@@ -33,15 +34,19 @@ const emit = defineEmits<{
 const { b, e, m, is, join } = useNamespace('switch')
 
 const checked = computed(() => props.modelValue === props.activeValue)
-const blocked = computed(() => props.disabled || props.loading)
+/** 全局 size / disabled：由 ConfigProvider 提供，组件自己传了优先 */
+const size = useMergedSize(() => props.size)
+const disabled = useMergedDisabled(() => props.disabled)
+
+const blocked = computed(() => disabled.value || props.loading)
 
 const classes = computed(() =>
   join(
     b(),
-    m(props.size),
+    m(size.value),
     m(`status-${props.status}`),
     is('checked', checked.value),
-    is('disabled', props.disabled),
+    is('disabled', disabled.value),
     is('loading', props.loading),
     is('inline', props.inlinePrompt),
   ),

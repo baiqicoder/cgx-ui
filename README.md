@@ -3,7 +3,7 @@
 一套为「**逝去的美好**」而作的 Vue 3 组件库。
 
 旧相册的泛黄、暮色里的灰蓝、深夜台灯下的暖黄 —— 三个主题，一套组件。
-慢一点的动效、暖一点的配色，但性能上一点也不含糊：**零第三方运行时依赖，74 个组件，JS 72.7 KB gzip / CSS 21.8 KB gzip**。
+慢一点的动效、暖一点的配色，但性能上一点也不含糊：**零第三方运行时依赖，75 个组件，JS 72.7 KB gzip / CSS 21.8 KB gzip**。
 
 ```bash
 npm install cgx-ui
@@ -70,15 +70,15 @@ setTheme('lamp', someElement) // 只影响这个元素内部
 
 ## 组件
 
-**基础**：Icon（50+ 内置线性图标）、Button、Space、Divider、Tag（自定义颜色 / 可选中 / 可关闭）、Badge、Avatar、Card、Empty、Alert（三种视觉风格）、Result（含 404 / 403 / 500）
+**基础**：Icon（50+ 内置线性图标）、Button、Space、Flex（弹性布局：direction / justify / align / gap / wrap）、Divider、Tag（自定义颜色 / 可选中 / 可关闭）、Badge、Avatar、Card、Empty、Alert（三种视觉风格）、Result（含 404 / 403 / 500）
 
 **表单**：Input（textarea / autosize / 密码可见 / 字数统计）、InputNumber（长按连续加减 / 精度）、Switch、Checkbox / CheckboxGroup、Radio / RadioGroup（含按钮组）、Select（多选 / 搜索 / 分组 / 虚拟滚动）、Autocomplete（本地 + 远程防抖联想）、DatePicker、TimePicker（时分秒 / 步长 / 范围限制）、ColorPicker（HSV 面板 / 预设 / 色调阶 / 吸管取色）、Cascader（多列级联 / 搜索 / 任意层级提交）、Transfer（穿梭框 / 搜索 / 虚拟滚动）、Slider（单值 / 区间 / 竖向 / 刻度 / 气泡）、Rate（半星 / 分档文字）、Segmented、Upload（拖拽 / 进度 / 重试）、Form / FormItem（规则校验）
 
-**数据展示**：Table（虚拟滚动 / 排序 / 自定义单元格 / 固定列 / 拖拽列宽）、Tree（勾选联动 / 半选 / 虚拟滚动 / 懒加载）、VirtualList（定高虚拟列表 + 无限加载）、Pagination、Progress（线型 / 环形 / 不确定态 / 条纹动画）、Skeleton、Spin（四种指示器 / 包裹遮罩 / 全屏）、Timeline / TimelineItem、Statistic（数字滚动动画）、Countdown（目标时间 / 剩余时长）、Calendar、Carousel / CarouselItem（slide / fade）、Image（缩放 / 旋转 / 多图预览）、Descriptions / DescriptionsItem、Watermark（canvas 生成，纯 CSS 平铺）
+**数据展示**：Table（虚拟滚动 / 排序 / 自定义单元格 / 固定列 / 拖拽列宽）、Tree（勾选联动 / 半选 / 虚拟滚动 / 懒加载）、VirtualList（定高虚拟列表 + 无限加载）、Pagination、Progress（线型 / 环形 / 不确定态 / 条纹动画）、Skeleton、Spin（四种指示器 / 包裹遮罩 / 全屏）、Timeline / TimelineItem、Statistic（数字滚动动画）、CountTo（数字滚动：逐位滚动 / 补间 / 翻牌，多种缓动）、Countdown（目标时间 / 剩余时长）、Calendar、Carousel / CarouselItem（slide / fade）、Image（缩放 / 旋转 / 多图预览）、Descriptions / DescriptionsItem、Watermark（canvas 生成，纯 CSS 平铺）
 
 **导航**：Tabs / TabPane（line / card / segment，四个方向）、Menu / SubMenu / MenuItem（纵向 / 横向 / 折叠 / 手风琴）、Anchor（滚动高亮 / 吸顶）、Collapse / CollapseItem（手风琴）、Steps / Step（横向 / 纵向 / 可点击）、Breadcrumb / BreadcrumbItem、Affix（固钉）、Backtop（带滚动进度环）
 
-**布局 / 交互**：Splitter / SplitterPanel（可拖拽分栏，水平 / 垂直）、Scrollbar（自绘滚动条，原生滚动兜底）、Tour（聚光灯引导）、CommandPalette（⌘K 命令面板，模糊匹配 + 虚拟滚动）
+**布局 / 交互**：Splitter / SplitterPanel（可拖拽分栏，水平 / 垂直）、Scrollbar（自绘滚动条，原生滚动兜底）、ScrollView（可滚动视图：上下边缘渐隐 / 滚动进度 / 到底加载 / 编程式滚动）、Tour（聚光灯引导）、CommandPalette（⌘K 命令面板，模糊匹配 + 虚拟滚动）
 
 **其他**：QRCode（内置编码器，SVG 渲染 / 中心 logo / 失效遮罩 / 导出 PNG）、Barcode（内置 Code128 / Code39 / EAN-13 / EAN-8 / UPC-A / ITF-14 编码器，条宽可调 / 保护条自动加长 / 导出 PNG）、PinInput（验证码分段输入，自动跳格 / 粘贴分发 / 密码遮罩 / 分组分隔符）、JsonViewer（JSON 树，折叠 / 搜索高亮 / 复制路径 / 深浅主题）、Signature（Canvas 手写签名，撤销 / 清空 / 导出自动裁白边）、ImageCropper（拖拽裁剪，缩放 / 固定比例 / 圆形 / 自定义导出尺寸）、Marquee（无缝滚动公告）
 
@@ -124,6 +124,19 @@ const rules = {
 const ok = await formRef.value.validate()
 </script>
 ```
+
+```vue
+<!-- 数字滚动：指标数字从 0 滚到 3123 -->
+<CgxCountTo :value="3123" effect="roll" suffix=" 人" :duration="1600" />
+
+<!-- 三位小数 + 千分位 + 减速收尾（easeOutExpo） -->
+<CgxCountTo :value="128456.78" effect="count" :decimals="2" prefix="¥" easing="easeOutExpo" />
+
+<!-- 翻牌：数字变化时 3D 翻转 -->
+<CgxCountTo :value="96.4" effect="flip" :decimals="1" suffix="%" easing="easeOutBack" />
+```
+
+`CgxCountTo` 主要属性：`value`（目标值）、`from`（起点）、`duration` / `delay`、`effect`（`roll` 逐位滚动 / `count` 补间 / `flip` 翻牌）、`easing`（linear / easeIn / easeOut / easeInOut / easeOutCubic / easeOutExpo / easeOutBack / easeOutElastic）、`decimals`、`separator`、`decimal`、`prefix` / `suffix`、`autoplay`、`step`（flip 刷新间隔）、`fontSize`、`color`、`mono`；事件 `start` / `change` / `finish`；实例方法 `start()` / `pause()` / `reset()` / `finish()`。值变化时会从当前值自动继续滚。
 
 ```ts
 // 命令式消息：第二个参数可以是毫秒数，也可以是选项对象
@@ -282,6 +295,11 @@ loading.closeAll()
 <CgxScrollbar :height="260" always>
   <div v-for="n in 200" :key="n">第 {{ n }} 行</div>
 </CgxScrollbar>
+
+<!-- 可滚动视图：上下边缘渐隐 + 滚动进度 + 到底自动加载 -->
+<CgxScrollView :height="240" fade @scroll="onScroll" @reach-bottom="loadMore">
+  <div v-for="n in 200" :key="n">第 {{ n }} 行</div>
+</CgxScrollView>
 ```
 
 ```vue
@@ -354,6 +372,26 @@ toneScale('#8c4a3f', 6)      // 同色相生成 6 级明暗阶，可用于主题
 
 ---
 
+```vue
+<!-- 弹性布局：justify / align 支持简写 between、around、evenly -->
+<CgxFlex justify="between" align="center" :gap="[16, 8]" wrap>
+  <CgxButton>左</CgxButton>
+  <CgxButton>右</CgxButton>
+</CgxFlex>
+
+<!-- 竖向排列 + 撑满宽度 -->
+<CgxFlex direction="vertical" gap="sm" block>
+  <CgxCard>一</CgxCard>
+  <CgxCard>二</CgxCard>
+</CgxFlex>
+
+<!-- 作为父级 flex 容器时，子项可以自己声明 flex 值 -->
+<CgxFlex gap="md" block>
+  <CgxFlex flex="0 0 200px">固定 200px</CgxFlex>
+  <CgxFlex flex="1">自适应剩余宽度</CgxFlex>
+</CgxFlex>
+```
+
 ## 性能是怎么做的
 
 1. **固定行高虚拟滚动**（`useVirtualList`）：可见区间 O(1) 算出来，不做二分、不累计前缀和；`Table`、`Select`、`Tree`、`VirtualList` 共用同一套逻辑。
@@ -367,6 +405,7 @@ toneScale('#8c4a3f', 6)      // 同色相生成 6 级明暗阶，可用于主题
 9. **CommandPalette 模糊搜索不卡顿**：子序列打分是 O(关键词长度 × 文本长度)，且只对 `label + description + keywords` 拼好的字符串跑一次；结果超过 30 条自动切虚拟滚动。
 10. **Transfer 两边共用一套虚拟滚动**：左、右列表各一份 `useVirtualList`，但共用同一份 `itemHeight` 与超阈逻辑，数据多时也不卡。
 11. **Splitter 拖拽只改 flex-basis**：百分比直接算，不测量每个面板的实际宽度；`pointermove` 期间只写 `sizes`，不读布局。
+12. **ScrollView 只在跨边界时抛事件**：一次 `scroll` 回调读完 `scrollTop / scrollHeight / clientHeight`，`reach-top / reach-bottom` 只在状态翻转时触发，不会连发；边缘渐隐是 `mask-image` + CSS 变量，滚动过程不改 DOM 结构。
 
 ## 可访问性
 

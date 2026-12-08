@@ -5,7 +5,9 @@ import {
   CgxCascader,
   CgxColorPicker,
   CgxCommandPalette,
+  CgxCountTo,
   CgxScrollbar,
+  CgxScrollView,
   CgxSplitter,
   CgxSplitterPanel,
   CgxTimePicker,
@@ -113,6 +115,31 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 /* 滚动条演示 */
 const lines = Array.from({ length: 60 }, (_, i) => i + 1)
+/* 可滚动视图演示 */
+const scrollViewRef = ref<InstanceType<typeof CgxScrollView> | null>(null)
+const scrollProgress = ref(0)
+let feedSeed = 20
+const feedRows = ref(Array.from({ length: 20 }, (_, i) => `第 ${i + 1} 条 · 往下滚会自动加载`))
+const onScrollViewScroll = (state: { progress: number }) => {
+  scrollProgress.value = state.progress
+}
+const loadMore = () => {
+  feedRows.value = [
+    ...feedRows.value,
+    ...Array.from({ length: 10 }, (_, i) => `第 ${feedSeed + i + 1} 条 · 往下滚会自动加载`),
+  ]
+  feedSeed += 10
+}
+
+/* 数字滚动演示 */
+const metrics = ref({ users: 3123, revenue: 128456.78, rate: 96.4 })
+const reroll = () => {
+  metrics.value = {
+    users: 1000 + Math.round(Math.random() * 9000),
+    revenue: Math.round(Math.random() * 90000000) / 100,
+    rate: Math.round(Math.random() * 4000) / 100 + 60,
+  }
+}
 </script>
 
 <template>
@@ -177,6 +204,62 @@ const lines = Array.from({ length: 60 }, (_, i) => i + 1)
         </CgxSplitterPanel>
       </CgxSplitter>
       <p class="adv-value">比例：{{ sizes.map((n) => n.toFixed(1) + '%').join(' / ') }}</p>
+    </section>
+
+    <section class="adv-card" id="pg-anchor-scroll-view">
+      <h3 class="adv-card-title">ScrollView 可滚动视图 · 边缘渐隐 / 滚动进度 / 到底加载</h3>
+      <div style="display: flex; gap: 8px; margin-bottom: 8px">
+        <CgxButton type="primary" @click="scrollViewRef?.scrollToTop()">回到顶部</CgxButton>
+        <CgxButton @click="scrollViewRef?.scrollToBottom()">滚到底部</CgxButton>
+      </div>
+      <CgxScrollView
+        ref="scrollViewRef"
+        :height="200"
+        :fade-size="32"
+        @scroll="onScrollViewScroll"
+        @reach-bottom="loadMore"
+      >
+        <div v-for="row in feedRows" :key="row" class="adv-line">{{ row }}</div>
+      </CgxScrollView>
+      <p class="adv-value">
+        滚动进度 {{ Math.round(scrollProgress * 100) }}% · 共 {{ feedRows.length }} 条（滚到底自动 +10）
+      </p>
+    </section>
+
+    <section class="adv-card" id="pg-anchor-count-to">
+      <h3 class="adv-card-title">CountTo 数字滚动 · roll / count / flip</h3>
+      <p class="adv-hint" style="margin-bottom: 12px">
+        逐位滚动用 transform 驱动，停下来才四舍五入，浮点误差不会漏到屏幕上。
+      </p>
+      <div class="adv-metrics">
+        <div class="adv-metric">
+          <span class="adv-metric-label">roll · 累计用户</span>
+          <CgxCountTo :value="metrics.users" effect="roll" :duration="1600" suffix=" 人" />
+        </div>
+        <div class="adv-metric">
+          <span class="adv-metric-label">count · 营收</span>
+          <CgxCountTo
+            :value="metrics.revenue"
+            effect="count"
+            :decimals="2"
+            prefix="¥"
+            easing="easeOutExpo"
+          />
+        </div>
+        <div class="adv-metric">
+          <span class="adv-metric-label">flip · 好评率</span>
+          <CgxCountTo
+            :value="metrics.rate"
+            effect="flip"
+            :decimals="1"
+            suffix="%"
+            easing="easeOutBack"
+          />
+        </div>
+      </div>
+      <div style="margin-top: 12px">
+        <CgxButton size="sm" @click="reroll">换一批数字</CgxButton>
+      </div>
     </section>
 
     <div class="adv-grid">
@@ -267,6 +350,28 @@ const lines = Array.from({ length: 60 }, (_, i) => i + 1)
   height: 100%;
   min-height: 180px;
   font-size: 12px;
+  color: var(--cgx-color-text-3);
+}
+
+.adv-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.adv-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  background: var(--cgx-color-surface-2);
+  border: 1px solid var(--cgx-color-border);
+  border-radius: var(--cgx-radius-md);
+}
+
+.adv-metric-label {
+  font-size: 11px;
+  letter-spacing: 0.06em;
   color: var(--cgx-color-text-3);
 }
 

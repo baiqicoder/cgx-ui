@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useMergedDisabled, useMergedSize } from '../config-provider/context'
 import CgxIcon from '../icon/Icon.vue'
 
 defineOptions({ name: 'CgxInputNumber' })
@@ -75,8 +76,12 @@ const display = computed(() => {
     : String(current.value)
 })
 
-const canDecrease = computed(() => !props.disabled && !props.readonly && current.value === null ? props.min < 0 : (current.value ?? 0) > props.min)
-const canIncrease = computed(() => !props.disabled && !props.readonly && current.value === null ? props.max > 0 : (current.value ?? 0) < props.max)
+/** 全局 size / disabled：由 ConfigProvider 提供，组件自己传了优先 */
+const size = useMergedSize(() => props.size)
+const disabled = useMergedDisabled(() => props.disabled)
+
+const canDecrease = computed(() => !disabled.value && !props.readonly && current.value === null ? props.min < 0 : (current.value ?? 0) > props.min)
+const canIncrease = computed(() => !disabled.value && !props.readonly && current.value === null ? props.max > 0 : (current.value ?? 0) < props.max)
 
 const commit = (next: number | null) => {
   const prev = current.value
@@ -86,7 +91,7 @@ const commit = (next: number | null) => {
 }
 
 const stepBy = (dir: 1 | -1) => {
-  if (props.disabled || props.readonly) return
+  if (disabled.value || props.readonly) return
   const base = current.value ?? 0
   commit(clampValue(base + dir * props.step))
 }
@@ -162,11 +167,11 @@ watch(
 const classes = computed(() =>
   join(
     b(),
-    m(props.size),
+    m(size.value),
     m(`status-${props.status}`),
     m(`controls-${props.controlsPosition}`),
     is('focused', focused.value),
-    is('disabled', props.disabled),
+    is('disabled', disabled.value),
     is('no-controls', !props.controls),
   ),
 )

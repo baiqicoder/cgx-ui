@@ -90,6 +90,16 @@
   background-clip: content-box;
 }
 
+/* 拖动中的滑块：用主题色点一下，明确「正在滚」 */
+.cgx-scroll::-webkit-scrollbar-thumb:active {
+  background: var(--cgx-color-primary);
+  background-clip: content-box;
+}
+
+.cgx-scroll::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
 .cgx-scroll::-webkit-scrollbar-track {
   background: transparent;
 }

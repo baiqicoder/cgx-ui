@@ -16,6 +16,7 @@ import {
   CgxCascader,
   CgxColorPicker,
   CgxCommandPalette,
+  CgxCountTo,
   CgxCountdown,
   CgxDatePicker,
   CgxDescriptions,
@@ -32,6 +33,7 @@ import {
   CgxRate,
   CgxResult,
   CgxScrollbar,
+  CgxScrollView,
   CgxSegmented,
   CgxSelect,
   CgxSlider,
@@ -53,6 +55,7 @@ import {
   /* 本轮新增 */
   CgxRow,
   CgxCol,
+  CgxFlex,
   CgxLayout,
   CgxHeader,
   CgxSider,
@@ -198,6 +201,9 @@ const timeRangeValue = ref<[string, string] | null>(['09:30:00', '17:45:00'])
     <CgxAlert type="danger" effect="soft" description="只有描述" />
     <CgxResult status="404" title="找不到" subtitle="副标题" />
     <CgxStatistic title="统计" :value="1234" separator suffix="张" />
+    <CgxCountTo :value="3123" effect="roll" :decimals="1" prefix="¥" suffix="人" />
+    <CgxCountTo :value="3123" effect="count" separator=" " :duration="0" />
+    <CgxCountTo :value="96.4" effect="flip" :decimals="1" suffix="%" :autoplay="false" />
     <CgxSegmented
       v-model="seg"
       :options="[
@@ -335,6 +341,9 @@ const timeRangeValue = ref<[string, string] | null>(['09:30:00', '17:45:00'])
     <CgxScrollbar :height="120" always>
       <div v-for="i in 30" :key="i" style="padding: 4px 8px">第 {{ i }} 行</div>
     </CgxScrollbar>
+    <CgxScrollView :height="120" :max-height="200" fade>
+      <div v-for="i in 30" :key="i" style="padding: 4px 8px">第 {{ i }} 行</div>
+    </CgxScrollView>
 
     <CgxTour
       v-model="tourOpen"
@@ -365,6 +374,16 @@ const timeRangeValue = ref<[string, string] | null>(['09:30:00', '17:45:00'])
             <CgxCol :span="12" :md="8" :lg="6">B</CgxCol>
             <CgxCol :span="24" :md="8" :lg="6">C</CgxCol>
           </CgxRow>
+    <CgxFlex justify="between" align="center" :gap="[12, 8]" wrap>
+      <CgxButton size="sm">A</CgxButton>
+      <CgxButton size="sm">B</CgxButton>
+      <CgxButton size="sm">C</CgxButton>
+    </CgxFlex>
+
+    <CgxFlex vertical gap="sm" block>
+      <CgxButton size="sm" plain>vertical</CgxButton>
+      <CgxButton size="sm" plain>gap-sm</CgxButton>
+    </CgxFlex>
         </CgxContent>
         <CgxFooter :bordered="true">页脚</CgxFooter>
       </CgxLayout>

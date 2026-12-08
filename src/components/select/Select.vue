@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useGlobalConfig, useMergedDisabled, useMergedSize } from '../config-provider/context'
 import { useVirtualList } from '../../composables/use-virtual-list'
 import { useFloating } from '../../composables/use-floating'
 import { useClickOutside } from '../../composables/use-click-outside'
@@ -40,8 +41,6 @@ const props = withDefaults(
   }>(),
   {
     options: () => [],
-    placeholder: '请选择',
-    size: 'md',
     maxTagCount: 3,
     dropdownHeight: 264,
     virtualThreshold: 40,
@@ -148,8 +147,14 @@ const dropdownStyle = computed(() => ({
   minWidth: props.dropdownMinWidth ? `${props.dropdownMinWidth}px` : undefined,
 }))
 
+/** 全局 size / disabled / 文案：由 ConfigProvider 提供，组件自己传了优先 */
+const { locale } = useGlobalConfig()
+const size = useMergedSize(() => props.size)
+const disabled = useMergedDisabled(() => props.disabled)
+const placeholder = computed(() => props.placeholder ?? locale.value.selectPlaceholder)
+
 const setOpen = (next: boolean) => {
-  if (props.disabled) return
+  if (disabled.value) return
   if (open.value === next) return
   open.value = next
   emit('visible-change', next)
@@ -199,7 +204,7 @@ const clear = (event?: MouseEvent) => {
 }
 
 const removeTag = (value: SelectValue) => {
-  if (props.disabled) return
+  if (disabled.value) return
   const next = selectedValues.value.filter((v) => v !== value)
   emit('update:modelValue', next)
   emit('change', next, null)
@@ -224,7 +229,7 @@ const move = (delta: number) => {
 }
 
 const onKeydown = (event: KeyboardEvent) => {
-  if (props.disabled) return
+  if (disabled.value) return
   switch (event.key) {
     case 'ArrowDown':
       event.preventDefault()
@@ -281,11 +286,11 @@ const hasValue = computed(() => selectedValues.value.length > 0)
 const classes = computed(() =>
   join(
     b(),
-    m(props.size),
+    m(size.value),
     m(`status-${props.status}`),
     is('open', open.value),
     is('focused', focused.value),
-    is('disabled', props.disabled),
+    is('disabled', disabled.value),
     is('multiple', props.multiple),
     is('placeholder', !hasValue),
   ),
@@ -373,7 +378,7 @@ const onBlur = () => {
       <div
         v-if="open"
         ref="dropdownRef"
-        :class="join(b('dropdown'), m(props.size))"
+        :class="join(b('dropdown'), m(size))"
         :style="dropdownStyle"
         role="listbox"
         :aria-multiselectable="multiple || undefined"

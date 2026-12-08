@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, useSlots, type Slots } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useMergedDisabled, useMergedSize } from '../config-provider/context'
 
 defineOptions({ name: 'CgxButton' })
 
@@ -24,7 +25,6 @@ const props = withDefaults(
   }>(),
   {
     type: 'default',
-    size: 'md',
     nativeType: 'button',
     tag: 'button',
   },
@@ -37,19 +37,23 @@ const emit = defineEmits<{
 const { b, e, m, is, join } = useNamespace('button')
 const slots: Slots = useSlots()
 
-const inactive = computed(() => props.disabled || props.loading)
+/** 全局 size / disabled：由 ConfigProvider 提供，组件自己传了优先 */
+const size = useMergedSize(() => props.size)
+const disabled = useMergedDisabled(() => props.disabled)
+
+const inactive = computed(() => disabled.value || props.loading)
 
 const classes = computed(() =>
   join(
     b(),
     m(props.type),
-    m(props.size),
+    m(size.value),
     is('plain', props.plain),
     is('round', props.round),
     is('circle', props.circle),
     is('block', props.block),
     is('loading', props.loading),
-    is('disabled', props.disabled),
+    is('disabled', disabled.value),
   ),
 )
 

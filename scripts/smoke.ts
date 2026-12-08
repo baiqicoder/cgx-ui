@@ -6,6 +6,11 @@ const EXPECT = [
   'cgx-alert',
   'cgx-result',
   'cgx-statistic',
+  'cgx-count-to',
+  'cgx-count-to__slot',
+  'cgx-count-to__strip',
+  'cgx-count-to__flip',
+  'cgx-count-to__affix',
   'cgx-segmented',
   'cgx-steps',
   'cgx-step',
@@ -53,6 +58,7 @@ const EXPECT = [
   'cgx-color-picker__swatch',
   'cgx-splitter',
   'cgx-splitter-panel',
+  'cgx-scroll-view',
   'cgx-scrollbar',
   'cgx-scrollbar__view',
   /* 本轮新增 */
@@ -108,6 +114,10 @@ const EXPECT = [
   'cgx-image-cropper',
   'cgx-image-cropper__box',
   'cgx-image-cropper__handle',
+  'cgx-flex',
+  'cgx-flex--justify-space-between',
+  'cgx-flex--align-center',
+  'cgx-flex--vertical',
 ]
 
 async function main() {

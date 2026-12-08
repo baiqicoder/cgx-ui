@@ -1,9 +1,10 @@
 import { createApp } from 'vue'
 import CgxUI from '../src/index'
 import { initTheme } from '../src/composables/use-theme'
-import App from './App.vue'
+import DocsApp from './docs/DocsApp.vue'
 import './playground.css'
+import './docs/docs.css'
 
 initTheme()
 
-createApp(App).use(CgxUI).mount('#app')
+createApp(DocsApp).use(CgxUI).mount('#app')

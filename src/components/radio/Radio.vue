@@ -2,6 +2,7 @@
 import { computed, inject, useSlots } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
 import { RADIO_GROUP_KEY } from '../checkbox/context'
+import { useGlobalConfig } from '../config-provider/context'
 import type { Value } from '../checkbox/types'
 
 defineOptions({ name: 'CgxRadio' })
@@ -33,8 +34,9 @@ const ownValue = computed<Value>(() => props.value ?? props.label ?? '')
 const checked = computed(() =>
   group ? group.value.value === ownValue.value : props.modelValue === ownValue.value,
 )
-const disabled = computed(() => props.disabled || !!group?.disabled.value)
-const size = computed(() => props.size ?? group?.size.value ?? 'md')
+const { disabled: globalDisabled, size: globalSize } = useGlobalConfig()
+const disabled = computed(() => props.disabled || !!group?.disabled.value || globalDisabled.value)
+const size = computed(() => props.size ?? group?.size.value ?? globalSize.value ?? 'md')
 const asButton = computed(() => props.button)
 
 const classes = computed(() =>

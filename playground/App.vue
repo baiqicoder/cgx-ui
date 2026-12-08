@@ -14,6 +14,7 @@ import {
   CgxDrawer,
   CgxDropdown,
   CgxEmpty,
+  CgxFlex,
   CgxForm,
   CgxFormItem,
   CgxIcon,
@@ -346,6 +347,35 @@ const themeLabel = computed(() => THEMES.find((t) => t.name === theme.value)?.la
               又把它翻出来了。
             </CgxTimelineItem>
           </CgxTimeline>
+        </CgxCard>
+      </section>
+
+      <!-- 弹性布局 -->
+      <section class="pg-section">
+        <h2>弹性布局 · 主轴 / 交叉轴 / 间距</h2>
+        <CgxCard>
+          <CgxFlex justify="between" align="center" gap="md" block>
+            <CgxTag>左</CgxTag>
+            <CgxFlex gap="sm">
+              <CgxButton size="sm" plain>A</CgxButton>
+              <CgxButton size="sm" plain>B</CgxButton>
+            </CgxFlex>
+            <CgxTag>右</CgxTag>
+          </CgxFlex>
+
+          <CgxDivider />
+
+          <CgxFlex direction="vertical" gap="sm" block>
+            <CgxButton size="sm" plain>竖向排列一</CgxButton>
+            <CgxButton size="sm" plain>竖向排列二</CgxButton>
+          </CgxFlex>
+
+          <CgxDivider />
+
+          <CgxFlex gap="md" block>
+            <CgxFlex flex="0 0 120px"><CgxTag>固定 120px</CgxTag></CgxFlex>
+            <CgxFlex flex="1"><CgxTag>自适应剩余宽度</CgxTag></CgxFlex>
+          </CgxFlex>
         </CgxCard>
       </section>
 

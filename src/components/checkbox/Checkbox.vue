@@ -3,6 +3,7 @@ import { computed, inject, useSlots } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
 import CgxIcon from '../icon/Icon.vue'
 import { CHECKBOX_GROUP_KEY } from './context'
+import { useGlobalConfig } from '../config-provider/context'
 import type { Value } from './types'
 
 defineOptions({ name: 'CgxCheckbox' })
@@ -38,8 +39,9 @@ const checked = computed(() => {
   return props.modelValue === true || props.modelValue === ownValue.value
 })
 
-const disabled = computed(() => props.disabled || !!group?.disabled.value)
-const size = computed(() => props.size ?? group?.size.value ?? 'md')
+const { disabled: globalDisabled, size: globalSize } = useGlobalConfig()
+const disabled = computed(() => props.disabled || !!group?.disabled.value || globalDisabled.value)
+const size = computed(() => props.size ?? group?.size.value ?? globalSize.value ?? 'md')
 
 const classes = computed(() =>
   join(b(), m(size.value), is('checked', checked.value), is('disabled', disabled.value)),

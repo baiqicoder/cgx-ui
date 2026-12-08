@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useMergedDisabled, useMergedSize } from '../config-provider/context'
 import CgxIcon from '../icon/Icon.vue'
 
 defineOptions({ name: 'CgxPagination' })
@@ -32,7 +33,6 @@ const props = withDefaults(
     pageSize: 10,
     pageSizeOptions: () => [10, 20, 50, 100],
     pagerCount: 7,
-    size: 'md',
     showTotal: true,
   },
 )
@@ -53,7 +53,7 @@ const current = computed(() => {
 })
 
 const go = (page: number) => {
-  if (props.disabled) return
+  if (disabled.value) return
   const next = Math.min(Math.max(1, page), pageCount.value)
   if (next === current.value) return
   emit('update:modelValue', next)
@@ -116,8 +116,12 @@ const pagers = computed<PagerItem[]>(() => {
   return items
 })
 
+/** 全局 size / disabled：由 ConfigProvider 提供，组件自己传了优先 */
+const size = useMergedSize(() => props.size)
+const disabled = useMergedDisabled(() => props.disabled)
+
 const classes = computed(() =>
-  join(b(), m(props.size), is('disabled', props.disabled), is('simple', props.simple)),
+  join(b(), m(size.value), is('disabled', disabled.value), is('simple', props.simple)),
 )
 </script>
 

@@ -13,12 +13,14 @@ const props = withDefaults(
     maxHeight?: number | string
     /** 滚动条粗细 */
     size?: number
-    /** 始终显示（否则 hover 才显现） */
+    /** 始终显示（否则 hover / 滚动时才显现） */
     always?: boolean
     /** 滚动条最小长度 */
     minThumb?: number
+    /** 停止滚动后滚动条继续停留的时间（ms），0 = 不自动隐藏 */
+    idleHide?: number
   }>(),
-  { size: 8, always: false, minThumb: 24 },
+  { size: 10, always: false, minThumb: 24, idleHide: 900 },
 )
 
 const emit = defineEmits<{ (e: 'scroll', event: Event): void }>()
@@ -30,7 +32,10 @@ const viewRef = ref<HTMLElement | null>(null)
 
 const thumbV = ref({ height: 0, top: 0 })
 const thumbH = ref({ width: 0, left: 0 })
-const active = ref(false)
+/** 指针是否停在组件上 */
+const hovering = ref(false)
+/** 刚滚动过：短暂亮出滚动条，之后自动淡出（macOS 风格） */
+const scrolling = ref(false)
 const dragging = ref(false)
 const overflowX = ref(false)
 const overflowY = ref(false)
@@ -65,8 +70,22 @@ const measure = () => {
   }
 }
 
+let hideTimer: ReturnType<typeof setTimeout> | null = null
+
+/** 滚动时把滚动条亮一下，停手后再淡出 */
+const flash = () => {
+  if (props.always || !props.idleHide) return
+  scrolling.value = true
+  if (hideTimer) clearTimeout(hideTimer)
+  hideTimer = setTimeout(() => {
+    scrolling.value = false
+    hideTimer = null
+  }, props.idleHide)
+}
+
 const onScroll = rafThrottle((event: Event) => {
   measure()
+  flash()
   emit('scroll', event)
 })
 
@@ -148,6 +167,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
   ro?.disconnect()
   ro = null
+  if (hideTimer) clearTimeout(hideTimer)
+  hideTimer = null
   window.removeEventListener('pointermove', onThumbMove)
 })
 
@@ -168,7 +189,11 @@ const viewStyle = computed(() => ({
 }))
 
 const classes = computed(() =>
-  join(b(), is('active', active.value || dragging.value || props.always), is('dragging', dragging.value)),
+  join(
+    b(),
+    is('active', hovering.value || dragging.value || scrolling.value || props.always),
+    is('dragging', dragging.value),
+  ),
 )
 
 defineExpose({
@@ -183,8 +208,8 @@ defineExpose({
     ref="rootRef"
     :class="classes"
     :style="style"
-    @mouseenter="active = true"
-    @mouseleave="active = false"
+    @mouseenter="hovering = true"
+    @mouseleave="hovering = false"
   >
     <div
       ref="viewRef"
@@ -223,7 +248,15 @@ defineExpose({
 
 <style>
 .cgx-scrollbar {
-  --cgx-scrollbar-size: 8px;
+  /* 可调项：粗细 / 内缩 / 滑块三态颜色 / 轨道底色 */
+  --cgx-scrollbar-size: 10px;
+  --cgx-scrollbar-inset: 2px;
+  --cgx-scrollbar-thumb: var(--cgx-color-border-strong);
+  --cgx-scrollbar-thumb-hover: var(--cgx-color-text-3);
+  --cgx-scrollbar-thumb-active: var(--cgx-color-primary);
+  --cgx-scrollbar-track: transparent;
+  --cgx-scrollbar-track-hover: var(--cgx-color-primary-soft);
+  --cgx-scrollbar-radius: var(--cgx-radius-full);
   position: relative;
   overflow: hidden;
   max-width: 100%;
@@ -249,9 +282,14 @@ defineExpose({
 .cgx-scrollbar__track-x {
   position: absolute;
   z-index: 2;
-  border-radius: var(--cgx-radius-full);
+  border-radius: var(--cgx-scrollbar-radius);
+  background: var(--cgx-scrollbar-track);
   opacity: 0;
-  transition: opacity var(--cgx-duration) var(--cgx-ease);
+  transition:
+    opacity var(--cgx-duration) var(--cgx-ease),
+    background-color var(--cgx-duration) var(--cgx-ease);
+  /* 覆盖层：不抢内容的指针事件，也不触发页面滚动 */
+  touch-action: none;
 }
 
 .cgx-scrollbar.cgx-is-active .cgx-scrollbar__track-y,
@@ -259,27 +297,39 @@ defineExpose({
   opacity: 1;
 }
 
+/* 指针压到轨道上时，给一层很淡的底，提示「这里能拖」 */
+.cgx-scrollbar__track-y:hover,
+.cgx-scrollbar__track-x:hover {
+  background: var(--cgx-scrollbar-track-hover);
+}
+
 .cgx-scrollbar__track-y {
-  top: 2px;
-  right: 2px;
-  bottom: 2px;
+  top: var(--cgx-scrollbar-inset);
+  right: var(--cgx-scrollbar-inset);
+  bottom: var(--cgx-scrollbar-inset);
   width: var(--cgx-scrollbar-size);
 }
 
 .cgx-scrollbar__track-x {
-  left: 2px;
-  right: 2px;
-  bottom: 2px;
+  left: var(--cgx-scrollbar-inset);
+  right: var(--cgx-scrollbar-inset);
+  bottom: var(--cgx-scrollbar-inset);
   height: var(--cgx-scrollbar-size);
 }
 
 .cgx-scrollbar__thumb-y,
 .cgx-scrollbar__thumb-x {
   position: absolute;
-  background: var(--cgx-color-border-strong);
-  border-radius: var(--cgx-radius-full);
+  background: var(--cgx-scrollbar-thumb);
+  /* 透明边框 + padding-box：滑块比轨道细一圈，hover 时再「变粗」 */
+  background-clip: padding-box;
+  border: 2px solid transparent;
+  border-radius: var(--cgx-scrollbar-radius);
   cursor: grab;
-  transition: background-color var(--cgx-duration-fast) var(--cgx-ease);
+  will-change: transform;
+  transition:
+    background-color var(--cgx-duration-fast) var(--cgx-ease),
+    border-width var(--cgx-duration-fast) var(--cgx-ease);
 }
 
 .cgx-scrollbar__thumb-y {
@@ -296,12 +346,14 @@ defineExpose({
 
 .cgx-scrollbar__thumb-y:hover,
 .cgx-scrollbar__thumb-x:hover {
-  background: var(--cgx-color-text-3);
+  background: var(--cgx-scrollbar-thumb-hover);
+  border-width: 1px;
 }
 
 .cgx-scrollbar.cgx-is-dragging .cgx-scrollbar__thumb-y,
 .cgx-scrollbar.cgx-is-dragging .cgx-scrollbar__thumb-x {
-  background: var(--cgx-color-primary);
+  background: var(--cgx-scrollbar-thumb-active);
+  border-width: 1px;
   cursor: grabbing;
 }
 </style>

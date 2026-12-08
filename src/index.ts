@@ -2,11 +2,15 @@ import type { App, Plugin } from 'vue'
 
 import './styles/index.css'
 import './components/dialog/dialog.css'
+/* ---------- 应用级配置：install 里会直接调用，必须本地 import（只 re-export 不会产生本地绑定） ---------- */
+import { applyGlobalConfig } from './components/config-provider'
+import type { ConfigProviderOptions } from './components/config-provider'
 
 /* ---------- 基础 ---------- */
 import CgxIcon from './components/icon/Icon.vue'
 import CgxButton from './components/button/Button.vue'
 import CgxSpace from './components/space/Space.vue'
+import CgxFlex from './components/flex/Flex.vue'
 import CgxDivider from './components/divider/Divider.vue'
 import CgxTag from './components/tag/Tag.vue'
 import CgxBadge from './components/badge/Badge.vue'
@@ -15,6 +19,7 @@ import CgxCard from './components/card/Card.vue'
 import CgxEmpty from './components/empty/Empty.vue'
 import CgxAlert from './components/alert/Alert.vue'
 import CgxResult from './components/result/Result.vue'
+import CgxConfigProvider from './components/config-provider/ConfigProvider.vue'
 
 /* ---------- 表单 ---------- */
 import CgxInput from './components/input/Input.vue'
@@ -45,6 +50,7 @@ import CgxTree from './components/tree/Tree.vue'
 import CgxVirtualList from './components/virtual-list/VirtualList.vue'
 import CgxPagination from './components/pagination/Pagination.vue'
 import CgxStatistic from './components/statistic/Statistic.vue'
+import CgxCountTo from './components/count-to/CountTo.vue'
 import CgxCountdown from './components/countdown/Countdown.vue'
 import CgxDescriptions from './components/descriptions/Descriptions.vue'
 import CgxDescriptionsItem from './components/descriptions/DescriptionsItem.vue'
@@ -82,6 +88,7 @@ import CgxCommandPalette from './components/command-palette/CommandPalette.vue'
 
 /* ---------- 布局 / 高级交互 ---------- */
 import CgxScrollbar from './components/scrollbar/Scrollbar.vue'
+import CgxScrollView from './components/scroll-view/ScrollView.vue'
 import CgxSplitter from './components/splitter/Splitter.vue'
 import CgxSplitterPanel from './components/splitter/SplitterPanel.vue'
 import CgxCascader from './components/cascader/Cascader.vue'
@@ -133,6 +140,7 @@ export {
   CgxIcon,
   CgxButton,
   CgxSpace,
+  CgxFlex,
   CgxDivider,
   CgxTag,
   CgxBadge,
@@ -141,6 +149,8 @@ export {
   CgxEmpty,
   CgxAlert,
   CgxResult,
+  /* 全局配置 */
+  CgxConfigProvider,
   /* 表单 */
   CgxInput,
   CgxInputNumber,
@@ -169,6 +179,7 @@ export {
   CgxVirtualList,
   CgxPagination,
   CgxStatistic,
+  CgxCountTo,
   CgxCountdown,
   CgxDescriptions,
   CgxDescriptionsItem,
@@ -200,6 +211,7 @@ export {
   CgxPopconfirm,
   CgxDropdown,
   /* 布局 / 高级交互 */
+  CgxScrollView,
   CgxScrollbar,
   CgxSplitter,
   CgxSplitterPanel,
@@ -261,6 +273,24 @@ export type {
 export { dialog } from './components/dialog'
 export type { DialogApi, DialogOptions, DialogHandle } from './components/dialog'
 
+export {
+  CONFIG_PROVIDER_KEY,
+  applyGlobalConfig,
+  provideGlobalConfig,
+  useGlobalConfig,
+  useMergedDisabled,
+  useMergedSize,
+  zhCN,
+  enUS,
+  LOCALES,
+} from './components/config-provider'
+export type {
+  CgxLocale,
+  ComponentSize,
+  ConfigProviderOptions,
+  GlobalConfig,
+} from './components/config-provider'
+
 export { loading } from './components/loading'
 export type { LoadingHandle, LoadingOptions } from './components/loading'
 
@@ -268,6 +298,8 @@ export type { LoadingHandle, LoadingOptions } from './components/loading'
 export * from './composables'
 
 /* ---------- 类型 ---------- */
+export type { ScrollViewState, ScrollViewDirection, ScrollViewScrollbarMode } from './components/scroll-view/types'
+export type { CountToEffect, CountToEasing } from './components/count-to/types'
 export type { SelectOption, SelectValue } from './components/select/types'
 export type { TableColumn, TableAlign, SortOrder } from './components/table/types'
 export type { TreeNode, FlatTreeNode, CheckState } from './components/tree/types'
@@ -334,6 +366,7 @@ const components = {
   CgxIcon,
   CgxButton,
   CgxSpace,
+  CgxFlex,
   CgxDivider,
   CgxTag,
   CgxBadge,
@@ -342,6 +375,7 @@ const components = {
   CgxEmpty,
   CgxAlert,
   CgxResult,
+  CgxConfigProvider,
   CgxInput,
   CgxInputNumber,
   CgxSwitch,
@@ -368,6 +402,7 @@ const components = {
   CgxVirtualList,
   CgxPagination,
   CgxStatistic,
+  CgxCountTo,
   CgxCountdown,
   CgxDescriptions,
   CgxDescriptionsItem,
@@ -396,6 +431,7 @@ const components = {
   CgxPopover,
   CgxPopconfirm,
   CgxDropdown,
+  CgxScrollView,
   CgxScrollbar,
   CgxSplitter,
   CgxSplitterPanel,
@@ -439,10 +475,12 @@ const components = {
 }
 
 const CgxUI: Plugin = {
-  install(app: App) {
+  install(app: App, options: ConfigProviderOptions = {}) {
     for (const [name, comp] of Object.entries(components)) {
       app.component(name, comp as never)
     }
+    // app.use(CgxUI, { size: 'sm', locale: enUS }) 即全局生效
+    applyGlobalConfig(app, options)
   },
 }
 

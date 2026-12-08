@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useMergedDisabled, useMergedSize } from '../config-provider/context'
 import CgxIcon from '../icon/Icon.vue'
 
 defineOptions({ name: 'CgxInput' })
@@ -30,7 +31,7 @@ const props = withDefaults(
     name?: string
     autocomplete?: string
   }>(),
-  { type: 'text', size: 'md', status: 'default', rows: 3 },
+  { type: 'text', status: 'default', rows: 3 },
 )
 
 const emit = defineEmits<{
@@ -62,18 +63,22 @@ const realType = computed(() => {
 
 const value = computed(() => (props.modelValue === undefined || props.modelValue === null ? '' : String(props.modelValue)))
 const length = computed(() => value.value.length)
+/** 全局 size / disabled：由 ConfigProvider 提供，组件自己传了优先 */
+const size = useMergedSize(() => props.size)
+const disabled = useMergedDisabled(() => props.disabled)
+
 const showClear = computed(
-  () => props.clearable && !props.disabled && !props.readonly && length.value > 0,
+  () => props.clearable && !disabled.value && !props.readonly && length.value > 0,
 )
 
 const classes = computed(() =>
   join(
     b(),
-    m(props.size),
+    m(size.value),
     m(`status-${props.status}`),
     is('textarea', isTextarea.value),
     is('focused', focused.value),
-    is('disabled', props.disabled),
+    is('disabled', disabled.value),
     is('round', props.round),
   ),
 )

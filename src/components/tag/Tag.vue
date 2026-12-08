@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useMergedDisabled, useMergedSize } from '../config-provider/context'
 import { isLightColor } from '../color-picker/color-utils'
 import CgxIcon from '../icon/Icon.vue'
 
@@ -22,7 +23,7 @@ const props = withDefaults(
     checked?: boolean
     disabled?: boolean
   }>(),
-  { type: 'default', size: 'md', bordered: true, checked: false },
+  { type: 'default', bordered: true, checked: false },
 )
 
 const emit = defineEmits<{
@@ -33,17 +34,21 @@ const emit = defineEmits<{
 
 const { b, m, is, join } = useNamespace('tag')
 
+/** 全局 size / disabled：由 ConfigProvider 提供，组件自己传了优先 */
+const size = useMergedSize(() => props.size)
+const disabled = useMergedDisabled(() => props.disabled)
+
 const classes = computed(() =>
   join(
     b(),
     m(props.type),
-    m(props.size),
+    m(size.value),
     is('plain', props.plain),
     is('round', props.round),
     is('bordered', props.bordered),
     is('checkable', props.checkable),
     is('checked', props.checkable && props.checked),
-    is('disabled', props.disabled),
+    is('disabled', disabled.value),
     is('custom', !!props.color),
   ),
 )
@@ -67,7 +72,7 @@ const customStyle = computed(() => {
 })
 
 const toggle = (event: MouseEvent | KeyboardEvent) => {
-  if (!props.checkable || props.disabled) return
+  if (!props.checkable || disabled.value) return
   const next = !props.checked
   emit('update:checked', next)
   emit('change', next, event)
