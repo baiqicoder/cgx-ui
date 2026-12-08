@@ -127,7 +127,7 @@ interface Lane {
   speed: number
 }
 
-const lanes = computed<Lane[]>(() => {
+const laneList = computed<Lane[]>(() => {
   const items = list.value
   const count = laneCount.value
   if (!items.length || count < 1) return []
@@ -206,7 +206,7 @@ function trackStyle(lane: Lane): Record<string, string> {
       ? props.duration
       : Math.min(600, Math.max(2, copyW / speed))
   // 负 delay：首屏就是满的，各轨道错开相位
-  const delay = -Math.round(((dur * lane.key) / Math.max(1, lanes.value.length)) * 100) / 100
+  const delay = -Math.round(((dur * lane.key) / Math.max(1, laneList.value.length)) * 100) / 100
   return {
     animationDuration: `${Math.round(dur * 100) / 100}s`,
     animationDelay: `${delay}s`,
@@ -259,7 +259,7 @@ function readMotion() {
 
 /** 轨道内容变了（rounds 变化 / 文案变化）就重新量一次 */
 watch(
-  () => lanes.value.map((lane) => `${lane.key}:${lane.cells.length}`).join('|'),
+  () => laneList.value.map((lane) => `${lane.key}:${lane.cells.length}`).join('|'),
   () => {
     void nextTick(measureCopies)
   },
@@ -300,7 +300,7 @@ defineExpose({ measure })
 <template>
   <div :class="classes" :style="style">
     <div ref="viewport" :class="e('viewport')">
-      <div v-for="lane in lanes" :key="lane.key" :class="e('lane')" :style="{ top: lane.top }">
+      <div v-for="lane in laneList" :key="lane.key" :class="e('lane')" :style="{ top: lane.top }">
         <div :class="e('track')" :style="trackStyle(lane)">
           <!-- 两份一模一样的内容首尾相接，平移到 -50% 正好接上，永远无缝 -->
           <div
