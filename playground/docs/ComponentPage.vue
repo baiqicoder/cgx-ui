@@ -103,7 +103,7 @@ const hasApi = computed(
 
       <p v-if="!demos.length" class="demo-empty">
         这个组件的示例还在整理。可以先看
-        <code>完整示例（旧版）</code>，或者往
+        <code>完整示例</code>，或者往
         <code>playground/docs/demos/{{ entry.id }}/01-basic.vue</code> 里加一个示例文件，页面会自动出现。
       </p>
     </div>

@@ -27,6 +27,10 @@ const props = withDefaults(
     smooth?: boolean
     /** 判定「到边」的容差（px） */
     reachOffset?: number
+    /** 按住内容拖动即可滚动（默认开） */
+    drag?: boolean
+    /** 拖拽判定阈值（px）：移动不到这个距离仍算点击 */
+    dragThreshold?: number
   }>(),
   {
     direction: 'vertical',
@@ -36,6 +40,8 @@ const props = withDefaults(
     fadeSize: 24,
     smooth: true,
     reachOffset: 4,
+    drag: true,
+    dragThreshold: 3,
   },
 )
 
@@ -217,6 +223,8 @@ defineExpose({
       :max-height="maxHeight"
       :size="scrollbarSize"
       :always="scrollbar === 'always'"
+      :drag="drag"
+      :drag-threshold="dragThreshold"
       @scroll="onScroll"
     >
       <slot />

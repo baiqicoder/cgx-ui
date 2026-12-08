@@ -24,7 +24,7 @@ createApp(App).use(CgxUI).mount('#app')`
       <p>
         一套为「逝去的美好」而作的 Vue 3 组件库。左侧按分类列出全部 {{ total }} 个组件与命令式
         API，点开任意一项即可看到用法示例、属性、事件、插槽与实例方法。目前
-        {{ withDemo }} 个组件带可运行示例，其余的先看「完整示例（旧版）」。
+        {{ withDemo }} 个组件带可运行示例，其余的先看「完整示例」。
       </p>
     </header>
 
@@ -41,7 +41,7 @@ createApp(App).use(CgxUI).mount('#app')`
           <span>用组件搭出来的纪念页：时间线、步骤条、日历、留言板…</span>
         </button>
         <button type="button" class="home-tile" @click="go('all')">
-          <strong>完整示例（旧版）</strong>
+          <strong>完整示例</strong>
           <span>所有组件堆在一页里的老 playground</span>
         </button>
       </div>

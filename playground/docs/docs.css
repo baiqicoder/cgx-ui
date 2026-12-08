@@ -62,17 +62,22 @@
 .doc-brand-text {
   display: flex;
   flex-direction: column;
-  line-height: 1.15;
+  gap: 2px;
+  line-height: 1.3;
 }
 
 .doc-brand-text strong {
+  display: block;
   font-family: var(--cgx-font-display);
   font-size: 15px;
+  line-height: 1.25;
   letter-spacing: 0.02em;
 }
 
 .doc-brand-text span {
+  display: block;
   font-size: 11px;
+  line-height: 1.3;
   color: var(--cgx-color-text-3);
 }
 

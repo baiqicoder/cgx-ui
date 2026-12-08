@@ -231,9 +231,9 @@ function onJsonCopy(path: string) {
   message.success(`已复制路径：${path}`)
 }
 
-function onJsonError(error: unknown) {
-  message.error(`JSON 解析失败：${(error as Error)?.message ?? '格式不正确'}`)
-}
+/* jsonBroken 是故意写错的（"oops" 后面没有值），用来演示错误态。
+ * 不接 @error 弹全局 toast：它会在刚进页面时就弹一条红字，看着像 bug；
+ * 解析失败的信息组件自己会在框内显示。 */
 
 /* ---------------- 手写签名 ---------------- */
 const signValue = ref('')
@@ -595,7 +595,12 @@ function onCropChange(dataURL: string) {
         <CgxInput v-model="jsonKeyword" size="sm" style="width: 200px" placeholder="高亮关键字，如 summer" />
         <CgxButton size="sm" @click="jsonKeyword = ''">清空关键字</CgxButton>
       </CgxSpace>
-      <CgxJsonViewer :json="jsonBroken" :max-height="120" @error="onJsonError" />
+      <div class="pg-json-broken">
+        <span class="pg-tip">
+          下面这段是故意写错的 JSON（<code>"oops"</code> 后面没有值），用来看错误态：框内会直接提示解析失败。
+        </span>
+        <CgxJsonViewer :json="jsonBroken" :max-height="120" />
+      </div>
     </CgxSpace>
   </section>
 
@@ -716,6 +721,27 @@ function onCropChange(dataURL: string) {
   background: #fffdf8;
   border: 1px dashed var(--cgx-color-border-2);
   border-radius: var(--cgx-radius-sm);
+}
+
+.pg-json-broken {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.pg-json-broken .pg-tip {
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--cgx-color-text-3);
+}
+
+.pg-json-broken code {
+  padding: 1px 5px;
+  border-radius: var(--cgx-radius-sm);
+  background: var(--cgx-color-surface-2);
+  font-family: var(--cgx-font-mono);
+  font-size: 11.5px;
 }
 
 .pg-crop-preview {

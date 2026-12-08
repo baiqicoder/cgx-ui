@@ -19,8 +19,12 @@ const props = withDefaults(
     minThumb?: number
     /** 停止滚动后滚动条继续停留的时间（ms），0 = 不自动隐藏 */
     idleHide?: number
+    /** 按住内容拖动即可滚动（左键拖拽） */
+    drag?: boolean
+    /** 拖拽判定阈值（px）：移动不到这个距离仍算点击，不进入拖动 */
+    dragThreshold?: number
   }>(),
-  { size: 10, always: false, minThumb: 24, idleHide: 900 },
+  { size: 10, always: false, minThumb: 24, idleHide: 900, drag: false, dragThreshold: 3 },
 )
 
 const emit = defineEmits<{ (e: 'scroll', event: Event): void }>()
@@ -37,6 +41,8 @@ const hovering = ref(false)
 /** 刚滚动过：短暂亮出滚动条，之后自动淡出（macOS 风格） */
 const scrolling = ref(false)
 const dragging = ref(false)
+/** 正在按住内容拖动（不是拖滑块） */
+const dragScrolling = ref(false)
 const overflowX = ref(false)
 const overflowY = ref(false)
 
@@ -117,6 +123,8 @@ const onThumbDown = (axis: Axis) => (event: PointerEvent) => {
   }
   window.addEventListener('pointermove', onThumbMove)
   window.addEventListener('pointerup', onThumbUp, { once: true })
+  // 拖到一半被系统打断（切窗口 / 触控取消）时也要收尾，否则会一直停在 dragging
+  window.addEventListener('pointercancel', onThumbUp, { once: true })
 }
 
 const onThumbMove = (event: PointerEvent) => {
@@ -133,6 +141,7 @@ const onThumbMove = (event: PointerEvent) => {
 
 const onThumbUp = () => {
   dragging.value = false
+  window.removeEventListener('pointercancel', onThumbUp)
   dragState = null
   window.removeEventListener('pointermove', onThumbMove)
 }
@@ -148,6 +157,95 @@ const onTrackDown = (axis: Axis) => (event: PointerEvent) => {
   const ratio = pos / trackSize
   if (horizontal) el.scrollLeft = ratio * (el.scrollWidth - el.clientWidth)
   else el.scrollTop = ratio * (el.scrollHeight - el.clientHeight)
+}
+
+/* ---- 按住内容拖动滚动 ----
+ * 拖滑块只能拖那一条细缝，内容区按住左键直接拖更顺手（横向画廊尤其需要）。
+ * 细节：
+ * 1. 移动没超过阈值就当作点击，不去碰它，免得把内容里的点击 / 文本选择搞坏；
+ * 2. 输入框、链接、按钮这些留给它们自己，不抢指针；
+ * 3. 松手时浏览器还会补一个 click，吞掉它，避免拖完误触内容里的按钮。
+ */
+const NO_DRAG =
+  'input, textarea, select, option, a[href], button, [contenteditable="true"], [data-cgx-no-drag]'
+
+let viewDrag: {
+  x: number
+  y: number
+  left: number
+  top: number
+  moved: boolean
+  canX: boolean
+  canY: boolean
+} | null = null
+
+/** 拖完松手要吞掉那一次 click */
+let swallowClick = false
+
+const onViewDown = (event: PointerEvent) => {
+  // 正在拖滑块时不接管；只认主键，中键 / 右键留给浏览器
+  if (!props.drag || dragState || event.button !== 0) return
+  const el = viewRef.value
+  if (!el) return
+  const target = event.target as HTMLElement | null
+  if (target?.closest?.(NO_DRAG)) return
+
+  const canX = el.scrollWidth - el.clientWidth > 1
+  const canY = el.scrollHeight - el.clientHeight > 1
+  // 没有可滚动的方向就别拦指针
+  if (!canX && !canY) return
+
+  viewDrag = {
+    x: event.clientX,
+    y: event.clientY,
+    left: el.scrollLeft,
+    top: el.scrollTop,
+    moved: false,
+    canX,
+    canY,
+  }
+  window.addEventListener('pointermove', onViewMove, { passive: false })
+  window.addEventListener('pointerup', onViewUp)
+  window.addEventListener('pointercancel', onViewUp)
+}
+
+const onViewMove = (event: PointerEvent) => {
+  const el = viewRef.value
+  if (!el || !viewDrag) return
+  const dx = event.clientX - viewDrag.x
+  const dy = event.clientY - viewDrag.y
+  if (!viewDrag.moved) {
+    if (Math.abs(dx) < props.dragThreshold && Math.abs(dy) < props.dragThreshold) return
+    viewDrag.moved = true
+    dragScrolling.value = true
+  }
+  // 拖的时候别顺手把文字选上
+  event.preventDefault()
+  // 手指往右拖 → 内容跟着往右 → scrollLeft 变小
+  if (viewDrag.canX) el.scrollLeft = viewDrag.left - dx
+  if (viewDrag.canY) el.scrollTop = viewDrag.top - dy
+}
+
+const onViewUp = () => {
+  window.removeEventListener('pointermove', onViewMove)
+  window.removeEventListener('pointerup', onViewUp)
+  window.removeEventListener('pointercancel', onViewUp)
+  if (viewDrag?.moved) {
+    swallowClick = true
+    // 兜底：万一没有 click 跟上来，下一轮就复位
+    setTimeout(() => {
+      swallowClick = false
+    }, 0)
+  }
+  viewDrag = null
+  dragScrolling.value = false
+}
+
+const onViewClickCapture = (event: MouseEvent) => {
+  if (!swallowClick) return
+  swallowClick = false
+  event.preventDefault()
+  event.stopPropagation()
 }
 
 let ro: ResizeObserver | null = null
@@ -167,6 +265,9 @@ onMounted(() => {
 onBeforeUnmount(() => {
   ro?.disconnect()
   ro = null
+  window.removeEventListener('pointermove', onViewMove)
+  window.removeEventListener('pointerup', onViewUp)
+  window.removeEventListener('pointercancel', onViewUp)
   if (hideTimer) clearTimeout(hideTimer)
   hideTimer = null
   window.removeEventListener('pointermove', onThumbMove)
@@ -191,8 +292,10 @@ const viewStyle = computed(() => ({
 const classes = computed(() =>
   join(
     b(),
-    is('active', hovering.value || dragging.value || scrolling.value || props.always),
+    is('active', hovering.value || dragging.value || scrolling.value || dragScrolling.value || props.always),
     is('dragging', dragging.value),
+    is('drag-scrolling', dragScrolling.value),
+    is('drag', props.drag),
   ),
 )
 
@@ -216,6 +319,8 @@ defineExpose({
       :class="e('view')"
       :style="viewStyle"
       @scroll="onScroll"
+      @pointerdown="onViewDown"
+      @click.capture="onViewClickCapture"
     >
       <slot />
     </div>
@@ -355,5 +460,24 @@ defineExpose({
   background: var(--cgx-scrollbar-thumb-active);
   border-width: 1px;
   cursor: grabbing;
+}
+/* 可拖拽滚动：停在内容上给个抓手，按住时收紧，顺带禁掉选中 */
+.cgx-scrollbar.cgx-is-drag .cgx-scrollbar__view {
+  cursor: grab;
+}
+
+/* 内容里的输入框 / 链接 / 按钮保持自己的光标，别被抓手盖掉 */
+.cgx-scrollbar.cgx-is-drag .cgx-scrollbar__view :is(input, textarea, [contenteditable='true']) {
+  cursor: text;
+}
+
+.cgx-scrollbar.cgx-is-drag .cgx-scrollbar__view :is(a[href], button, select) {
+  cursor: pointer;
+}
+
+.cgx-scrollbar.cgx-is-drag-scrolling .cgx-scrollbar__view {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
 }
 </style>

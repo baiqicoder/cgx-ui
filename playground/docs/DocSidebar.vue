@@ -54,7 +54,14 @@ watch(kw, () => {
           总览
         </a>
         <a class="doc-nav-item" :class="{ 'is-active': route.name === 'legacy' }" @click="pick('all')">
-          完整示例（旧版）
+          完整示例
+        </a>
+        <a
+          class="doc-nav-item"
+          :class="{ 'is-active': route.name === 'memorial' }"
+          @click="pick('memorial')"
+        >
+          回忆页 · 枇杷坳
         </a>
       </div>
     </div>

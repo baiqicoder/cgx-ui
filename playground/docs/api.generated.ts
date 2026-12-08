@@ -761,7 +761,7 @@ export const API: Record<string, ComponentApi> = {
         "name": "pauseOnHover",
         "type": "boolean",
         "required": false,
-        "default": "true",
+        "default": "false",
         "description": ""
       },
       {
@@ -6503,6 +6503,20 @@ export const API: Record<string, ComponentApi> = {
         "required": false,
         "default": "4",
         "description": ""
+      },
+      {
+        "name": "drag",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "dragThreshold",
+        "type": "number",
+        "required": false,
+        "default": "3",
+        "description": ""
       }
     ],
     "events": [
@@ -6593,6 +6607,20 @@ export const API: Record<string, ComponentApi> = {
         "type": "number",
         "required": false,
         "default": "900",
+        "description": ""
+      },
+      {
+        "name": "drag",
+        "type": "boolean",
+        "required": false,
+        "default": "false",
+        "description": ""
+      },
+      {
+        "name": "dragThreshold",
+        "type": "number",
+        "required": false,
+        "default": "3",
         "description": ""
       }
     ],

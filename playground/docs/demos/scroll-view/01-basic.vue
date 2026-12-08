@@ -1,5 +1,5 @@
 <!-- 固定高度滚动 -->
-<!-- height 固定滚动区，fade 在上下边缘做渐隐，暗示还有内容；scrollbar 控制滚动条显现时机。 -->
+<!-- height 固定滚动区，fade 在上下边缘做渐隐，暗示还有内容；scrollbar 控制滚动条显现时机；drag 默认开，按住内容左键拖动即可滚动。 -->
 <template>
   <CgxSpace :size="16" wrap>
     <CgxScrollView :height="200" fade :scrollbar="'hover'" style="width: 240px">
