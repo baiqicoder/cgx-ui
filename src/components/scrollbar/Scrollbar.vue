@@ -95,69 +95,105 @@ const onScroll = rafThrottle((event: Event) => {
   emit('scroll', event)
 })
 
-/** ---- 拖动 ---- */
+/* ---- 拖动滑块 ----
+ * 竖条只能上下拖，横条只能左右拖；两者共用一套换算：
+ *   滑块位移 / 滑块可移动距离 = 内容滚动量 / 内容可滚动距离
+ *
+ * 注意：处理函数是「两参数」形式 (axis, event)，模板里必须写成
+ *   @pointerdown="onThumbDown('y', $event)"
+ * 早期写成 onThumbDown('y') 只拿到了它返回的函数，函数体根本没执行，
+ * 表现就是滑块点得中、拖不动。
+ */
 type Axis = 'y' | 'x'
+
 let dragState: {
   axis: Axis
   startPos: number
   startScroll: number
-  trackSize: number
-  thumbSize: number
-  scrollSize: number
+  /** 滑块在轨道里能移动的距离 */
+  travel: number
+  /** 内容能滚动的距离 */
+  range: number
 } | null = null
 
-const onThumbDown = (axis: Axis) => (event: PointerEvent) => {
-  event.preventDefault()
-  event.stopPropagation()
-  const el = viewRef.value
-  if (!el) return
-  dragging.value = true
-  const horizontal = axis === 'x'
-  dragState = {
-    axis,
-    startPos: horizontal ? event.clientX : event.clientY,
-    startScroll: horizontal ? el.scrollLeft : el.scrollTop,
-    trackSize: horizontal ? el.clientWidth : el.clientHeight,
-    thumbSize: horizontal ? thumbH.value.width : thumbV.value.height,
-    scrollSize: horizontal ? el.scrollWidth : el.scrollHeight,
-  }
-  window.addEventListener('pointermove', onThumbMove)
-  window.addEventListener('pointerup', onThumbUp, { once: true })
-  // 拖到一半被系统打断（切窗口 / 触控取消）时也要收尾，否则会一直停在 dragging
-  window.addEventListener('pointercancel', onThumbUp, { once: true })
-}
-
-const onThumbMove = (event: PointerEvent) => {
+/** 按指针位置换算并写入滚动量 */
+const applyDrag = (axis: Axis, clientPos: number) => {
   const el = viewRef.value
   if (!el || !dragState) return
-  const horizontal = dragState.axis === 'x'
-  const delta = (horizontal ? event.clientX : event.clientY) - dragState.startPos
-  const maxThumbTravel = dragState.trackSize - dragState.thumbSize
-  if (maxThumbTravel <= 0) return
-  const scrollDelta = (delta / maxThumbTravel) * (dragState.scrollSize - dragState.trackSize)
-  if (horizontal) el.scrollLeft = dragState.startScroll + scrollDelta
-  else el.scrollTop = dragState.startScroll + scrollDelta
+  const { travel, range, startPos, startScroll } = dragState
+  if (travel <= 0 || range <= 0) return
+  const next = startScroll + ((clientPos - startPos) / travel) * range
+  if (axis === 'x') el.scrollLeft = next
+  else el.scrollTop = next
 }
 
-const onThumbUp = () => {
+const onDragMove = (event: PointerEvent) => {
+  if (!dragState) return
+  applyDrag(dragState.axis, dragState.axis === 'x' ? event.clientX : event.clientY)
+}
+
+const onDragUp = () => {
   dragging.value = false
-  window.removeEventListener('pointercancel', onThumbUp)
   dragState = null
-  window.removeEventListener('pointermove', onThumbMove)
+  window.removeEventListener('pointermove', onDragMove)
+  window.removeEventListener('pointerup', onDragUp)
+  window.removeEventListener('pointercancel', onDragUp)
 }
 
-/** 点击轨道跳转 */
-const onTrackDown = (axis: Axis) => (event: PointerEvent) => {
+/**
+ * 开始拖：grab = 'thumb' 从滑块当前位置开始；'track' 先把滑块挪到指针处再接着拖。
+ * 尺寸一律取真实 DOM（offsetHeight / clientHeight），不假设 box-sizing，
+ * 否则滑块会「拖不到底」或「提前到底」。
+ */
+const startDrag = (axis: Axis, event: PointerEvent, grab: 'thumb' | 'track') => {
   const el = viewRef.value
-  if (!el) return
+  if (!el || event.button !== 0) return
   const horizontal = axis === 'x'
-  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
-  const pos = horizontal ? event.clientX - rect.left : event.clientY - rect.top
-  const trackSize = horizontal ? el.clientWidth : el.clientHeight
-  const ratio = pos / trackSize
-  if (horizontal) el.scrollLeft = ratio * (el.scrollWidth - el.clientWidth)
-  else el.scrollTop = ratio * (el.scrollHeight - el.clientHeight)
+  const host = event.currentTarget as HTMLElement
+  const track = grab === 'track' ? host : (host.parentElement as HTMLElement | null)
+  if (!track) return
+
+  const viewSize = horizontal ? el.clientWidth : el.clientHeight
+  const scrollSize = horizontal ? el.scrollWidth : el.scrollHeight
+  const range = scrollSize - viewSize
+  // 没有可滚动的余地，交给浏览器默认行为
+  if (range <= 0) return
+
+  const thumbEl = (grab === 'thumb' ? host : track.firstElementChild) as HTMLElement | null
+  const measured = thumbEl ? (horizontal ? thumbEl.offsetWidth : thumbEl.offsetHeight) : 0
+  const thumbSize = measured || (horizontal ? thumbH.value.width : thumbV.value.height)
+  const travel = (horizontal ? track.clientWidth : track.clientHeight) - thumbSize
+  if (travel <= 0) return
+
+  event.preventDefault()
+  event.stopPropagation()
+
+  const startPos = horizontal ? event.clientX : event.clientY
+  let startScroll = horizontal ? el.scrollLeft : el.scrollTop
+
+  if (grab === 'track') {
+    // 点在轨道上：滑块中心对齐指针，先跳一下，再进入拖动
+    const rect = track.getBoundingClientRect()
+    const pos = startPos - (horizontal ? rect.left : rect.top)
+    const thumbPos = Math.min(Math.max(pos - thumbSize / 2, 0), travel)
+    startScroll = (thumbPos / travel) * range
+    if (horizontal) el.scrollLeft = startScroll
+    else el.scrollTop = startScroll
+  }
+
+  dragging.value = true
+  dragState = { axis, startPos, startScroll, travel, range }
+
+  // 指针捕获：拖出组件 / 拖出窗口也不丢事件
+  host.setPointerCapture?.(event.pointerId)
+
+  window.addEventListener('pointermove', onDragMove, { passive: false })
+  window.addEventListener('pointerup', onDragUp)
+  window.addEventListener('pointercancel', onDragUp)
 }
+
+const onThumbDown = (axis: Axis, event: PointerEvent) => startDrag(axis, event, 'thumb')
+const onTrackDown = (axis: Axis, event: PointerEvent) => startDrag(axis, event, 'track')
 
 /* ---- 按住内容拖动滚动 ----
  * 拖滑块只能拖那一条细缝，内容区按住左键直接拖更顺手（横向画廊尤其需要）。
@@ -270,7 +306,9 @@ onBeforeUnmount(() => {
   window.removeEventListener('pointercancel', onViewUp)
   if (hideTimer) clearTimeout(hideTimer)
   hideTimer = null
-  window.removeEventListener('pointermove', onThumbMove)
+  window.removeEventListener('pointermove', onDragMove)
+  window.removeEventListener('pointerup', onDragUp)
+  window.removeEventListener('pointercancel', onDragUp)
 })
 
 watch(
@@ -328,24 +366,24 @@ defineExpose({
     <div
       v-if="overflowY"
       :class="e('track-y')"
-      @pointerdown="onTrackDown('y')"
+      @pointerdown="onTrackDown('y', $event)"
     >
       <div
         :class="e('thumb-y')"
         :style="{ height: `${thumbV.height}px`, transform: `translateY(${thumbV.top}px)` }"
-        @pointerdown="onThumbDown('y')"
+        @pointerdown="onThumbDown('y', $event)"
       />
     </div>
 
     <div
       v-if="overflowX"
       :class="e('track-x')"
-      @pointerdown="onTrackDown('x')"
+      @pointerdown="onTrackDown('x', $event)"
     >
       <div
         :class="e('thumb-x')"
         :style="{ width: `${thumbH.width}px`, transform: `translateX(${thumbH.left}px)` }"
-        @pointerdown="onThumbDown('x')"
+        @pointerdown="onThumbDown('x', $event)"
       />
     </div>
   </div>
@@ -395,11 +433,37 @@ defineExpose({
     background-color var(--cgx-duration) var(--cgx-ease);
   /* 覆盖层：不抢内容的指针事件，也不触发页面滚动 */
   touch-action: none;
+  pointer-events: none;
+  /* 拖的时候别顺手选中页面文字 */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* 轨道只有 10px 宽，点起来费劲：命中区往外扩 4px，视觉不变 */
+.cgx-scrollbar__track-y::before,
+.cgx-scrollbar__track-x::before {
+  content: '';
+  position: absolute;
+}
+
+.cgx-scrollbar__track-y::before {
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  right: -4px;
+}
+
+.cgx-scrollbar__track-x::before {
+  left: 0;
+  right: 0;
+  top: -4px;
+  bottom: -4px;
 }
 
 .cgx-scrollbar.cgx-is-active .cgx-scrollbar__track-y,
 .cgx-scrollbar.cgx-is-active .cgx-scrollbar__track-x {
   opacity: 1;
+  pointer-events: auto;
 }
 
 /* 指针压到轨道上时，给一层很淡的底，提示「这里能拖」 */
