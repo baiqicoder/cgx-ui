@@ -17,11 +17,33 @@ import 'cgx-ui/style.css'
 createApp(App).use(CgxUI).mount('#app')
 ```
 
-按需引入（推荐，靠 tree-shaking 只打包用到的组件）：
+按需引入（推荐，JS 与 CSS 都能摇树）：
 
 ```ts
+// 组件：具名导入即可，未用到的不会被打包
 import { CgxButton, CgxTable, message, useTheme } from 'cgx-ui'
-import 'cgx-ui/style.css'
+
+// 样式：公共基础必引，组件样式用哪个引哪个
+import 'cgx-ui/styles/base.css'
+import 'cgx-ui/components/button.css'
+import 'cgx-ui/components/table.css'
+```
+
+```components/<组件>.css` 已经自动包含它依赖的其他组件样式（如 `table.css` 内含 `checkbox` / `empty` / `icon` / `skeleton`），不用自己算依赖。组件名就是 `src/components/` 下的目录名，完整清单见 `dist/components/manifest.json`。
+
+省多少（实测，minify 后）：
+
+| 引入方式 | CSS 体积 |
+| --- | --- |
+| `cgx-ui/style.css`（全量） | 217 KB |
+| `base.css` + `button.css` | 15.9 KB |
+| `base.css` + `table.css` | 18.5 KB |
+| `base.css` + 3 个组件 | 28.2 KB |
+
+懒一点也可以继续整包引：
+
+```ts
+import 'cgx-ui/style.css'   // 221 KB，含全部 92 个组件的样式
 ```
 
 ---

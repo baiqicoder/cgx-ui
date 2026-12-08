@@ -16,7 +16,16 @@ const demos = computed(() => demosOf(props.id))
 const groupTitle = computed(() => GROUP_OF.get(props.id) ?? '')
 
 const importCode = computed(() =>
-  entry.value?.name ? `import { ${entry.value.name} } from 'cgx-ui'\nimport 'cgx-ui/style.css'` : '',
+  entry.value?.name
+    ? `import { ${entry.value.name} } from 'cgx-ui'\n` +
+      `\n` +
+      `// 样式二选一：\n` +
+      `// 1) 全量，省事\n` +
+      `import 'cgx-ui/style.css'\n` +
+      `// 2) 按需，体积小很多（组件样式会自动带上依赖）\n` +
+      `// import 'cgx-ui/styles/base.css'\n` +
+      `// import 'cgx-ui/components/<组件目录>.css'`
+    : '',
 )
 
 const tagName = computed(() => entry.value?.name ?? '')

@@ -21,6 +21,8 @@
       "require": "./dist/cgx-ui.umd.cjs"
     },
     "./style.css": "./dist/cgx-ui.css",
+    "./styles/*": "./dist/styles/*",
+    "./components/*": "./dist/components/*",
     "./package.json": "./package.json"
   },
   "files": [
@@ -31,10 +33,11 @@
   ],
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/gen-styles.mjs",
     "build:playground": "vite build --config vite.playground.config.ts",
     "preview": "vite preview --config vite.playground.config.ts",
     "gen:api": "node scripts/gen-api.mjs",
+    "gen:styles": "node scripts/gen-styles.mjs",
     "smoke": "vite build --config vite.smoke.config.ts && node .smoke/smoke.js",
     "typecheck": "vue-tsc --noEmit -p tsconfig.json"
   },
