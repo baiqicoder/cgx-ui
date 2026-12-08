@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { CgxIcon, CgxInput, THEMES, useTheme } from '../../src/index'
 import LegacyApp from '../App.vue'
+import MemorialApp from '../memorial/MemorialApp.vue'
 import ComponentPage from './ComponentPage.vue'
 import DocSidebar from './DocSidebar.vue'
 import HomePage from './HomePage.vue'
@@ -34,6 +35,11 @@ function onSearchEnter() {
 <template>
   <div v-if="route.name === 'legacy'" class="legacy-wrap">
     <LegacyApp />
+    <button class="legacy-back" type="button" @click="go('')">← 返回文档</button>
+  </div>
+
+  <div v-else-if="route.name === 'memorial'" class="legacy-wrap">
+    <MemorialApp />
     <button class="legacy-back" type="button" @click="go('')">← 返回文档</button>
   </div>
 

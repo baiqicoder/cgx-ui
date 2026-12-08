@@ -33,6 +33,20 @@ createApp(App).use(CgxUI).mount('#app')`
       <pre class="doc-code">{{ quickStart }}</pre>
     </div>
 
+    <div class="doc-section">
+      <h2>示例页面</h2>
+      <div class="home-grid">
+        <button type="button" class="home-tile" @click="go('memorial')">
+          <strong>枇杷坳 · 半岭村</strong>
+          <span>用组件搭出来的纪念页：时间线、步骤条、日历、留言板…</span>
+        </button>
+        <button type="button" class="home-tile" @click="go('all')">
+          <strong>完整示例（旧版）</strong>
+          <span>所有组件堆在一页里的老 playground</span>
+        </button>
+      </div>
+    </div>
+
     <div v-for="group in GROUPS" :key="group.title" class="doc-section">
       <h2>{{ group.title }}</h2>
       <div class="home-grid">

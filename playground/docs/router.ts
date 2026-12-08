@@ -1,11 +1,16 @@
 import { ref, readonly } from 'vue'
 
-export type Route = { name: 'home' } | { name: 'legacy' } | { name: 'component'; id: string }
+export type Route =
+  | { name: 'home' }
+  | { name: 'legacy' }
+  | { name: 'memorial' }
+  | { name: 'component'; id: string }
 
 function parse(hash: string): Route {
   const path = hash.replace(/^#\/?/, '').trim()
   if (!path) return { name: 'home' }
   if (path === 'all') return { name: 'legacy' }
+  if (path === 'memorial') return { name: 'memorial' }
   return { name: 'component', id: path }
 }
 
