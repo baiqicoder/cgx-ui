@@ -1447,6 +1447,1191 @@ export const API: Record<string, ComponentApi> = {
       "close"
     ]
   },
+  "area-chart": {
+    "name": "CgxAreaChart",
+    "file": "src/components/chart/AreaChart.vue",
+    "props": [
+      {
+        "name": "series",
+        "type": "AreaSeriesInput[]",
+        "required": true,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "xAxis",
+        "type": "ChartOption['xAxis']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "yAxis",
+        "type": "ChartOption['yAxis']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "title",
+        "type": "ChartOption['title']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "legend",
+        "type": "ChartOption['legend']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "grid",
+        "type": "ChartOption['grid']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "tooltip",
+        "type": "ChartOption['tooltip']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "color",
+        "type": "string[]",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "height",
+        "type": "number | string",
+        "required": false,
+        "default": "300",
+        "description": ""
+      },
+      {
+        "name": "animation",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "animationDuration",
+        "type": "number",
+        "required": false,
+        "default": "640",
+        "description": ""
+      },
+      {
+        "name": "showTooltip",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "legendClickable",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "smooth",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "opacity",
+        "type": "number",
+        "required": false,
+        "default": "0.32",
+        "description": ""
+      },
+      {
+        "name": "lineWidth",
+        "type": "number",
+        "required": false,
+        "default": "2",
+        "description": ""
+      }
+    ],
+    "events": [
+      {
+        "name": "item-click",
+        "params": "hit: ChartHit",
+        "description": ""
+      }
+    ],
+    "slots": [],
+    "methods": []
+  },
+  "bar-chart": {
+    "name": "CgxBarChart",
+    "file": "src/components/chart/BarChart.vue",
+    "props": [
+      {
+        "name": "series",
+        "type": "BarSeriesInput[]",
+        "required": true,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "xAxis",
+        "type": "ChartOption['xAxis']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "yAxis",
+        "type": "ChartOption['yAxis']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "title",
+        "type": "ChartOption['title']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "legend",
+        "type": "ChartOption['legend']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "grid",
+        "type": "ChartOption['grid']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "tooltip",
+        "type": "ChartOption['tooltip']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "color",
+        "type": "string[]",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "height",
+        "type": "number | string",
+        "required": false,
+        "default": "300",
+        "description": ""
+      },
+      {
+        "name": "animation",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "animationDuration",
+        "type": "number",
+        "required": false,
+        "default": "640",
+        "description": ""
+      },
+      {
+        "name": "showTooltip",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "legendClickable",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "borderRadius",
+        "type": "number",
+        "required": false,
+        "default": "3",
+        "description": ""
+      }
+    ],
+    "events": [
+      {
+        "name": "item-click",
+        "params": "hit: ChartHit",
+        "description": ""
+      }
+    ],
+    "slots": [],
+    "methods": []
+  },
+  "chart": {
+    "name": "CgxChart",
+    "file": "src/components/chart/Chart.vue",
+    "props": [
+      {
+        "name": "option",
+        "type": "ChartOption",
+        "required": true,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "height",
+        "type": "number | string",
+        "required": false,
+        "default": "300",
+        "description": ""
+      },
+      {
+        "name": "animation",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "animationDuration",
+        "type": "number",
+        "required": false,
+        "default": "640",
+        "description": ""
+      },
+      {
+        "name": "showTooltip",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "legendClickable",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      }
+    ],
+    "events": [
+      {
+        "name": "item-click",
+        "params": "hit: ChartHit",
+        "description": ""
+      }
+    ],
+    "slots": [],
+    "methods": [
+      "canvas",
+      "render",
+      "resize",
+      "toDataURL",
+      "replay"
+    ]
+  },
+  "funnel-chart": {
+    "name": "CgxFunnelChart",
+    "file": "src/components/chart/FunnelChart.vue",
+    "props": [
+      {
+        "name": "data",
+        "type": "ChartFunnelDataItem[]",
+        "required": true,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "sort",
+        "type": "'descending' | 'ascending' | 'none'",
+        "required": false,
+        "default": "'descending'",
+        "description": ""
+      },
+      {
+        "name": "gap",
+        "type": "number",
+        "required": false,
+        "default": "2",
+        "description": ""
+      },
+      {
+        "name": "minSize",
+        "type": "string",
+        "required": false,
+        "default": "'22%'",
+        "description": ""
+      },
+      {
+        "name": "maxSize",
+        "type": "string",
+        "required": false,
+        "default": "'100%'",
+        "description": ""
+      },
+      {
+        "name": "labelPosition",
+        "type": "'inside' | 'right' | 'left'",
+        "required": false,
+        "default": "'inside'",
+        "description": ""
+      },
+      {
+        "name": "labelFormatter",
+        "type": "string",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "title",
+        "type": "ChartOption['title']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "legend",
+        "type": "ChartOption['legend']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "tooltip",
+        "type": "ChartOption['tooltip']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "color",
+        "type": "string[]",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "height",
+        "type": "number | string",
+        "required": false,
+        "default": "300",
+        "description": ""
+      },
+      {
+        "name": "animation",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "animationDuration",
+        "type": "number",
+        "required": false,
+        "default": "640",
+        "description": ""
+      },
+      {
+        "name": "showTooltip",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "legendClickable",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "seriesName",
+        "type": "string",
+        "required": false,
+        "default": "",
+        "description": ""
+      }
+    ],
+    "events": [
+      {
+        "name": "item-click",
+        "params": "hit: ChartHit",
+        "description": ""
+      }
+    ],
+    "slots": [],
+    "methods": []
+  },
+  "gauge-chart": {
+    "name": "CgxGaugeChart",
+    "file": "src/components/chart/GaugeChart.vue",
+    "props": [
+      {
+        "name": "data",
+        "type": "ChartGaugeDataItem[]",
+        "required": true,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "min",
+        "type": "number",
+        "required": false,
+        "default": "0",
+        "description": ""
+      },
+      {
+        "name": "max",
+        "type": "number",
+        "required": false,
+        "default": "100",
+        "description": ""
+      },
+      {
+        "name": "startAngle",
+        "type": "number",
+        "required": false,
+        "default": "225",
+        "description": ""
+      },
+      {
+        "name": "endAngle",
+        "type": "number",
+        "required": false,
+        "default": "-45",
+        "description": ""
+      },
+      {
+        "name": "splitNumber",
+        "type": "number",
+        "required": false,
+        "default": "5",
+        "description": ""
+      },
+      {
+        "name": "title",
+        "type": "ChartOption['title']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "tooltip",
+        "type": "ChartOption['tooltip']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "color",
+        "type": "string[]",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "height",
+        "type": "number | string",
+        "required": false,
+        "default": "300",
+        "description": ""
+      },
+      {
+        "name": "animation",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "animationDuration",
+        "type": "number",
+        "required": false,
+        "default": "640",
+        "description": ""
+      },
+      {
+        "name": "showTooltip",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "progress",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "ringWidth",
+        "type": "number",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "pointer",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "axisTick",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "axisLabel",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "fontSize",
+        "type": "number",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "formatter",
+        "type": "string",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "seriesName",
+        "type": "string",
+        "required": false,
+        "default": "",
+        "description": ""
+      }
+    ],
+    "events": [
+      {
+        "name": "item-click",
+        "params": "hit: ChartHit",
+        "description": ""
+      }
+    ],
+    "slots": [],
+    "methods": []
+  },
+  "line-chart": {
+    "name": "CgxLineChart",
+    "file": "src/components/chart/LineChart.vue",
+    "props": [
+      {
+        "name": "series",
+        "type": "LineSeriesInput[]",
+        "required": true,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "xAxis",
+        "type": "ChartOption['xAxis']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "yAxis",
+        "type": "ChartOption['yAxis']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "title",
+        "type": "ChartOption['title']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "legend",
+        "type": "ChartOption['legend']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "grid",
+        "type": "ChartOption['grid']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "tooltip",
+        "type": "ChartOption['tooltip']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "color",
+        "type": "string[]",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "height",
+        "type": "number | string",
+        "required": false,
+        "default": "300",
+        "description": ""
+      },
+      {
+        "name": "animation",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "animationDuration",
+        "type": "number",
+        "required": false,
+        "default": "640",
+        "description": ""
+      },
+      {
+        "name": "showTooltip",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "legendClickable",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "smooth",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "area",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      }
+    ],
+    "events": [
+      {
+        "name": "item-click",
+        "params": "hit: ChartHit",
+        "description": ""
+      }
+    ],
+    "slots": [],
+    "methods": []
+  },
+  "pie-chart": {
+    "name": "CgxPieChart",
+    "file": "src/components/chart/PieChart.vue",
+    "props": [
+      {
+        "name": "series",
+        "type": "PieSeriesInput[]",
+        "required": true,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "title",
+        "type": "ChartOption['title']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "legend",
+        "type": "ChartOption['legend']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "tooltip",
+        "type": "ChartOption['tooltip']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "color",
+        "type": "string[]",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "height",
+        "type": "number | string",
+        "required": false,
+        "default": "300",
+        "description": ""
+      },
+      {
+        "name": "animation",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "animationDuration",
+        "type": "number",
+        "required": false,
+        "default": "640",
+        "description": ""
+      },
+      {
+        "name": "showTooltip",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "legendClickable",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "donut",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "innerRadius",
+        "type": "string",
+        "required": false,
+        "default": "'58%'",
+        "description": ""
+      },
+      {
+        "name": "outerRadius",
+        "type": "string",
+        "required": false,
+        "default": "'100%'",
+        "description": ""
+      },
+      {
+        "name": "roseType",
+        "type": "'radius' | 'area' | false",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "showLabel",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      }
+    ],
+    "events": [
+      {
+        "name": "item-click",
+        "params": "hit: ChartHit",
+        "description": ""
+      }
+    ],
+    "slots": [],
+    "methods": []
+  },
+  "radar-chart": {
+    "name": "CgxRadarChart",
+    "file": "src/components/chart/RadarChart.vue",
+    "props": [
+      {
+        "name": "indicator",
+        "type": "ChartRadar['indicator']",
+        "required": true,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "series",
+        "type": "RadarSeriesInput[]",
+        "required": true,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "title",
+        "type": "ChartOption['title']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "legend",
+        "type": "ChartOption['legend']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "tooltip",
+        "type": "ChartOption['tooltip']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "color",
+        "type": "string[]",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "height",
+        "type": "number | string",
+        "required": false,
+        "default": "300",
+        "description": ""
+      },
+      {
+        "name": "animation",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "animationDuration",
+        "type": "number",
+        "required": false,
+        "default": "640",
+        "description": ""
+      },
+      {
+        "name": "showTooltip",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "legendClickable",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "shape",
+        "type": "'polygon' | 'circle'",
+        "required": false,
+        "default": "'polygon'",
+        "description": ""
+      },
+      {
+        "name": "splitNumber",
+        "type": "number",
+        "required": false,
+        "default": "4",
+        "description": ""
+      },
+      {
+        "name": "axisNameColor",
+        "type": "string",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "area",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      }
+    ],
+    "events": [
+      {
+        "name": "item-click",
+        "params": "hit: ChartHit",
+        "description": ""
+      }
+    ],
+    "slots": [],
+    "methods": []
+  },
+  "rose-chart": {
+    "name": "CgxRoseChart",
+    "file": "src/components/chart/RoseChart.vue",
+    "props": [
+      {
+        "name": "series",
+        "type": "RoseSeriesInput[]",
+        "required": true,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "title",
+        "type": "ChartOption['title']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "legend",
+        "type": "ChartOption['legend']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "tooltip",
+        "type": "ChartOption['tooltip']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "color",
+        "type": "string[]",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "height",
+        "type": "number | string",
+        "required": false,
+        "default": "300",
+        "description": ""
+      },
+      {
+        "name": "animation",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "animationDuration",
+        "type": "number",
+        "required": false,
+        "default": "640",
+        "description": ""
+      },
+      {
+        "name": "showTooltip",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "legendClickable",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "roseType",
+        "type": "'radius' | 'area'",
+        "required": false,
+        "default": "'radius'",
+        "description": ""
+      },
+      {
+        "name": "innerRadius",
+        "type": "string",
+        "required": false,
+        "default": "'22%'",
+        "description": ""
+      },
+      {
+        "name": "outerRadius",
+        "type": "string",
+        "required": false,
+        "default": "'100%'",
+        "description": ""
+      },
+      {
+        "name": "showLabel",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      }
+    ],
+    "events": [
+      {
+        "name": "item-click",
+        "params": "hit: ChartHit",
+        "description": ""
+      }
+    ],
+    "slots": [],
+    "methods": []
+  },
+  "scatter-chart": {
+    "name": "CgxScatterChart",
+    "file": "src/components/chart/ScatterChart.vue",
+    "props": [
+      {
+        "name": "series",
+        "type": "ScatterSeriesInput[]",
+        "required": true,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "xAxis",
+        "type": "ChartOption['xAxis']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "yAxis",
+        "type": "ChartOption['yAxis']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "title",
+        "type": "ChartOption['title']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "legend",
+        "type": "ChartOption['legend']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "grid",
+        "type": "ChartOption['grid']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "tooltip",
+        "type": "ChartOption['tooltip']",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "color",
+        "type": "string[]",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "height",
+        "type": "number | string",
+        "required": false,
+        "default": "300",
+        "description": ""
+      },
+      {
+        "name": "animation",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "animationDuration",
+        "type": "number",
+        "required": false,
+        "default": "640",
+        "description": ""
+      },
+      {
+        "name": "showTooltip",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "legendClickable",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "symbolSize",
+        "type": "number",
+        "required": false,
+        "default": "6",
+        "description": ""
+      }
+    ],
+    "events": [
+      {
+        "name": "item-click",
+        "params": "hit: ChartHit",
+        "description": ""
+      }
+    ],
+    "slots": [],
+    "methods": []
+  },
   "checkbox": {
     "name": "CgxCheckbox",
     "file": "src/components/checkbox/Checkbox.vue",

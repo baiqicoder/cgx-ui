@@ -81,6 +81,8 @@ setTheme('lamp', someElement) // 只影响这个元素内部
 **布局 / 交互**：Splitter / SplitterPanel（可拖拽分栏，水平 / 垂直）、Scrollbar（自绘滚动条，原生滚动兜底）、ScrollView（可滚动视图：上下边缘渐隐 / 滚动进度 / 到底加载 / 编程式滚动）、Tour（聚光灯引导）、CommandPalette（⌘K 命令面板，模糊匹配 + 虚拟滚动）
 
 **其他**：QRCode（内置编码器，SVG 渲染 / 中心 logo / 失效遮罩 / 导出 PNG）、Barcode（内置 Code128 / Code39 / EAN-13 / EAN-8 / UPC-A / ITF-14 编码器，条宽可调 / 保护条自动加长 / 导出 PNG）、PinInput（验证码分段输入，自动跳格 / 粘贴分发 / 密码遮罩 / 分组分隔符）、JsonViewer（JSON 树，折叠 / 搜索高亮 / 复制路径 / 深浅主题）、Signature（Canvas 手写签名，撤销 / 清空 / 导出自动裁白边）、ImageCropper（拖拽裁剪，缩放 / 固定比例 / 圆形 / 自定义导出尺寸）、Marquee（无缝滚动公告）
+**图表**：Chart（canvas 自绘，直接吃 ECharts 的 option 结构，series[].type 决定画什么）、LineChart（折线 / 阶梯 / 平滑 / 堆叠）、AreaChart（面积填充）、BarChart（并排 / 堆叠柱状，圆角可调）、PieChart（饼图 / 环形 / 南丁格尔玫瑰，带引线标签）、RoseChart（玫瑰图）、ScatterChart（散点）、RadarChart（雷达）、GaugeChart（仪表盘）、FunnelChart（漏斗）。都支持 DPR 高清、入场动画、tooltip、图例点击切换显隐，颜色自动跟随三套主题。
+
 
 **弹层**：Modal、Drawer（四个方向）、Tooltip（自动翻转）、Popover（hover / click / focus）、Popconfirm、Dropdown、Tour、CommandPalette
 

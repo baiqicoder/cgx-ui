@@ -170,6 +170,21 @@ export const GROUPS: DocGroup[] = [
     ],
   },
   {
+    title: '图表',
+    items: [
+      { id: 'chart', title: 'Chart 图表', name: 'CgxChart', desc: 'canvas 自绘，直接吃 ECharts 的 option。' },
+      { id: 'line-chart', title: 'LineChart 折线图', name: 'CgxLineChart', desc: '折线 / 面积 / 平滑 / 堆叠。' },
+      { id: 'bar-chart', title: 'BarChart 柱状图', name: 'CgxBarChart', desc: '分组与堆叠柱状图，柱顶圆角。' },
+      { id: 'pie-chart', title: 'PieChart 饼图', name: 'CgxPieChart', desc: '饼图 / 环形 / 玫瑰图，带引线标签。' },
+      { id: 'scatter-chart', title: 'ScatterChart 散点图', name: 'CgxScatterChart', desc: '看两维数据的相关性，数据直接写 [x, y]。' },
+      { id: 'area-chart', title: 'AreaChart 面积图', name: 'CgxAreaChart', desc: '折线加面积填充，看累积与占比变化。' },
+      { id: 'rose-chart', title: 'RoseChart 玫瑰图', name: 'CgxRoseChart', desc: '南丁格尔玫瑰，扇区半径随数值变化。' },
+      { id: 'radar-chart', title: 'RadarChart 雷达图', name: 'CgxRadarChart', desc: '多维能力对比，多边形 / 圆形两种外框。' },
+      { id: 'gauge-chart', title: 'GaugeChart 仪表盘', name: 'CgxGaugeChart', desc: '单值读数，进度环 + 指针 + 刻度。' },
+      { id: 'funnel-chart', title: 'FunnelChart 漏斗图', name: 'CgxFunnelChart', desc: '转化率逐层收窄，标签可放左右两侧。' },
+    ],
+  },
+  {
     title: '其他',
     items: [
       { id: 'signature', title: 'Signature 手写签名', name: 'CgxSignature', desc: 'Canvas 签名，撤销 / 清空 / 导出。' },

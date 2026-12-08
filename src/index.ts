@@ -2,7 +2,7 @@ import type { App, Plugin } from 'vue'
 
 import './styles/index.css'
 import './components/dialog/dialog.css'
-/* ---------- 应用级配置：install 里会直接调用，必须本�?import（只 re-export 不会产生本地绑定�?---------- */
+/* ---------- 应用级配置：install 里会直接调用，必须本�?import（只 re-export 不会产生本地绑定�?---------- */
 import { applyGlobalConfig } from './components/config-provider'
 import type { ConfigProviderOptions } from './components/config-provider'
 
@@ -135,6 +135,16 @@ import CgxPinInput from './components/pin-input/PinInput.vue'
 import CgxJsonViewer from './components/json-viewer/JsonViewer.vue'
 import CgxSignature from './components/signature/Signature.vue'
 import CgxImageCropper from './components/image-cropper/ImageCropper.vue'
+import CgxChart from './components/chart/Chart.vue'
+import CgxLineChart from './components/chart/LineChart.vue'
+import CgxBarChart from './components/chart/BarChart.vue'
+import CgxPieChart from './components/chart/PieChart.vue'
+import CgxScatterChart from './components/chart/ScatterChart.vue'
+import CgxAreaChart from './components/chart/AreaChart.vue'
+import CgxRoseChart from './components/chart/RoseChart.vue'
+import CgxRadarChart from './components/chart/RadarChart.vue'
+import CgxGaugeChart from './components/chart/GaugeChart.vue'
+import CgxFunnelChart from './components/chart/FunnelChart.vue'
 
 export {
   /* 基础 */
@@ -257,9 +267,19 @@ export {
   CgxJsonViewer,
   CgxSignature,
   CgxImageCropper,
+  CgxChart,
+  CgxLineChart,
+  CgxBarChart,
+  CgxPieChart,
+  CgxScatterChart,
+  CgxAreaChart,
+  CgxRoseChart,
+  CgxRadarChart,
+  CgxGaugeChart,
+  CgxFunnelChart,
 }
 
-/* ---------- 命令�?API ---------- */
+/* ---------- 命令�?API ---------- */
 export { message } from './components/message'
 export type { MessageApi, MessageItem, MessageOptions, MessageType } from './components/message'
 
@@ -296,7 +316,7 @@ export type {
 export { loading } from './components/loading'
 export type { LoadingHandle, LoadingOptions } from './components/loading'
 
-/* ---------- 组合式函�?---------- */
+/* ---------- 组合式函�?---------- */
 export * from './composables'
 
 /* ---------- 类型 ---------- */
@@ -333,12 +353,42 @@ export {
   toneScale,
 } from './components/color-picker/color-utils'
 
-/* ---------- 二维码编码器（可单独拿来自己渲染�?---------- */
+/* ---------- 二维码编码器（可单独拿来自己渲染�?---------- */
 export { encodeQR } from './components/qrcode/qrcode-core'
 export type { QRLevel, QRMatrix, QRMode, QREncodeOptions } from './components/qrcode/types'
 export type { JsonRow, JsonValueType } from './components/json-viewer/types'
 
-/* ---------- 条形码编码器（Code128 / Code39 / EAN-13 / EAN-8 / UPC-A / ITF-14�?---------- */
+/* ---------- 图表：canvas 自绘，数据结构对齐 ECharts ---------- */
+export type {
+  ChartAxis,
+  ChartAxisLabel,
+  ChartBarSeries,
+  ChartDataItem,
+  ChartGrid,
+  ChartHit,
+  ChartItemStyle,
+  ChartLegend,
+  ChartLineSeries,
+  ChartOption,
+  ChartPieDataItem,
+  ChartPieSeries,
+  ChartFunnelDataItem,
+  ChartFunnelSeries,
+  ChartGaugeDataItem,
+  ChartGaugeSeries,
+  ChartRadar,
+  ChartRadarDataItem,
+  ChartRadarIndicator,
+  ChartRadarSeries,
+  ChartPoint,
+  ChartScatterSeries,
+  ChartSeries,
+  ChartSeriesType,
+  ChartTitle,
+  ChartTooltip,
+} from './components/chart/types'
+
+/* ---------- 条形码编码器（Code128 / Code39 / EAN-13 / EAN-8 / UPC-A / ITF-14�?---------- */
 export {
   code39Checksum,
   ean13Checksum,
@@ -476,6 +526,16 @@ const components = {
   CgxJsonViewer,
   CgxSignature,
   CgxImageCropper,
+  CgxChart,
+  CgxLineChart,
+  CgxBarChart,
+  CgxPieChart,
+  CgxScatterChart,
+  CgxAreaChart,
+  CgxRoseChart,
+  CgxRadarChart,
+  CgxGaugeChart,
+  CgxFunnelChart,
 }
 
 const CgxUI: Plugin = {
