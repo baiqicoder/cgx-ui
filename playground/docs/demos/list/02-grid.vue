@@ -21,7 +21,7 @@ function reload() {
 
 <template>
   <CgxSpace direction="vertical" :size="14">
-    <CgxList :data="cards" row-key="id" grid="3" :loading="loading">
+    <CgxList :data="cards" row-key="id" :grid="3" :loading="loading">
       <template #item="{ item }">
         <div
           style="

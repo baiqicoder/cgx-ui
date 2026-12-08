@@ -28,6 +28,6 @@ const steps = [
     <CgxInput id="tour-target-input" placeholder="我是被高亮的输入框" style="width: 200px" />
     <CgxButton id="tour-target-btn" type="primary" @click="open = true">开始引导</CgxButton>
 
-    <CgxTour v-model="open" :steps="steps" :padding="6" mask-opacity="0.55" />
+    <CgxTour v-model="open" :steps="steps" :padding="6" :mask-opacity="0.55" />
   </CgxSpace>
 </template>

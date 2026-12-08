@@ -4,7 +4,7 @@ import { useNamespace } from '../../composables/use-namespace'
 import { useFloating, type Placement } from '../../composables/use-floating'
 import { addUnit } from '../../utils'
 
-defineOptions({ name: 'CgxPopover' })
+defineOptions({ name: 'CgxPopover', inheritAttrs: false })
 
 const props = withDefaults(
   defineProps<{
@@ -132,6 +132,7 @@ defineExpose({ show: () => setVisible(true), hide: () => setVisible(false), togg
 
 <template>
   <span
+    v-bind="$attrs"
     ref="triggerRef"
     :class="b('trigger')"
     @mouseenter="onEnter"

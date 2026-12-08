@@ -7,7 +7,7 @@ import { useEscapeKey } from '../../composables/use-overlay'
 import { range } from '../../utils'
 import CgxIcon from '../icon/Icon.vue'
 
-defineOptions({ name: 'CgxTimePicker' })
+defineOptions({ name: 'CgxTimePicker', inheritAttrs: false })
 
 const props = withDefaults(
   defineProps<{
@@ -207,6 +207,7 @@ defineExpose({ open: () => setOpen(true), close: () => setOpen(false) })
 
 <template>
   <div
+    v-bind="$attrs"
     ref="triggerRef"
     :class="classes"
     role="combobox"

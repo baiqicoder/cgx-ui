@@ -8,7 +8,7 @@ import { addUnit } from '../../utils'
 import CgxIcon from '../icon/Icon.vue'
 import type { CascaderOption, CascaderValue } from './types'
 
-defineOptions({ name: 'CgxCascader' })
+defineOptions({ name: 'CgxCascader', inheritAttrs: false })
 
 const props = withDefaults(
   defineProps<{
@@ -253,6 +253,7 @@ defineExpose({ open: () => setOpen(true), close: () => setOpen(false) })
 
 <template>
   <div
+    v-bind="$attrs"
     ref="triggerRef"
     :class="classes"
     role="combobox"

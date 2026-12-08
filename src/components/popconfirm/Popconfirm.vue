@@ -4,7 +4,7 @@ import { useNamespace } from '../../composables/use-namespace'
 import { useFloating, type Placement } from '../../composables/use-floating'
 import CgxIcon from '../icon/Icon.vue'
 
-defineOptions({ name: 'CgxPopconfirm' })
+defineOptions({ name: 'CgxPopconfirm', inheritAttrs: false })
 
 const props = withDefaults(
   defineProps<{
@@ -122,7 +122,7 @@ defineExpose({ show, hide, toggle })
 </script>
 
 <template>
-  <span ref="triggerRef" :class="b('trigger')" @click="toggle">
+  <span v-bind="$attrs" ref="triggerRef" :class="b('trigger')" @click="toggle">
     <slot name="reference" />
   </span>
 

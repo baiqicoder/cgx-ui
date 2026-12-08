@@ -8,7 +8,7 @@ import CgxIcon from '../icon/Icon.vue'
 import CgxCalendar from '../calendar/Calendar.vue'
 import { formatDate, isSameDay, toDate } from '../calendar/date-utils'
 
-defineOptions({ name: 'CgxDateRangePicker' })
+defineOptions({ name: 'CgxDateRangePicker', inheritAttrs: false })
 
 const props = withDefaults(
   defineProps<{
@@ -176,6 +176,7 @@ defineExpose({ open: () => setOpen(true), close: () => setOpen(false) })
 
 <template>
   <div
+    v-bind="$attrs"
     ref="triggerRef"
     :class="classes"
     role="combobox"

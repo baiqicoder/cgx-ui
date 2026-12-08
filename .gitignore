@@ -150,6 +150,7 @@ dist-playground
 # cgx-ui
 dist-playground/
 .smoke/
+.uitest/
 dom.html
 dom.err
 dts-errors.txt

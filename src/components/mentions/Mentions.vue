@@ -7,7 +7,7 @@ import { useEscapeKey } from '../../composables/use-overlay'
 import CgxAvatar from '../avatar/Avatar.vue'
 import type { MentionOption } from './types'
 
-defineOptions({ name: 'CgxMentions' })
+defineOptions({ name: 'CgxMentions', inheritAttrs: false })
 
 const props = withDefaults(
   defineProps<{
@@ -251,7 +251,7 @@ defineExpose({
 </script>
 
 <template>
-  <div ref="rootRef" :class="classes">
+  <div v-bind="$attrs" ref="rootRef" :class="classes">
     <textarea
       ref="textareaRef"
       :class="e('inner')"

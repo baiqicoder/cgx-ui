@@ -5,7 +5,7 @@ import { useScrollLock } from '../../composables/use-overlay'
 import { addUnit } from '../../utils'
 import CgxIcon from '../icon/Icon.vue'
 
-defineOptions({ name: 'CgxImage' })
+defineOptions({ name: 'CgxImage', inheritAttrs: false })
 
 const props = withDefaults(
   defineProps<{
@@ -133,7 +133,7 @@ const imageStyle = computed(() => ({
 </script>
 
 <template>
-  <div :class="classes" :style="style" @click="onClick">
+  <div v-bind="$attrs" :class="classes" :style="style" @click="onClick">
     <img
       v-if="!failed"
       :src="src"

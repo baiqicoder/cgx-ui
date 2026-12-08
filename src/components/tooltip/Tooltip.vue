@@ -4,7 +4,7 @@ import { useNamespace } from '../../composables/use-namespace'
 import { useFloating, type Placement } from '../../composables/use-floating'
 import { addUnit } from '../../utils'
 
-defineOptions({ name: 'CgxTooltip' })
+defineOptions({ name: 'CgxTooltip', inheritAttrs: false })
 
 const props = withDefaults(
   defineProps<{
@@ -119,6 +119,7 @@ const onTriggerClick = () => {
 
 <template>
   <span
+    v-bind="$attrs"
     ref="triggerRef"
     :class="b('trigger')"
     @mouseenter="onTriggerEnter"

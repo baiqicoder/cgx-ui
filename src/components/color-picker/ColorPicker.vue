@@ -17,7 +17,7 @@ import {
   type Hsv,
 } from './color-utils'
 
-defineOptions({ name: 'CgxColorPicker' })
+defineOptions({ name: 'CgxColorPicker', inheritAttrs: false })
 
 const props = withDefaults(
   defineProps<{
@@ -301,6 +301,7 @@ defineExpose({ open: () => setOpen(true), close: () => setOpen(false) })
 
 <template>
   <div
+    v-bind="$attrs"
     ref="triggerRef"
     :class="classes"
     role="combobox"

@@ -8,7 +8,7 @@ import CgxIcon from '../icon/Icon.vue'
 import CgxTree from '../tree/Tree.vue'
 import type { TreeNode } from '../tree/types'
 
-defineOptions({ name: 'CgxTreeSelect' })
+defineOptions({ name: 'CgxTreeSelect', inheritAttrs: false })
 
 type Key = string | number
 
@@ -179,6 +179,7 @@ defineExpose({ open: () => setOpen(true), close: () => setOpen(false) })
 
 <template>
   <div
+    v-bind="$attrs"
     ref="triggerRef"
     :class="classes"
     role="combobox"

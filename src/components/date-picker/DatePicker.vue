@@ -8,7 +8,7 @@ import CgxIcon from '../icon/Icon.vue'
 import CgxCalendar from '../calendar/Calendar.vue'
 import { formatDate, parseDate, toDate } from '../calendar/date-utils'
 
-defineOptions({ name: 'CgxDatePicker' })
+defineOptions({ name: 'CgxDatePicker', inheritAttrs: false })
 
 const props = withDefaults(
   defineProps<{
@@ -144,6 +144,7 @@ defineExpose({ open: () => setOpen(true), close: () => setOpen(false), focus: ()
 
 <template>
   <div
+    v-bind="$attrs"
     ref="triggerRef"
     :class="classes"
     :aria-expanded="open"

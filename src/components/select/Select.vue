@@ -10,7 +10,7 @@ import CgxIcon from '../icon/Icon.vue'
 import CgxTag from '../tag/Tag.vue'
 import type { SelectOption, SelectValue } from './types'
 
-defineOptions({ name: 'CgxSelect' })
+defineOptions({ name: 'CgxSelect', inheritAttrs: false })
 
 const props = withDefaults(
   defineProps<{
@@ -306,6 +306,7 @@ const onBlur = () => {
 
 <template>
   <div
+    v-bind="$attrs"
     ref="triggerRef"
     :class="classes"
     role="combobox"

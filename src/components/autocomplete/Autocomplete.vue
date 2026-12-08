@@ -7,7 +7,7 @@ import { useEscapeKey } from '../../composables/use-overlay'
 import CgxIcon from '../icon/Icon.vue'
 import type { AutocompleteItem } from './types'
 
-defineOptions({ name: 'CgxAutocomplete' })
+defineOptions({ name: 'CgxAutocomplete', inheritAttrs: false })
 
 const props = withDefaults(
   defineProps<{
@@ -208,7 +208,7 @@ defineExpose({ focus: () => inputRef.value?.focus(), blur: () => inputRef.value?
 </script>
 
 <template>
-  <div ref="rootRef" :class="classes" role="combobox" :aria-expanded="open">
+  <div v-bind="$attrs" ref="rootRef" :class="classes" role="combobox" :aria-expanded="open">
     <CgxIcon name="search" :size="15" :class="e('icon')" />
 
     <input

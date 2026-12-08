@@ -8,7 +8,7 @@ import { addUnit } from '../../utils'
 import CgxIcon from '../icon/Icon.vue'
 import type { DropdownItem } from './types'
 
-defineOptions({ name: 'CgxDropdown' })
+defineOptions({ name: 'CgxDropdown', inheritAttrs: false })
 
 const props = withDefaults(
   defineProps<{
@@ -86,6 +86,7 @@ const classes = computed(() => join(b(), is('open', open.value), is('disabled', 
 
 <template>
   <div
+    v-bind="$attrs"
     ref="triggerRef"
     :class="classes"
     @click="trigger === 'click' && toggle()"

@@ -15,11 +15,11 @@
         </CgxSpace>
       </template>
 
-      <CgxComment author="周野" datetime="2 天前" depth="1" size="sm">
+      <CgxComment author="周野" datetime="2 天前" :depth="1" size="sm">
         那年夏天很热，风扇转得很慢，时间也过得很慢。
       </CgxComment>
 
-      <CgxComment author="陈迟" datetime="1 天前" depth="1" size="sm" bordered>
+      <CgxComment author="陈迟" datetime="1 天前" :depth="1" size="sm" bordered>
         后来相册被翻了很多次，纸页都软了。
       </CgxComment>
     </CgxComment>
