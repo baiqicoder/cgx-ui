@@ -1,157 +1,14 @@
 /* 「枇杷坳 · 半岭村」纪念网页的内容数据
  *
- * 说明：页面里所有的「照片」都是用 SVG 现画出来的（见下面的 scene()），
- * 不依赖任何外部图片，离线也能看。故事与人物均为虚构。
+ * 照片全部是 SVG 现画的（见 ./scenes.ts），不依赖任何外部图片，离线也能看。
+ * 每张图都有 wide（PC）/ tall（移动端）两版，页面按屏宽挑一版。
+ * 故事与人物均为虚构。
  */
 
-/* ---------------- 照片：用 SVG 画的老照片 ---------------- */
+import type { TrailKey } from './scenes'
 
-interface Palette {
-  sky: [string, string]
-  far: string
-  mid: string
-  near: string
-  sun: string
-  ink: string
-}
-
-interface SceneOptions {
-  house?: boolean
-  trees?: number
-  birds?: boolean
-  sunX?: number
-  sunY?: number
-  sunR?: number
-}
-
-function scene(p: Palette, o: SceneOptions = {}): string {
-  const [sky1, sky2] = p.sky
-  const sunX = o.sunX ?? 596
-  const sunY = o.sunY ?? 146
-  const sunR = o.sunR ?? 36
-
-  const trees = Array.from({ length: o.trees ?? 0 }, (_, i) => {
-    const x = 96 + i * 104
-    const h = 44 + (i % 3) * 16
-    const cy = 452 - h
-    return (
-      `<rect x="${x}" y="${cy}" width="7" height="${h}" rx="3" fill="${p.ink}" opacity=".72"/>` +
-      `<circle cx="${x + 3}" cy="${cy - 12}" r="${22 + (i % 2) * 10}" fill="${p.ink}" opacity=".6"/>`
-    )
-  }).join('')
-
-  const house = o.house
-    ? `<g>
-        <path d="M316 352 L406 300 L496 352 Z" fill="${p.ink}" opacity=".84"/>
-        <rect x="332" y="352" width="148" height="76" fill="${p.ink}" opacity=".9"/>
-        <rect x="384" y="384" width="34" height="44" fill="${p.near}" opacity=".5"/>
-        <rect x="346" y="370" width="26" height="20" fill="${p.sun}" opacity=".78"/>
-        <rect x="442" y="370" width="26" height="20" fill="${p.sun}" opacity=".6"/>
-      </g>`
-    : ''
-
-  const birds = o.birds
-    ? `<g stroke="${p.ink}" stroke-width="2.4" fill="none" opacity=".5" stroke-linecap="round">
-        <path d="M196 138 q10 -8 20 0"/><path d="M228 154 q10 -8 20 0"/><path d="M262 130 q9 -7 18 0"/>
-      </g>`
-    : ''
-
-  const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" width="800" height="520">` +
-    `<defs>` +
-    `<linearGradient id="s" x1="0" y1="0" x2="0" y2="1">` +
-    `<stop offset="0" stop-color="${sky1}"/><stop offset="1" stop-color="${sky2}"/>` +
-    `</linearGradient>` +
-    `<radialGradient id="g">` +
-    `<stop offset="0" stop-color="${p.sun}" stop-opacity=".92"/>` +
-    `<stop offset="1" stop-color="${p.sun}" stop-opacity="0"/>` +
-    `</radialGradient>` +
-    `<radialGradient id="v">` +
-    `<stop offset=".56" stop-color="#000" stop-opacity="0"/>` +
-    `<stop offset="1" stop-color="#2c2014" stop-opacity=".44"/>` +
-    `</radialGradient>` +
-    `<filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3"/>` +
-    `<feColorMatrix type="saturate" values="0"/></filter>` +
-    `</defs>` +
-    `<rect width="800" height="520" fill="url(#s)"/>` +
-    `<circle cx="${sunX}" cy="${sunY}" r="130" fill="url(#g)"/>` +
-    `<circle cx="${sunX}" cy="${sunY}" r="${sunR}" fill="${p.sun}" opacity=".88"/>` +
-    birds +
-    `<path d="M0 300 Q 150 236 320 292 T 800 268 V 520 H 0 Z" fill="${p.far}"/>` +
-    `<path d="M0 360 Q 190 306 392 356 T 800 334 V 520 H 0 Z" fill="${p.mid}"/>` +
-    `<path d="M0 432 Q 220 384 470 430 T 800 414 V 520 H 0 Z" fill="${p.near}"/>` +
-    trees +
-    house +
-    `<rect width="800" height="520" fill="url(#v)"/>` +
-    `<rect width="800" height="520" filter="url(#n)" opacity=".13" style="mix-blend-mode:multiply"/>` +
-    `</svg>`
-
-  return `data:image/svg+xml,${encodeURIComponent(svg)}`
-}
-
-const SPRING: Palette = {
-  sky: ['#efe3c9', '#c8d2bd'],
-  far: '#b9c2a5',
-  mid: '#9aa887',
-  near: '#7e8d6b',
-  sun: '#f4dcaa',
-  ink: '#4c5140',
-}
-const SUMMER: Palette = {
-  sky: ['#f0e5c6', '#cfd9bc'],
-  far: '#a9bd93',
-  mid: '#8ba874',
-  near: '#6f8f5c',
-  sun: '#f6e2a8',
-  ink: '#3f4a37',
-}
-const AUTUMN: Palette = {
-  sky: ['#f3ddc0', '#e3c09e'],
-  far: '#c9a681',
-  mid: '#b0895f',
-  near: '#8c6a49',
-  sun: '#f0c07a',
-  ink: '#4b3a2b',
-}
-const WINTER: Palette = {
-  sky: ['#eae7e0', '#ccd0d3'],
-  far: '#c4c9cd',
-  mid: '#aeb5ba',
-  near: '#9aa3a9',
-  sun: '#f5f2e9',
-  ink: '#3f4448',
-}
-const KITCHEN: Palette = {
-  sky: ['#e8cba6', '#c99b6f'],
-  far: '#b9885f',
-  mid: '#a2704a',
-  near: '#835437',
-  sun: '#f2cf8f',
-  ink: '#3b2519',
-}
-const TRAIL: Palette = {
-  sky: ['#e7ddcd', '#c0c8b7'],
-  far: '#aeb69f',
-  mid: '#8e9a7f',
-  near: '#6e7a60',
-  sun: '#eedfae',
-  ink: '#3f4636',
-}
-
-export const photos = {
-  /** 院子：她坐在门槛上剥豆子 */
-  yard: scene(SPRING, { house: true, trees: 2, birds: true }),
-  /** 村口的老枇杷树 */
-  village: scene(SUMMER, { trees: 3, birds: true }),
-  /** 后山的田 */
-  field: scene(AUTUMN, { sunX: 236, sunY: 176, sunR: 30 }),
-  /** 冬天的屋顶 */
-  winter: scene(WINTER, { house: true, trees: 1, sunR: 26, sunX: 640 }),
-  /** 灶房 */
-  kitchen: scene(KITCHEN, { house: true, sunX: 300, sunY: 190, sunR: 28 }),
-  /** 上山的路 */
-  trail: scene(TRAIL, { trees: 2, birds: true, sunX: 420, sunY: 120 }),
-}
+export { photos, trailPhotos } from './scenes'
+export type { Frame, PhotoKey, PhotoSet, TrailKey } from './scenes'
 
 /* ---------------- 村子 ---------------- */
 
@@ -274,12 +131,19 @@ export const lifetime: LifeEvent[] = [
 
 /* ---------------- 上山的路 ---------------- */
 
-export const pathSteps = [
-  { title: '村口', description: '老枇杷树还在，树皮上有一道她小时候刻的痕' },
-  { title: '石桥', description: '过溪，石头被水磨得发亮，下雨天要扶着走' },
-  { title: '半山亭', description: '歇脚的地方。她每次到这里都要坐下，说「不差这一会儿」' },
-  { title: '枇杷林', description: '她嫁过来那年种的，现在有十几棵' },
-  { title: '坟前', description: '朝南，能看见整个坳子。她说「看得见屋就行」' },
+export interface PathStep {
+  /** 对应 ./scenes.ts 里那张插图的 key */
+  key: TrailKey
+  title: string
+  description: string
+}
+
+export const pathSteps: PathStep[] = [
+  { key: 'gate', title: '村口', description: '老枇杷树还在，树皮上有一道她小时候刻的痕' },
+  { key: 'bridge', title: '石桥', description: '过溪，石头被水磨得发亮，下雨天要扶着走' },
+  { key: 'pavilion', title: '半山亭', description: '歇脚的地方。她每次到这里都要坐下，说「不差这一会儿」' },
+  { key: 'grove', title: '枇杷林', description: '她嫁过来那年种的，现在有十几棵' },
+  { key: 'grave', title: '坟前', description: '朝南，能看见整个坳子。她说「看得见屋就行」' },
 ]
 
 /* ---------------- 灶台 ---------------- */

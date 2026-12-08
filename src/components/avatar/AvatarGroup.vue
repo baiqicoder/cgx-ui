@@ -61,7 +61,7 @@ const onClick = () => {
 }
 
 /* 子 Avatar 统一尺寸与描边，形成叠压效果 */
-.cgx-avatar-group :deep(.cgx-avatar) {
+.cgx-avatar-group .cgx-avatar {
   width: var(--cgx-avatar-group-size);
   height: var(--cgx-avatar-group-size);
   border: 2px solid var(--cgx-color-surface);
@@ -70,29 +70,29 @@ const onClick = () => {
     z-index 0s;
 }
 
-.cgx-avatar-group--circle :deep(.cgx-avatar) {
+.cgx-avatar-group--circle .cgx-avatar {
   border-radius: 50%;
 }
 
-.cgx-avatar-group--square :deep(.cgx-avatar) {
+.cgx-avatar-group--square .cgx-avatar {
   border-radius: var(--cgx-radius-md);
 }
 
 /* 向右叠压（后来的盖住前面的） */
-.cgx-avatar-group--right :deep(.cgx-avatar) + :deep(.cgx-avatar) {
+.cgx-avatar-group--right .cgx-avatar + .cgx-avatar {
   margin-left: calc(var(--cgx-avatar-group-overlap) * -1);
 }
 
 /* 向左叠压：默认，第一个在最上层 */
-.cgx-avatar-group--left :deep(.cgx-avatar) {
+.cgx-avatar-group--left .cgx-avatar {
   margin-left: calc(var(--cgx-avatar-group-overlap) * -1);
 }
 
-.cgx-avatar-group--left :deep(.cgx-avatar):first-child {
+.cgx-avatar-group--left .cgx-avatar:first-child {
   margin-left: 0;
 }
 
-.cgx-avatar-group :deep(.cgx-avatar):hover {
+.cgx-avatar-group .cgx-avatar:hover {
   position: relative;
   z-index: 2;
   transform: translateY(-2px);

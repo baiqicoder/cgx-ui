@@ -711,6 +711,104 @@ export const API: Record<string, ComponentApi> = {
       "svgRef"
     ]
   },
+  "barrage": {
+    "name": "CgxBarrage",
+    "file": "src/components/barrage/Barrage.vue",
+    "props": [
+      {
+        "name": "items",
+        "type": "BarrageSource[]",
+        "required": false,
+        "default": "() => []",
+        "description": ""
+      },
+      {
+        "name": "lanes",
+        "type": "number",
+        "required": false,
+        "default": "3",
+        "description": ""
+      },
+      {
+        "name": "speed",
+        "type": "number",
+        "required": false,
+        "default": "58",
+        "description": ""
+      },
+      {
+        "name": "duration",
+        "type": "number",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "height",
+        "type": "number | string",
+        "required": false,
+        "default": "132",
+        "description": ""
+      },
+      {
+        "name": "rounds",
+        "type": "number",
+        "required": false,
+        "default": "2",
+        "description": ""
+      },
+      {
+        "name": "pauseOnHover",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "loop",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "mask",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "bordered",
+        "type": "boolean",
+        "required": false,
+        "default": "false",
+        "description": ""
+      },
+      {
+        "name": "size",
+        "type": "'sm' | 'md'",
+        "required": false,
+        "default": "'md'",
+        "description": ""
+      }
+    ],
+    "events": [
+      {
+        "name": "item-click",
+        "params": "item: BarrageSource, index: number",
+        "description": ""
+      }
+    ],
+    "slots": [
+      {
+        "name": "item"
+      }
+    ],
+    "methods": [
+      "measure"
+    ]
+  },
   "breadcrumb": {
     "name": "CgxBreadcrumb",
     "file": "src/components/breadcrumb/Breadcrumb.vue",

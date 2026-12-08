@@ -274,8 +274,8 @@ const labelStyle = computed(() =>
   color: var(--cgx-color-text-3);
 }
 
-.cgx-form-item.cgx-is-error :deep(.cgx-input),
-.cgx-form-item.cgx-is-error :deep(.cgx-select__trigger) {
+.cgx-form-item.cgx-is-error .cgx-input,
+.cgx-form-item.cgx-is-error .cgx-select__trigger {
   border-color: var(--cgx-color-danger);
 }
 </style>

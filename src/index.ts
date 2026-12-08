@@ -2,7 +2,7 @@ import type { App, Plugin } from 'vue'
 
 import './styles/index.css'
 import './components/dialog/dialog.css'
-/* ---------- 应用级配置：install 里会直接调用，必须本地 import（只 re-export 不会产生本地绑定） ---------- */
+/* ---------- 应用级配置：install 里会直接调用，必须本�?import（只 re-export 不会产生本地绑定�?---------- */
 import { applyGlobalConfig } from './components/config-provider'
 import type { ConfigProviderOptions } from './components/config-provider'
 
@@ -127,6 +127,7 @@ import CgxHighlight from './components/highlight/Highlight.vue'
 import CgxCopyText from './components/copy-text/CopyText.vue'
 import CgxEllipsis from './components/ellipsis/Ellipsis.vue'
 import CgxMarquee from './components/marquee/Marquee.vue'
+import CgxBarrage from './components/barrage/Barrage.vue'
 import CgxTimeRangePicker from './components/time-range-picker/TimeRangePicker.vue'
 import CgxQRCode from './components/qrcode/QRCode.vue'
 import CgxBarcode from './components/barcode/Barcode.vue'
@@ -248,6 +249,7 @@ export {
   CgxCopyText,
   CgxEllipsis,
   CgxMarquee,
+  CgxBarrage,
   CgxTimeRangePicker,
   CgxQRCode,
   CgxBarcode,
@@ -257,7 +259,7 @@ export {
   CgxImageCropper,
 }
 
-/* ---------- 命令式 API ---------- */
+/* ---------- 命令�?API ---------- */
 export { message } from './components/message'
 export type { MessageApi, MessageItem, MessageOptions, MessageType } from './components/message'
 
@@ -294,7 +296,7 @@ export type {
 export { loading } from './components/loading'
 export type { LoadingHandle, LoadingOptions } from './components/loading'
 
-/* ---------- 组合式函数 ---------- */
+/* ---------- 组合式函�?---------- */
 export * from './composables'
 
 /* ---------- 类型 ---------- */
@@ -314,6 +316,7 @@ export type { UploadFile, UploadStatus, UploadRequestFn, UploadRequestOptions } 
 export type { MentionOption } from './components/mentions/types'
 export type { ColSize } from './components/grid/types'
 export type { IconName } from './components/icon/icons'
+export type { BarrageItem, BarrageSource } from './components/barrage/types'
 export { ICONS } from './components/icon/icons'
 export type { CascaderOption, CascaderValue } from './components/cascader/types'
 export type { TransferItem, TransferKey } from './components/transfer/types'
@@ -330,12 +333,12 @@ export {
   toneScale,
 } from './components/color-picker/color-utils'
 
-/* ---------- 二维码编码器（可单独拿来自己渲染） ---------- */
+/* ---------- 二维码编码器（可单独拿来自己渲染�?---------- */
 export { encodeQR } from './components/qrcode/qrcode-core'
 export type { QRLevel, QRMatrix, QRMode, QREncodeOptions } from './components/qrcode/types'
 export type { JsonRow, JsonValueType } from './components/json-viewer/types'
 
-/* ---------- 条形码编码器（Code128 / Code39 / EAN-13 / EAN-8 / UPC-A / ITF-14） ---------- */
+/* ---------- 条形码编码器（Code128 / Code39 / EAN-13 / EAN-8 / UPC-A / ITF-14�?---------- */
 export {
   code39Checksum,
   ean13Checksum,
@@ -465,6 +468,7 @@ const components = {
   CgxCopyText,
   CgxEllipsis,
   CgxMarquee,
+  CgxBarrage,
   CgxTimeRangePicker,
   CgxQRCode,
   CgxBarcode,

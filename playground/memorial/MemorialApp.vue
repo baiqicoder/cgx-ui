@@ -1,8 +1,10 @@
 <script setup lang="ts">
-/* 「枇杷坳 · 半岭村」——用 cgx-ui 组件拼出来的纪念页
- * 内容全部来自 ./data.ts，照片是 SVG 现画的，不依赖任何外部图片。
+/**
+ * 「枇杷坳 · 半岭村」纪念页
+ * 全部内容来自 ./data.ts（照片是 SVG 现画的，离线可用）
  */
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import type { Directive } from 'vue'
 import {
   CgxAvatar,
   CgxBacktop,
@@ -11,14 +13,19 @@ import {
   CgxCard,
   CgxCarousel,
   CgxCarouselItem,
+  CgxCollapse,
+  CgxCollapseItem,
   CgxCountTo,
   CgxDescriptions,
   CgxDescriptionsItem,
+  CgxDivider,
   CgxEmpty,
   CgxIcon,
   CgxInput,
+  CgxBarrage,
   CgxRate,
   CgxSegmented,
+  CgxStatistic,
   CgxStep,
   CgxSteps,
   CgxTabPane,
@@ -27,8 +34,11 @@ import {
   CgxTimeline,
   CgxTimelineItem,
 } from '../../src/index'
+import type { Frame, MessageItem, PhotoKey, TrailKey } from './data'
 import {
+  authorRoles,
   family,
+  familyTree,
   initialMessages,
   lifetime,
   meals,
@@ -36,902 +46,1408 @@ import {
   messageFilters,
   pathSteps,
   photos,
+  trailPhotos,
   recipes,
   relicKinds,
   relics,
-  themeChoices,
   villageFacts,
   words,
-  type MessageItem,
 } from './data'
 
-/* ---------------- 外观 ---------------- */
+/* ---------------- 滚动进入动画（指令） ---------------- */
 
+const vReveal: Directive<HTMLElement, number | undefined> = {
+  mounted(el, binding) {
+    const delay = Number(binding.value ?? 0)
+    el.classList.add('reveal')
+    if (delay) el.style.transitionDelay = `${delay}ms`
+    if (typeof IntersectionObserver === 'undefined') {
+      el.classList.add('is-in')
+      return
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            el.classList.add('is-in')
+            io.disconnect()
+            break
+          }
+        }
+      },
+      { threshold: 0.1, rootMargin: '0px 0px -6% 0px' },
+    )
+    io.observe(el)
+    ;(el as HTMLElement & { __io?: IntersectionObserver }).__io = io
+  },
+  unmounted(el) {
+    ;(el as HTMLElement & { __io?: IntersectionObserver }).__io?.disconnect()
+  },
+}
+
+/* ---------------- 顶部阅读进度 + 首屏视差 ---------------- */
+
+const rootRef = ref<HTMLElement | null>(null)
+const progress = ref(0)
+const heroShift = ref(0)
+let scrollEl: HTMLElement | Window | null = null
+
+function findScrollParent(el: HTMLElement | null): HTMLElement | Window {
+  let node = el?.parentElement ?? null
+  while (node) {
+    const oy = getComputedStyle(node).overflowY
+    if (oy === 'auto' || oy === 'scroll') return node
+    node = node.parentElement
+  }
+  return window
+}
+
+function readScroll() {
+  if (!scrollEl) return
+  if (scrollEl === window) {
+    const doc = document.documentElement
+    const max = Math.max(doc.scrollHeight - window.innerHeight, 1)
+    progress.value = Math.min(100, (window.scrollY / max) * 100)
+    heroShift.value = Math.min(90, window.scrollY * 0.16)
+    return
+  }
+  const el = scrollEl as HTMLElement
+  const max = Math.max(el.scrollHeight - el.clientHeight, 1)
+  progress.value = Math.min(100, (el.scrollTop / max) * 100)
+  heroShift.value = Math.min(90, el.scrollTop * 0.16)
+}
+
+function scrollToId(id: string) {
+  const el = rootRef.value?.querySelector(`#${id}`)
+  el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+/* ---------------- 首屏 ---------------- */
+
+const heroTitle = '半岭村的一盏灯'.split('')
+
+const motes = Array.from({ length: 20 }, (_, i) => ({
+  id: i,
+  style: {
+    left: `${(i * 37 + 11) % 100}%`,
+    top: `${(i * 53 + 7) % 88}%`,
+    animationDelay: `${(i % 9) * 0.8}s`,
+    animationDuration: `${7 + (i % 6)}s`,
+    '--mote-size': `${3 + (i % 4)}px`,
+  } as Record<string, string>,
+}))
+
+const moods = [
+  { key: 'album', label: '旧相册', icon: 'photo' },
+  { key: 'dusk', label: '暮色', icon: 'moon' },
+  { key: 'lamp', label: '夜灯', icon: 'sun' },
+]
 const mood = ref('album')
 
-/* ---------------- 导航 ---------------- */
-
-const scrollRef = ref<HTMLElement | null>(null)
-
-const navs = [
-  { id: 'village', label: '村子' },
-  { id: 'life', label: '一生' },
-  { id: 'path', label: '上山的路' },
-  { id: 'kitchen', label: '灶台' },
-  { id: 'family', label: '我们仨' },
-  { id: 'relics', label: '旧物' },
-  { id: 'words', label: '她说过的话' },
-  { id: 'days', label: '日子' },
-  { id: 'messages', label: '留言' },
-]
-
-function jump(id: string) {
-  scrollRef.value?.querySelector(`#${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-}
-
-/* ---------------- 封面 ---------------- */
-
-const incense = ref(0)
-
-function lightIncense() {
-  incense.value += 1
-}
-
 const album = [
-  { src: photos.village, caption: '村口的老枇杷树，比她大四十岁' },
-  { src: photos.field, caption: '后山的田，秋收之后就是这样' },
-  { src: photos.winter, caption: '冬天的屋顶，瓦上压着一层霜' },
-  { src: photos.kitchen, caption: '灶房。灯泡挂在灶台上方' },
-  { src: photos.trail, caption: '上山的路，走到半山亭要歇一次' },
-]
+  { key: 'yard', label: '院子', caption: '她坐在门槛上剥豆子，一九九八年春天' },
+  { key: 'village', label: '村口', caption: '村口的老枇杷树，比她大四十岁' },
+  { key: 'field', label: '后山', caption: '后山那两垄红薯，甜得不一样' },
+  { key: 'kitchen', label: '灶房', caption: '灶膛里的火，一天只烧一次柴' },
+  { key: 'trail', label: '上山的路', caption: '到镇上十一里山路，走两个小时' },
+  { key: 'winter', label: '冬天的屋顶', caption: '下雪那年她把雨鞋里垫了草' },
+] as const
 
 const stats = computed(() => [
-  { label: '在世', value: 83, suffix: ' 年' },
-  { label: '到镇上', value: 11, suffix: ' 里' },
-  { label: '旧物', value: relics.length, suffix: ' 件' },
-  { label: '留言', value: messages.value.length, suffix: ' 条' },
+  { title: '一生', value: 78, suffix: ' 年', note: '1936 — 2019' },
+  { title: '旧物', value: relics.length, suffix: ' 件', note: '还在我们手里' },
+  { title: '老话', value: words.length, suffix: ' 句', note: '她常挂在嘴边' },
+  { title: '人家', value: 32, suffix: ' 户', note: '最远隔一条沟' },
 ])
 
-/* ---------------- 上山的路 ---------------- */
+/* ---------------- 一生 / 上山的路 ---------------- */
 
-const pathActive = ref(pathSteps.length - 1)
+const trailIndex = ref(2)
+
+/* ---------------- 屏宽 → 插图版本 ----------------
+ * PC 用 wide（800 × 520 横版），移动端用 tall（620 × 900 竖版）。
+ * 两版是分别画的，不是同一张图缩放。
+ */
+
+const frame = ref<Frame>('wide')
+let frameMq: MediaQueryList | null = null
+
+const syncFrame = (mq: MediaQueryList | MediaQueryListEvent) => {
+  frame.value = mq.matches ? 'tall' : 'wide'
+}
+
+/** 旧相册里的一张 */
+const photo = (key: PhotoKey) => photos[key][frame.value]
+/** 上山的路：某一站那张图 */
+const trailShot = (key: TrailKey) => trailPhotos[key][frame.value]
+
+interface TreeLeaf {
+  key: string
+  label: string
+}
+
+interface TreeChild extends TreeLeaf {
+  children?: TreeLeaf[]
+}
+
+interface TreeRoot extends TreeLeaf {
+  children?: TreeChild[]
+}
+
+const treeData = familyTree as TreeRoot[]
 
 /* ---------------- 灶台 ---------------- */
 
 const mealKey = ref(meals[0].key)
+const recipeOpen = ref<string[]>(['0'])
 
 /* ---------------- 旧物 ---------------- */
 
-const relicKind = ref('全部')
-const relicOptions = [...relicKinds]
+const relicKind = ref<string | number>('全部')
 const filteredRelics = computed(() =>
-  relicKind.value === '全部' ? relics : relics.filter((r) => r.kind === relicKind.value),
+  relicKind.value === '全部' ? relics : relics.filter((it) => it.kind === relicKind.value),
 )
 
 /* ---------------- 她说过的话 ---------------- */
 
 const wordIndex = ref(0)
-const currentWord = computed(() => words[wordIndex.value])
+const quoteKey = ref(0)
+const wordLines = words.slice(0, 10)
+const currentWord = computed(() => words[wordIndex.value] ?? '')
+let wordTimer: number | undefined
 
 function nextWord() {
-  if (words.length < 2) return
-  let next = wordIndex.value
-  while (next === wordIndex.value) next = Math.floor(Math.random() * words.length)
-  wordIndex.value = next
+  wordIndex.value = (wordIndex.value + 1) % words.length
+  quoteKey.value += 1
+}
+
+/** 点弹幕里的某一句，滚到下面的卡片里看完整的那一句 */
+function pickWord(index: number) {
+  wordIndex.value = index % words.length
+  quoteKey.value += 1
+  scrollToId('words')
 }
 
 /* ---------------- 日历上的日子 ---------------- */
 
-const pad2 = (n: number) => String(n).padStart(2, '0')
-const dayKey = (d: Date) => `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
+const pad = (n: number) => String(n).padStart(2, '0')
+const dateKey = (d: Date) => `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+const picked = ref<Date | null>(null)
+const panelDate = ref<Date>(new Date())
 
-const selectedDay = ref<Date | null>(null)
+const cellRender = (d: Date) => memoryDays[dateKey(d)]?.mark ?? ''
 
-const cellRender = (d: Date) => memoryDays[dayKey(d)]?.mark ?? ''
+const memoryEntries = Object.entries(memoryDays).map(([key, val]) => ({ key, ...val }))
 
-const selectedMemory = computed(() =>
-  selectedDay.value ? memoryDays[dayKey(selectedDay.value)] ?? null : null,
-)
+const pickedMemory = computed(() => {
+  const d = picked.value ?? new Date()
+  const hit = memoryDays[dateKey(d)]
+  return hit ?? { text: '这一天没有特别的事。日子大多是这样过的。', mark: '·' }
+})
 
-const dayEntries = Object.entries(memoryDays)
+function jumpDay(key: string) {
+  const [m, d] = key.split('-').map((n) => Number(n))
+  const target = new Date(new Date().getFullYear(), m - 1, d)
+  panelDate.value = target
+  picked.value = target
+}
 
 /* ---------------- 留言 ---------------- */
 
-const messages = ref<MessageItem[]>(initialMessages.map((m) => ({ ...m })))
-const messageFilter = ref('全部')
-const liked = ref(new Set<number>())
-const draft = ref('')
-
+const messages = ref<MessageItem[]>(initialMessages.map((it) => ({ ...it, tags: [...it.tags] })))
+const messageFilter = ref<string | number>(messageFilters[0])
 const filteredMessages = computed(() =>
   messageFilter.value === '全部'
     ? messages.value
-    : messages.value.filter((m) => m.role === messageFilter.value),
+    : messages.value.filter((it) => it.role === messageFilter.value),
 )
+const liked = ref<number[]>([])
+const draft = ref('')
+const draftRole = ref<string>(authorRoles[0])
 
-function toggleLike(m: MessageItem) {
-  if (liked.value.has(m.id)) {
-    liked.value.delete(m.id)
-    m.likes -= 1
-  } else {
-    liked.value.add(m.id)
-    m.likes += 1
+function toggleLike(id: number) {
+  const i = liked.value.indexOf(id)
+  if (i >= 0) {
+    liked.value.splice(i, 1)
+    const target = messages.value.find((it) => it.id === id)
+    if (target) target.likes = Math.max(0, target.likes - 1)
+    return
   }
+  liked.value.push(id)
+  const target = messages.value.find((it) => it.id === id)
+  if (target) target.likes += 1
 }
 
-function publish() {
+function submitMessage() {
   const text = draft.value.trim()
   if (!text) return
   messages.value.unshift({
     id: Date.now(),
     author: '陈满',
-    role: '我',
-    avatar: '满',
+    role: draftRole.value,
+    avatar: draftRole.value.slice(0, 1),
     datetime: '刚刚',
     content: text,
-    tags: ['新写的'],
+    tags: ['新留言'],
     likes: 0,
   })
   draft.value = ''
+  messageFilter.value = '全部'
 }
+
+/* ---------------- 生命周期 ---------------- */
+
+onMounted(() => {
+  scrollEl = findScrollParent(rootRef.value)
+  const target = scrollEl === window ? window : (scrollEl as HTMLElement)
+  target.addEventListener('scroll', readScroll, { passive: true })
+  readScroll()
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    frameMq = window.matchMedia('(max-width: 860px)')
+    syncFrame(frameMq)
+    frameMq.addEventListener('change', syncFrame)
+  }
+  wordTimer = window.setInterval(nextWord, 5600)
+  ;(rootRef.value as HTMLElement & { __scrollTarget?: HTMLElement | Window }).__scrollTarget = target
+})
+
+onBeforeUnmount(() => {
+  frameMq?.removeEventListener('change', syncFrame)
+  if (wordTimer) window.clearInterval(wordTimer)
+  const target = (rootRef.value as HTMLElement & { __scrollTarget?: HTMLElement | Window })
+    ?.__scrollTarget
+  target?.removeEventListener('scroll', readScroll)
+})
 </script>
 
 <template>
-  <div class="mem" :class="`mem--${mood}`">
-    <div ref="scrollRef" class="mem-scroll">
-      <!-- ---------------- 封面 ---------------- -->
-      <header class="mem-hero">
-        <img class="mem-hero-photo" :src="photos.yard" alt="外婆家的院子" />
-        <div class="mem-hero-veil" />
-        <div class="mem-hero-inner">
-          <p class="mem-kicker">半岭村 · 枇杷坳 · 海拔 780 米</p>
-          <h1>周素云</h1>
-          <p class="mem-years">1936 — 2019</p>
-          <p class="mem-hero-line">
-            她把饭做熟，把人养大，然后坐在灶房里歇了一会儿，就没有再起来。
-          </p>
-          <div class="mem-hero-actions">
-            <CgxButton round size="sm" @click="lightIncense">
-              <CgxIcon name="heart" :size="14" />
-              <span>点一支香</span>
-            </CgxButton>
-            <span v-if="incense" class="mem-incense">
-              已经点了 {{ incense }} 支，香灰落在青砖上，风一吹就散了。
-            </span>
-          </div>
+  <div ref="rootRef" class="memorial" :data-mood="mood">
+    <!-- 阅读进度 -->
+    <div class="read-bar" aria-hidden="true"><span :style="{ width: `${progress}%` }" /></div>
 
-          <div class="mem-stats">
-            <div v-for="s in stats" :key="s.label" class="mem-stat">
-              <CgxCountTo
-                class="mem-stat-value"
-                :value="s.value"
-                :duration="1400"
-                :suffix="s.suffix"
-              />
-              <span class="mem-stat-label">{{ s.label }}</span>
+    <!-- 首屏 -->
+    <header class="hero">
+      <div
+        class="hero-photo"
+        :style="{ transform: `translate3d(0, ${heroShift}px, 0) scale(1.08)` }"
+        v-html="photo('yard')"
+      />
+      <div class="hero-veil" />
+      <div class="hero-glow" />
+      <div class="hero-motes" aria-hidden="true">
+        <span v-for="mote in motes" :key="mote.id" class="mote" :style="mote.style" />
+      </div>
+
+      <div class="hero-inner">
+        <p class="hero-eyebrow">枇杷坳 · 半岭村 · 海拔七百八十米</p>
+        <h1 class="hero-title">
+          <span
+            v-for="(ch, i) in heroTitle"
+            :key="i"
+            class="char"
+            :style="{ animationDelay: `${180 + i * 85}ms` }"
+            >{{ ch }}</span
+          >
+        </h1>
+        <p class="hero-sub">周素云 · 1936 — 2019 · 我们仨的外婆</p>
+        <div class="hero-tags">
+          <CgxTag type="primary" plain round size="sm">灶台</CgxTag>
+          <CgxTag type="success" plain round size="sm">枇杷</CgxTag>
+          <CgxTag type="warning" plain round size="sm">腌菜</CgxTag>
+          <CgxTag type="info" plain round size="sm">老屋</CgxTag>
+        </div>
+        <div class="hero-actions">
+          <CgxButton type="primary" round @click="scrollToId('life')">看看这一生</CgxButton>
+          <CgxButton type="text" @click="scrollToId('board')">给她留句话</CgxButton>
+        </div>
+
+        <div class="mood-switch">
+          <span class="mood-label">光</span>
+          <button
+            v-for="it in moods"
+            :key="it.key"
+            type="button"
+            class="mood-btn"
+            :class="{ 'is-active': mood === it.key }"
+            @click="mood = it.key"
+          >
+            <CgxIcon :name="it.icon" :size="13" />
+            {{ it.label }}
+          </button>
+        </div>
+      </div>
+
+      <div class="hero-altar" aria-hidden="true">
+        <div class="altar-count">
+          <CgxCountTo :value="83" :duration="2000" suffix=" 年" :font-size="34" color="#fdf6e8" />
+          <span class="altar-label">她在这坳子里，住了八十三年</span>
+        </div>
+        <div class="incense">
+          <span class="smoke" />
+          <span class="smoke" />
+          <span class="smoke" />
+          <span class="ember" />
+          <span class="stick" />
+        </div>
+      </div>
+
+      <button type="button" class="hero-scroll" @click="scrollToId('album')">
+        <CgxIcon name="chevron-down" :size="18" />
+      </button>
+    </header>
+
+    <!-- 她说过的话，一直在飘 -->
+    <section id="whispers" class="sec sec-whispers">
+      <div class="sec-head" v-reveal>
+        <span class="sec-line" />
+        <h2>念叨</h2>
+        <span class="sec-desc">一句一句，还是那个调子</span>
+      </div>
+      <CgxBarrage
+        class="memorial-barrage"
+        :items="wordLines"
+        :lanes="3"
+        :height="150"
+        :rounds="1"
+        :speed="62"
+        @item-click="(_item, index) => pickWord(index)"
+      />
+    </section>
+
+    <!-- 数字 -->
+    <section class="sec sec-stats">
+      <div v-for="(it, i) in stats" :key="it.title" v-reveal="i * 90" class="stat-card">
+        <CgxStatistic :title="it.title" :value="it.value" :suffix="it.suffix" count-up size="lg" />
+        <p class="stat-note">{{ it.note }}</p>
+      </div>
+    </section>
+
+    <!-- 相册 -->
+    <section id="album" class="sec">
+      <div class="sec-head" v-reveal>
+        <span class="sec-line" />
+        <h2>旧相册</h2>
+        <span class="sec-desc">六张，都是别人替我们留住的</span>
+      </div>
+
+      <CgxCarousel
+        v-reveal="80"
+        class="album"
+        effect="fade"
+        :interval="4200"
+        height="clamp(360px, 30vw, 620px)"
+      >
+        <CgxCarouselItem v-for="it in album" :key="it.key">
+          <div class="album-slide">
+            <div class="album-photo" v-html="photo(it.key)" />
+            <div class="album-caption">
+              <span class="album-label">{{ it.label }}</span>
+              <span class="album-text">{{ it.caption }}</span>
             </div>
           </div>
-        </div>
-      </header>
+        </CgxCarouselItem>
+      </CgxCarousel>
 
-      <!-- ---------------- 导航 ---------------- -->
-      <nav class="mem-nav">
-        <button
-          v-for="n in navs"
-          :key="n.id"
-          type="button"
-          class="mem-nav-btn"
-          @click="jump(n.id)"
-        >
-          {{ n.label }}
-        </button>
-        <span class="mem-nav-spacer" />
-        <button
-          v-for="t in themeChoices"
-          :key="t.key"
-          type="button"
-          class="mem-mood"
-          :class="{ 'is-active': mood === t.key }"
-          @click="mood = t.key"
-        >
-          <CgxIcon :name="t.icon" :size="13" />
-          <span>{{ t.label }}</span>
-        </button>
-      </nav>
+      <div v-reveal="120" class="village-card">
+        <CgxCard title="村子" subtitle="海拔七百八十米，三十二户人家" :padding="16" grain>
+          <CgxDescriptions :column="2" size="sm" bordered :column-min-width="180">
+            <CgxDescriptionsItem v-for="fact in villageFacts" :key="fact.label" :label="fact.label">
+              {{ fact.value }}
+            </CgxDescriptionsItem>
+          </CgxDescriptions>
+        </CgxCard>
+      </div>
+    </section>
 
-      <!-- ---------------- 一 · 村子 ---------------- -->
-      <section id="village" class="mem-section">
-        <p class="mem-eyebrow">一 · 村子</p>
-        <h2>三十二户人家，最远的两户隔一条沟</h2>
+    <!-- 一生 -->
+    <section id="life" class="sec">
+      <div class="sec-head" v-reveal>
+        <span class="sec-line" />
+        <h2>一生</h2>
+        <span class="sec-desc">从 1936 年七月十四，到 2019 年冬月初八</span>
+      </div>
 
-        <CgxDescriptions :column="2" bordered size="sm" :label-width="72">
-          <CgxDescriptionsItem v-for="f in villageFacts" :key="f.label" :label="f.label">
-            {{ f.value }}
-          </CgxDescriptionsItem>
-        </CgxDescriptions>
-
-        <div class="mem-album">
-          <CgxCarousel height="330" :interval="5200" indicator="outside" arrows="hover">
-            <CgxCarouselItem v-for="p in album" :key="p.caption">
-              <figure class="mem-photo">
-                <img :src="p.src" :alt="p.caption" />
-                <figcaption>{{ p.caption }}</figcaption>
-              </figure>
-            </CgxCarouselItem>
-          </CgxCarousel>
-        </div>
-      </section>
-
-      <!-- ---------------- 二 · 一生 ---------------- -->
-      <section id="life" class="mem-section">
-        <p class="mem-eyebrow">二 · 一生</p>
-        <h2>八十三年的时间，都在这一条线上</h2>
-
-        <CgxTimeline class="mem-timeline">
+      <div class="life">
+        <CgxTimeline>
           <CgxTimelineItem
-            v-for="e in lifetime"
-            :key="`${e.time}-${e.title}`"
-            :time="e.time"
-            :color="e.color"
+            v-for="(ev, i) in lifetime"
+            :key="ev.time"
+            :time="ev.time"
+            :color="ev.color"
+            :hollow="i % 3 === 2"
           >
-            <div class="mem-life">
-              <div class="mem-life-head">
-                <strong>{{ e.title }}</strong>
-                <CgxTag size="sm" plain :type="e.color">{{ e.tag }}</CgxTag>
+            <div v-reveal="i * 60" class="life-item">
+              <div class="life-title">
+                {{ ev.title }}
+                <CgxTag :type="ev.color" plain size="sm">{{ ev.tag }}</CgxTag>
               </div>
-              <p>{{ e.desc }}</p>
+              <p class="life-desc">{{ ev.desc }}</p>
             </div>
           </CgxTimelineItem>
         </CgxTimeline>
-      </section>
+      </div>
+    </section>
 
-      <!-- ---------------- 三 · 上山的路 ---------------- -->
-      <section id="path" class="mem-section">
-        <p class="mem-eyebrow">三 · 上山的路</p>
-        <h2>从村口到坟前，四十分钟</h2>
-        <p class="mem-intro">点一下任意一站，就当又走了一遍。</p>
+    <!-- 上山的路 -->
+    <section id="trail" class="sec">
+      <div class="sec-head" v-reveal>
+        <span class="sec-line" />
+        <h2>上山的路</h2>
+        <span class="sec-desc">点一下某一站，看看那地方是什么样子</span>
+      </div>
 
+      <div class="trail">
         <CgxSteps
+          :active="trailIndex"
           direction="vertical"
-          :active="pathActive"
           clickable
-          @change="pathActive = $event"
+          class="trail-steps"
+          @change="trailIndex = $event"
         >
           <CgxStep
-            v-for="(s, i) in pathSteps"
-            :key="s.title"
-            :index="i"
-            :title="s.title"
-            :description="s.description"
+            v-for="step in pathSteps"
+            :key="step.title"
+            :title="step.title"
+            :description="step.description"
           />
         </CgxSteps>
-      </section>
 
-      <!-- ---------------- 四 · 灶台 ---------------- -->
-      <section id="kitchen" class="mem-section">
-        <p class="mem-eyebrow">四 · 灶台</p>
-        <h2>她在灶房待的时间，比在别处都长</h2>
-
-        <CgxTabs v-model="mealKey" type="segment" :padded="false">
-          <CgxTabPane v-for="m in meals" :key="m.key" :name="m.key" :label="m.label">
-            <p class="mem-intro">{{ m.intro }}</p>
-            <div class="mem-grid">
-              <CgxCard v-for="d in m.dishes" :key="d.name" shadow="never" :padding="16">
-                <div class="mem-dish">
-                  <div class="mem-dish-text">
-                    <strong>{{ d.name }}</strong>
-                    <p>{{ d.note }}</p>
-                  </div>
-                  <CgxRate :model-value="d.stars" readonly size="sm" />
-                </div>
-              </CgxCard>
-            </div>
-          </CgxTabPane>
-        </CgxTabs>
-
-        <h3 class="mem-sub">她留下的四样做法</h3>
-        <div class="mem-grid">
-          <CgxCard v-for="r in recipes" :key="r.name" shadow="never" :padding="16">
-            <strong>{{ r.name }}</strong>
-            <p class="mem-recipe">{{ r.body }}</p>
-          </CgxCard>
-        </div>
-      </section>
-
-      <!-- ---------------- 五 · 我们仨 ---------------- -->
-      <section id="family" class="mem-section">
-        <p class="mem-eyebrow">五 · 我们仨</p>
-        <h2>姐姐、我、弟弟</h2>
-
-        <div class="mem-grid">
-          <CgxCard v-for="f in family" :key="f.name" shadow="hover" hoverable>
-            <template #header>
-              <div class="mem-person">
-                <CgxAvatar :fallback="f.avatar" :size="44" />
-                <div class="mem-person-text">
-                  <strong>{{ f.name }}</strong>
-                  <span>{{ f.relation }}</span>
-                </div>
-              </div>
-            </template>
-
-            <p class="mem-quote">「{{ f.quote }}」</p>
-            <p class="mem-note">{{ f.note }}</p>
-
-            <template #footer>
-              <div class="mem-person-foot">
-                <CgxTag size="sm" plain>{{ f.relation }}</CgxTag>
-                <span class="mem-visits">
-                  来过 <CgxCountTo :value="f.visits" :duration="1200" /> 次
-                </span>
-              </div>
-            </template>
-          </CgxCard>
-        </div>
-      </section>
-
-      <!-- ---------------- 六 · 旧物 ---------------- -->
-      <section id="relics" class="mem-section">
-        <p class="mem-eyebrow">六 · 旧物</p>
-        <h2>能留下来的，都不是值钱的东西</h2>
-
-        <CgxSegmented v-model="relicKind" :options="relicOptions" size="sm" round />
-
-        <div class="mem-grid mem-grid--relic">
-          <CgxCard v-for="r in filteredRelics" :key="r.name" shadow="never" :padding="16">
-            <div class="mem-relic-head">
-              <strong>{{ r.name }}</strong>
-              <CgxTag size="sm" plain type="info">{{ r.kind }}</CgxTag>
-            </div>
-            <p class="mem-note">{{ r.note }}</p>
-            <p class="mem-relic-meta">{{ r.year }} · 在{{ r.keeper }}</p>
-          </CgxCard>
-        </div>
-
-        <CgxEmpty v-if="!filteredRelics.length" description="这一类旧物，一件也没留下。" size="sm" />
-      </section>
-
-      <!-- ---------------- 七 · 她说过的话 ---------------- -->
-      <section id="words" class="mem-section">
-        <p class="mem-eyebrow">七 · 她说过的话</p>
-        <h2>不识字，但每句话都记得住</h2>
-
-        <div class="mem-words">
-          <blockquote>{{ currentWord }}</blockquote>
-          <div class="mem-words-foot">
-            <CgxButton round size="sm" @click="nextWord">换一句</CgxButton>
-            <span class="mem-words-count">{{ wordIndex + 1 }} / {{ words.length }}</span>
+        <div class="trail-panel" :key="trailIndex">
+          <div class="trail-photo" v-html="trailShot(pathSteps[trailIndex]?.key ?? 'gate')" />
+          <div class="trail-body">
+            <strong>{{ pathSteps[trailIndex]?.title }}</strong>
+            <p>{{ pathSteps[trailIndex]?.description }}</p>
+            <CgxTag size="sm" type="info" plain>第 {{ trailIndex + 1 }} / {{ pathSteps.length }} 站</CgxTag>
           </div>
         </div>
-      </section>
+      </div>
+    </section>
 
-      <!-- ---------------- 八 · 日子 ---------------- -->
-      <section id="days" class="mem-section">
-        <p class="mem-eyebrow">八 · 日子</p>
-        <h2>日历上有几格，是不一样的</h2>
+    <!-- 灶台 -->
+    <section id="kitchen" class="sec">
+      <div class="sec-head" v-reveal>
+        <span class="sec-line" />
+        <h2>灶台</h2>
+        <span class="sec-desc">她这辈子做的菜，我们只学得会一半</span>
+      </div>
 
-        <div class="mem-calendar">
-          <CgxCalendar v-model="selectedDay" :panel-date="selectedDay" :date-cell-render="cellRender" />
-
-          <div class="mem-calendar-side">
-            <template v-if="selectedMemory">
-              <CgxTag size="sm" type="warning" plain>{{ selectedMemory.mark }}</CgxTag>
-              <p class="mem-calendar-text">{{ selectedMemory.text }}</p>
-            </template>
-            <CgxEmpty v-else description="这一天，什么也没记下来。" size="sm" />
-
-            <div class="mem-day-list">
-              <button
-                v-for="[key, item] in dayEntries"
-                :key="key"
-                type="button"
-                class="mem-day-chip"
-                @click="selectedDay = new Date(2019, Number(key.slice(0, 2)) - 1, Number(key.slice(3)))"
-              >
-                <span class="mem-day-mark">{{ item.mark }}</span>
-                <span class="mem-day-key">{{ key.replace('-', ' / ') }}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ---------------- 九 · 留言 ---------------- -->
-      <section id="messages" class="mem-section">
-        <p class="mem-eyebrow">九 · 留言</p>
-        <h2>想说的话，写在这里她也听得见</h2>
-
-        <div class="mem-msg-form">
-          <CgxInput
-            v-model="draft"
-            type="textarea"
-            :rows="3"
-            :maxlength="200"
-            show-count
-            placeholder="写一句想对她说的…"
-          />
-          <div class="mem-msg-actions">
-            <CgxSegmented v-model="messageFilter" :options="messageFilters" size="sm" round />
-            <CgxButton type="primary" size="sm" round :disabled="!draft.trim()" @click="publish">
-              写下
-            </CgxButton>
-          </div>
-        </div>
-
-        <div class="mem-msgs">
-          <CgxCard v-for="m in filteredMessages" :key="m.id" shadow="never" :padding="16">
-            <div class="mem-msg">
-              <CgxAvatar :fallback="m.avatar" :size="38" />
-
-              <div class="mem-msg-body">
-                <div class="mem-msg-head">
-                  <strong>{{ m.author }}</strong>
-                  <CgxTag size="sm" plain>{{ m.role }}</CgxTag>
-                  <span class="mem-msg-time">{{ m.datetime }}</span>
-                </div>
-
-                <p class="mem-msg-content">{{ m.content }}</p>
-
-                <div v-if="m.reply" class="mem-msg-reply">
-                  <strong>{{ m.reply.author }}</strong>
-                  <span>{{ m.reply.datetime }}</span>
-                  <p>{{ m.reply.content }}</p>
-                </div>
-
-                <div class="mem-msg-foot">
-                  <CgxTag v-for="t in m.tags" :key="t" size="sm" plain type="info">{{ t }}</CgxTag>
-                  <button
-                    type="button"
-                    class="mem-like"
-                    :class="{ 'is-liked': liked.has(m.id) }"
-                    @click="toggleLike(m)"
-                  >
-                    <CgxIcon name="heart" :size="13" />
-                    <span>{{ m.likes }}</span>
-                  </button>
-                </div>
+      <CgxTabs v-model="mealKey" type="segment" v-reveal="60">
+        <CgxTabPane v-for="meal in meals" :key="meal.key" :name="meal.key" :label="meal.label">
+          <p class="meal-intro">{{ meal.intro }}</p>
+          <div class="dish-grid">
+            <div v-for="(dish, i) in meal.dishes" :key="dish.name" v-reveal="i * 70" class="dish">
+              <div class="dish-head">
+                <strong>{{ dish.name }}</strong>
+                <CgxRate :model-value="dish.stars" readonly size="sm" />
               </div>
+              <p class="dish-note">{{ dish.note }}</p>
             </div>
-          </CgxCard>
+          </div>
+        </CgxTabPane>
+      </CgxTabs>
 
-          <CgxEmpty v-if="!filteredMessages.length" description="这一类，还没有人说话。" size="sm" />
+      <CgxDivider v-reveal variant="dotted">她的做法</CgxDivider>
+
+      <CgxCollapse v-model="recipeOpen" class="recipes" v-reveal="40">
+        <CgxCollapseItem
+          v-for="(rc, i) in recipes"
+          :key="rc.name"
+          :name="String(i)"
+          :title="rc.name"
+        >
+          <p class="recipe-body">{{ rc.body }}</p>
+        </CgxCollapseItem>
+      </CgxCollapse>
+    </section>
+
+    <!-- 旧物 -->
+    <section id="relics" class="sec">
+      <div class="sec-head" v-reveal>
+        <span class="sec-line" />
+        <h2>旧物</h2>
+        <span class="sec-desc">一共 {{ relics.length }} 件，谁拿着都算留着</span>
+      </div>
+
+      <div class="relic-bar" v-reveal="40">
+        <CgxSegmented v-model="relicKind" :options="[...relicKinds]" round size="sm" />
+        <span class="relic-count">{{ filteredRelics.length }} 件</span>
+      </div>
+
+      <div class="relic-grid">
+        <article
+          v-for="(it, i) in filteredRelics"
+          :key="`${relicKind}-${it.name}`"
+          v-reveal="i * 45"
+          class="relic-card"
+        >
+          <div class="relic-top">
+            <strong>{{ it.name }}</strong>
+            <CgxTag size="sm" plain type="info">{{ it.kind }}</CgxTag>
+          </div>
+          <p class="relic-note">{{ it.note }}</p>
+          <div class="relic-foot">
+            <span>{{ it.year }}</span>
+            <span class="dot">·</span>
+            <span>{{ it.keeper }}</span>
+          </div>
+        </article>
+      </div>
+
+      <CgxEmpty v-if="!filteredRelics.length" size="sm" description="这一类还没有登记，等你想起来" />
+    </section>
+
+    <!-- 她说过的话 -->
+    <section id="words" class="sec sec-words">
+      <div class="word-card">
+        <CgxIcon class="word-quote" name="feather" :size="26" />
+        <p :key="quoteKey" class="word-text">{{ currentWord }}</p>
+        <div class="word-foot">
+          <span>—— 她说过的话，第 {{ wordIndex + 1 }} / {{ words.length }} 句</span>
+          <CgxButton size="sm" round type="primary" plain @click="nextWord">换一句</CgxButton>
         </div>
-      </section>
+      </div>
+    </section>
 
-      <!-- ---------------- 页脚 ---------------- -->
-      <footer class="mem-foot">
-        <p class="mem-foot-main">枇杷坳 · 半岭村</p>
-        <p class="mem-foot-sub">
-          故事与人物均为虚构。页面里的照片都是用 SVG 现画的，不依赖任何外部图片。
-        </p>
-        <p class="mem-foot-sub">用 cgx-ui 拼的：日历、时间线、步骤条、分段控件、留言卡片…</p>
-        <button type="button" class="mem-foot-top" @click="jump('village')">回到开头</button>
-      </footer>
-    </div>
+    <!-- 日历 -->
+    <section id="days" class="sec">
+      <div class="sec-head" v-reveal>
+        <span class="sec-line" />
+        <h2>日子</h2>
+        <span class="sec-desc">有些日子我们记得比生日还清</span>
+      </div>
 
-    <CgxBacktop target=".mem-scroll" :visibility-height="320" :right="26" :bottom="30" />
+      <div class="days">
+        <CgxCalendar
+          v-reveal
+          v-model="picked"
+          v-model:panel-date="panelDate"
+          :date-cell-render="cellRender"
+          class="days-calendar"
+        />
+        <div class="days-side">
+          <div class="day-card" :key="dateKey(picked ?? new Date())">
+            <span class="day-mark">{{ pickedMemory.mark }}</span>
+            <p>{{ pickedMemory.text }}</p>
+          </div>
+          <div class="day-list">
+            <button
+              v-for="it in memoryEntries"
+              :key="it.key"
+              type="button"
+              class="day-item"
+              :class="{ 'is-active': dateKey(picked ?? new Date()) === it.key }"
+              @click="jumpDay(it.key)"
+            >
+              <span class="day-item-key">{{ it.key.replace('-', ' / ') }}</span>
+              <span class="day-item-text">{{ it.text }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 我们仨 -->
+    <section id="family" class="sec">
+      <div class="sec-head" v-reveal>
+        <span class="sec-line" />
+        <h2>我们仨</h2>
+        <span class="sec-desc">她走之后，每个人都在替她记着点什么</span>
+      </div>
+
+      <div class="family-grid">
+        <article
+          v-for="(p, i) in family"
+          :key="p.name"
+          v-reveal="i * 90"
+          class="family-card"
+          :class="{ 'is-active': p.active }"
+        >
+          <div class="family-head">
+            <CgxAvatar size="lg" shape="square">
+              <template #fallback>{{ p.avatar }}</template>
+            </CgxAvatar>
+            <div>
+              <strong>{{ p.name }}</strong>
+              <span class="family-relation">{{ p.relation }}</span>
+            </div>
+            <CgxTag v-if="p.active" type="success" plain size="sm">常回来</CgxTag>
+          </div>
+          <p class="family-quote">「{{ p.quote }}」</p>
+          <p class="family-note">{{ p.note }}</p>
+          <div class="family-foot">
+            <CgxIcon name="heart" :size="13" />
+            <span>{{ p.visits }} 次回望</span>
+          </div>
+        </article>
+      </div>
+
+      <div class="tree" v-reveal="60">
+        <div v-for="root in treeData" :key="root.key" class="tree-root">
+          <div class="tree-node is-root">{{ root.label }}</div>
+          <div v-for="child in root.children" :key="child.key" class="tree-child">
+            <div class="tree-node">{{ child.label }}</div>
+            <div v-if="child.children?.length" class="tree-leaf-row">
+              <span v-for="leaf in child.children" :key="leaf.key" class="tree-leaf">{{
+                leaf.label
+              }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 留言 -->
+    <section id="board" class="sec">
+      <div class="sec-head" v-reveal>
+        <span class="sec-line" />
+        <h2>给她留句话</h2>
+        <span class="sec-desc">写下来就算说过了</span>
+      </div>
+
+      <div class="composer" v-reveal="40">
+        <CgxInput
+          v-model="draft"
+          type="textarea"
+          :rows="3"
+          :maxlength="200"
+          show-count
+          placeholder="外婆，我今天……"
+          @keyup.ctrl.enter="submitMessage"
+        />
+        <div class="composer-foot">
+          <div class="composer-roles">
+            <span class="composer-label">署名</span>
+            <button
+              v-for="role in authorRoles"
+              :key="role"
+              type="button"
+              class="role-btn"
+              :class="{ 'is-active': draftRole === role }"
+              @click="draftRole = role"
+            >
+              {{ role }}
+            </button>
+          </div>
+          <CgxButton type="primary" round :disabled="!draft.trim()" @click="submitMessage">
+            留下
+          </CgxButton>
+        </div>
+      </div>
+
+      <div class="msg-bar" v-reveal="60">
+        <CgxSegmented v-model="messageFilter" :options="[...messageFilters]" round size="sm" />
+        <span class="msg-count">{{ filteredMessages.length }} 条</span>
+      </div>
+
+      <div class="msg-list">
+        <article
+          v-for="(msg, i) in filteredMessages"
+          :key="msg.id"
+          v-reveal="i * 55"
+          class="msg-card"
+        >
+          <div class="msg-head">
+            <CgxAvatar size="md">
+              <template #fallback>{{ msg.avatar }}</template>
+            </CgxAvatar>
+            <div class="msg-meta">
+              <strong>{{ msg.author }}</strong>
+              <span>{{ msg.role }} · {{ msg.datetime }}</span>
+            </div>
+            <div class="msg-tags">
+              <CgxTag v-for="tag in msg.tags" :key="tag" size="sm" plain type="primary">{{
+                tag
+              }}</CgxTag>
+            </div>
+          </div>
+          <p class="msg-content">{{ msg.content }}</p>
+          <div v-if="msg.reply" class="msg-reply">
+            <strong>{{ msg.reply.author }}</strong>
+            <span>{{ msg.reply.content }}</span>
+            <em>{{ msg.reply.datetime }}</em>
+          </div>
+          <div class="msg-foot">
+            <button
+              type="button"
+              class="like-btn"
+              :class="{ 'is-liked': liked.includes(msg.id) }"
+              @click="toggleLike(msg.id)"
+            >
+              <CgxIcon name="heart" :size="14" />
+              <span>{{ msg.likes }}</span>
+            </button>
+            <span class="msg-hint">点一下，就像说了一声「我记得」</span>
+          </div>
+        </article>
+
+        <CgxEmpty v-if="!filteredMessages.length" description="这里还没有话，你可以先说一句" />
+      </div>
+    </section>
+
+    <footer class="memorial-foot">
+      <CgxDivider />
+      <p>枇杷坳 · 半岭村 · 故事与人物均为虚构</p>
+      <p class="foot-small">页面里的照片都是用 SVG 现画的，不联网也能看</p>
+    </footer>
+
+    <CgxBacktop target=".doc-main" :visibility-height="300" />
   </div>
 </template>
 
 <style scoped>
-.mem {
-  --mem-bg: #f5ede2;
-  --mem-bg-2: #efe2d0;
-  --mem-ink: #3a2f26;
-  --mem-ink-2: #6f5d4b;
-  --mem-line: rgba(58, 47, 38, 0.14);
-  --mem-accent: #b06a4a;
+/* ---------------- 基础 ---------------- */
 
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  background: var(--mem-bg);
-  color: var(--mem-ink);
-  font-family: 'Songti SC', 'Noto Serif SC', 'Source Han Serif SC', 'SimSun', serif;
-
-  --cgx-color-surface: #fffaf3;
-  --cgx-color-surface-2: #f7efe4;
-  --cgx-color-bg: #f5ede2;
-  --cgx-color-text: #3a2f26;
-  --cgx-color-text-2: #6f5d4b;
-  --cgx-color-text-3: #9a8874;
-  --cgx-color-border: rgba(58, 47, 38, 0.14);
-  --cgx-color-primary: #b06a4a;
-}
-
-.mem--dusk {
-  --mem-bg: #2a2521;
-  --mem-bg-2: #332c26;
-  --mem-ink: #ece2d3;
-  --mem-ink-2: #b9a894;
-  --mem-line: rgba(236, 226, 211, 0.16);
-  --mem-accent: #d99a6c;
-
-  --cgx-color-surface: #322b25;
-  --cgx-color-surface-2: #3b332b;
-  --cgx-color-bg: #2a2521;
-  --cgx-color-text: #ece2d3;
-  --cgx-color-text-2: #b9a894;
-  --cgx-color-text-3: #8e8071;
-  --cgx-color-border: rgba(236, 226, 211, 0.16);
-  --cgx-color-primary: #d99a6c;
-}
-
-.mem--lamp {
-  --mem-bg: #17191b;
-  --mem-bg-2: #1e2224;
-  --mem-ink: #e7e1d5;
-  --mem-ink-2: #a9a294;
-  --mem-line: rgba(231, 225, 213, 0.14);
-  --mem-accent: #e0b070;
-
-  --cgx-color-surface: #1f2325;
-  --cgx-color-surface-2: #262b2d;
-  --cgx-color-bg: #17191b;
-  --cgx-color-text: #e7e1d5;
-  --cgx-color-text-2: #a9a294;
-  --cgx-color-text-3: #7d776c;
-  --cgx-color-border: rgba(231, 225, 213, 0.14);
-  --cgx-color-primary: #e0b070;
-}
-
-.mem-scroll {
-  height: 100%;
-  overflow-y: auto;
-  overflow-x: hidden;
-  scroll-behavior: smooth;
-}
-
-/* ---------------- 封面 ---------------- */
-
-.mem-hero {
+.memorial {
+  --m-tint: 24, 20, 14;
   position: relative;
-  min-height: 88vh;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0 clamp(16px, 2.4vw, 44px) 40px;
+  /* 弹幕 / 视差层横向溢出时只裁切，既不出横向滚动条，也不影响 sticky */
+  overflow-x: clip;
+  color: var(--cgx-color-text);
+}
+
+.memorial[data-mood='dusk'] {
+  --m-tint: 22, 18, 42;
+}
+
+.memorial[data-mood='lamp'] {
+  --m-tint: 52, 32, 12;
+}
+
+/* 阅读进度 */
+.read-bar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  height: 3px;
+  background: transparent;
+  pointer-events: none;
+}
+
+.read-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 0 3px 3px 0;
+  background: linear-gradient(90deg, var(--cgx-color-primary), var(--cgx-color-warning));
+  box-shadow: 0 0 10px var(--cgx-color-primary);
+  transition: width 0.12s linear;
+}
+
+/* 滚动进入动画 */
+.reveal {
+  opacity: 0;
+  transform: translateY(20px) scale(0.99);
+  transition:
+    opacity 0.7s var(--cgx-ease-out),
+    transform 0.7s var(--cgx-ease-out);
+  will-change: opacity, transform;
+}
+
+.reveal.is-in {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------------- 首屏 ---------------- */
+
+.hero {
+  position: relative;
+  /* 首屏 SVG 背景要够高，宽屏下才不会被压成一条 */
+  min-height: clamp(520px, 62vh, 760px);
+  margin-top: -3px;
+  padding: clamp(56px, 6vw, 96px) clamp(24px, 4vw, 72px) clamp(64px, 7vw, 104px);
+  border-radius: 0 0 var(--cgx-radius-lg) var(--cgx-radius-lg);
+  overflow: hidden;
   display: flex;
-  align-items: flex-end;
+  flex-direction: column;
+  justify-content: center;
+  isolation: isolate;
+}
+
+.hero-photo {
+  position: absolute;
+  inset: -6% -2% -6% -2%;
+  z-index: -3;
+  transition: transform 0.15s linear;
+}
+
+.hero-photo :deep(svg) {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.hero-veil {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background:
+    radial-gradient(120% 90% at 20% 10%, rgba(var(--m-tint), 0.12), transparent 60%),
+    linear-gradient(180deg, rgba(28, 22, 14, 0.28), rgba(28, 22, 14, 0.72));
+  transition: background 0.6s var(--cgx-ease);
+}
+
+.hero-glow {
+  position: absolute;
+  right: -60px;
+  top: -40px;
+  width: 320px;
+  height: 320px;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 226, 168, 0.55), transparent 66%);
+  filter: blur(6px);
+  animation: breathe 7s ease-in-out infinite;
+}
+
+.hero-motes {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.mote {
+  position: absolute;
+  width: var(--mote-size, 4px);
+  height: var(--mote-size, 4px);
+  border-radius: 50%;
+  background: rgba(255, 240, 205, 0.85);
+  box-shadow: 0 0 8px rgba(255, 236, 190, 0.7);
+  animation-name: drift;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.hero-inner {
+  position: relative;
+  max-width: 660px;
+  color: #fdf6e8;
+}
+
+.hero-eyebrow {
+  margin: 0 0 14px;
+  font-size: var(--cgx-font-size-sm);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  opacity: 0.82;
+  animation: fadeUp 0.9s var(--cgx-ease-out) both;
+}
+
+.hero-title {
+  margin: 0 0 12px;
+  font-family: var(--cgx-font-display);
+  font-size: clamp(32px, 5.2vw, 52px);
+  font-weight: 600;
+  line-height: 1.18;
+  letter-spacing: 0.06em;
+  text-shadow: 0 2px 22px rgba(30, 20, 8, 0.45);
+}
+
+.hero-title .char {
+  display: inline-block;
+  animation: charIn 0.9s var(--cgx-ease-out) both;
+}
+
+.hero-sub {
+  margin: 0 0 18px;
+  font-size: var(--cgx-font-size-md);
+  opacity: 0.9;
+  animation: fadeUp 0.9s var(--cgx-ease-out) 0.85s both;
+}
+
+.hero-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 22px;
+  animation: fadeUp 0.9s var(--cgx-ease-out) 1s both;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 26px;
+  animation: fadeUp 0.9s var(--cgx-ease-out) 1.15s both;
+}
+
+.mood-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px 5px 12px;
+  border-radius: var(--cgx-radius-full);
+  background: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(8px);
+  animation: fadeUp 0.9s var(--cgx-ease-out) 1.3s both;
+}
+
+.mood-label {
+  font-size: var(--cgx-font-size-xs);
+  letter-spacing: 0.18em;
+  opacity: 0.7;
+  margin-right: 2px;
+}
+
+.mood-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--cgx-radius-full);
+  background: transparent;
+  color: inherit;
+  font-size: var(--cgx-font-size-xs);
+  cursor: pointer;
+  transition:
+    background 0.25s var(--cgx-ease),
+    transform 0.25s var(--cgx-ease);
+}
+
+.mood-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+  transform: translateY(-1px);
+}
+
+.mood-btn.is-active {
+  background: rgba(255, 255, 255, 0.9);
+  color: #4a3a20;
+  font-weight: 600;
+}
+
+.hero-scroll {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  translate: -50% 0;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fdf6e8;
+  cursor: pointer;
+  animation: bounce 2.2s ease-in-out infinite;
+}
+
+/* 念叨：弹幕 */
+.sec-whispers {
+  padding-top: 24px;
+}
+
+.memorial-barrage {
+  margin: 0 -4px;
+  /* 弹幕轨道是绝对定位的 max-content，容器再兜一层裁切，避免撑出页面宽度 */
+  max-width: calc(100% + 8px);
   overflow: hidden;
 }
 
-.mem-hero-photo {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  filter: sepia(0.24) saturate(0.86) contrast(0.98);
-  transform: scale(1.02);
-}
-
-.mem-hero-veil {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    180deg,
-    rgba(28, 20, 14, 0.16) 0%,
-    rgba(28, 20, 14, 0.34) 46%,
-    rgba(28, 20, 14, 0.86) 100%
-  );
-}
-
-.mem-hero-inner {
-  position: relative;
-  width: 100%;
-  max-width: 1000px;
-  margin: 0 auto;
-  padding: 0 32px 56px;
-  color: #f7efe2;
-}
-
-.mem-kicker {
-  margin: 0 0 12px;
-  font-size: 13px;
-  letter-spacing: 0.24em;
-  opacity: 0.82;
-}
-
-.mem-hero-inner h1 {
-  margin: 0;
-  font-size: clamp(44px, 8vw, 82px);
-  font-weight: 500;
-  letter-spacing: 0.16em;
-  line-height: 1.1;
-}
-
-.mem-years {
-  margin: 10px 0 18px;
-  font-size: 15px;
-  letter-spacing: 0.3em;
-  opacity: 0.86;
-}
-
-.mem-hero-line {
-  margin: 0;
-  max-width: 30em;
-  font-size: 15px;
-  line-height: 2;
-  opacity: 0.9;
-}
-
-.mem-hero-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-top: 22px;
-}
-
-.mem-incense {
-  font-size: 12.5px;
-  opacity: 0.78;
-}
-
-.mem-stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-  margin-top: 34px;
-  padding-top: 22px;
-  border-top: 1px solid rgba(247, 239, 226, 0.26);
-}
-
-.mem-stat {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.mem-stat-value {
-  font-size: 24px;
+.memorial-barrage :deep(.cgx-barrage__item) {
+  border-color: transparent;
+  background: var(--cgx-color-surface);
+  box-shadow: none;
+  font-style: italic;
   letter-spacing: 0.02em;
+  opacity: 0.7;
+  transition:
+    opacity 0.3s var(--cgx-ease-out),
+    border-color 0.3s var(--cgx-ease-out);
 }
 
-.mem-stat-label {
-  font-size: 12px;
-  letter-spacing: 0.18em;
-  opacity: 0.72;
+.memorial-barrage :deep(.cgx-barrage__item:hover) {
+  opacity: 1;
+  border-color: var(--cgx-color-primary);
 }
 
-/* ---------------- 导航 ---------------- */
+/* ---------------- 通用区块 ---------------- */
 
-.mem-nav {
-  position: sticky;
-  top: 0;
-  z-index: 6;
+.sec {
+  padding: 34px 0 10px;
+  scroll-margin-top: 24px;
+}
+
+.sec-head {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 10px;
+  margin-bottom: 20px;
   flex-wrap: wrap;
-  padding: 10px 20px;
-  background: color-mix(in srgb, var(--mem-bg) 88%, transparent);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--mem-line);
 }
 
-.mem-nav-btn,
-.mem-mood,
-.mem-day-chip,
-.mem-foot-top {
-  font: inherit;
-  cursor: pointer;
+.sec-line {
+  width: 26px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--cgx-color-primary), transparent);
 }
 
-.mem-nav-btn {
-  padding: 5px 10px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--mem-ink-2);
-  font-size: 13px;
+.sec-head h2 {
+  margin: 0;
+  font-family: var(--cgx-font-display);
+  font-size: var(--cgx-font-size-xl);
   letter-spacing: 0.08em;
 }
 
-.mem-nav-btn:hover {
-  background: var(--mem-bg-2);
-  color: var(--mem-ink);
+.sec-desc {
+  font-size: var(--cgx-font-size-sm);
+  color: var(--cgx-color-text);
+  opacity: 0.55;
 }
 
-.mem-nav-spacer {
-  flex: 1;
-}
-
-.mem-mood {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 9px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--mem-ink-2);
-  font-size: 12px;
-}
-
-.mem-mood.is-active {
-  border-color: var(--mem-line);
-  background: var(--mem-bg-2);
-  color: var(--mem-ink);
-}
-
-/* ---------------- 版式 ---------------- */
-
-.mem-section {
-  max-width: 1000px;
-  margin: 0 auto;
-  padding: 72px 32px 8px;
-  scroll-margin-top: 56px;
-}
-
-.mem-eyebrow {
-  margin: 0 0 8px;
-  font-size: 12px;
-  letter-spacing: 0.3em;
-  color: var(--mem-accent);
-}
-
-.mem-section h2 {
-  margin: 0 0 26px;
-  font-size: clamp(21px, 2.6vw, 27px);
-  font-weight: 500;
-  line-height: 1.5;
-  letter-spacing: 0.03em;
-}
-
-.mem-sub {
-  margin: 34px 0 14px;
-  font-size: 15px;
-  font-weight: 500;
-  letter-spacing: 0.1em;
-  color: var(--mem-ink-2);
-}
-
-.mem-intro {
-  margin: 0 0 16px;
-  font-size: 13.5px;
-  line-height: 1.9;
-  color: var(--mem-ink-2);
-}
-
-.mem-grid {
+/* 数字 */
+.sec-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+  gap: 12px;
 }
 
-.mem-grid--relic {
-  margin-top: 18px;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+.stat-card {
+  padding: 16px 18px;
+  border: 1px solid var(--cgx-color-border);
+  border-radius: var(--cgx-radius-lg);
+  background:
+    linear-gradient(180deg, var(--cgx-color-surface), var(--cgx-color-bg-soft));
+  box-shadow: var(--cgx-shadow-xs);
+  transition:
+    transform 0.35s var(--cgx-ease-out),
+    box-shadow 0.35s var(--cgx-ease-out);
+}
+
+.stat-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--cgx-shadow-md);
+}
+
+.stat-note {
+  margin: 6px 0 0;
+  font-size: var(--cgx-font-size-xs);
+  opacity: 0.55;
 }
 
 /* ---------------- 相册 ---------------- */
 
-.mem-album {
-  margin-top: 28px;
+.album {
+  border-radius: var(--cgx-radius-lg);
+  overflow: hidden;
+  box-shadow: var(--cgx-shadow-md);
 }
 
-.mem-photo {
+.album-slide {
   position: relative;
-  margin: 0;
-  height: 100%;
-  background: #1d1712;
-}
-
-.mem-photo img {
-  display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  filter: sepia(0.2) saturate(0.9);
 }
 
-.mem-photo figcaption {
+.album-photo {
+  width: 100%;
+  height: 100%;
+}
+
+.album-photo :deep(svg) {
+  width: 100%;
+  height: 100%;
+  display: block;
+  animation: slowZoom 12s ease-in-out infinite alternate;
+}
+
+.album-caption {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 22px 18px 12px;
-  font-size: 12.5px;
-  letter-spacing: 0.06em;
-  color: #f6efe3;
-  background: linear-gradient(180deg, transparent, rgba(24, 18, 12, 0.78));
+  left: 18px;
+  right: 18px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 14px;
+  border-radius: var(--cgx-radius-md);
+  background: rgba(24, 18, 10, 0.52);
+  color: #fdf6e8;
+  backdrop-filter: blur(6px);
+}
+
+.album-label {
+  font-size: var(--cgx-font-size-xs);
+  letter-spacing: 0.2em;
+  opacity: 0.75;
+}
+
+.album-text {
+  font-size: var(--cgx-font-size-sm);
+}
+
+.village-card {
+  margin-top: 16px;
+}
+
+/* 香与烟 */
+.hero-altar {
+  position: absolute;
+  right: 34px;
+  bottom: 54px;
+  display: flex;
+  align-items: flex-end;
+  gap: 18px;
+  color: #fdf6e8;
+  animation: fadeUp 1s var(--cgx-ease-out) 1.4s both;
+}
+
+.altar-count {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  text-align: right;
+}
+
+.altar-label {
+  font-size: var(--cgx-font-size-xs);
+  opacity: 0.72;
+  letter-spacing: 0.08em;
+}
+
+.incense {
+  position: relative;
+  width: 26px;
+  height: 96px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+}
+
+.stick {
+  width: 2px;
+  height: 78px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #c9a227, #8a6a4a);
+}
+
+.ember {
+  position: absolute;
+  bottom: 76px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ff8a4c;
+  box-shadow: 0 0 12px #ff9a5c;
+  animation: ember 2.6s ease-in-out infinite;
+}
+
+.smoke {
+  position: absolute;
+  bottom: 80px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.4);
+  filter: blur(6px);
+  animation: smoke 6.4s ease-in infinite;
+}
+
+.smoke:nth-child(2) {
+  animation-delay: 2.1s;
+}
+
+.smoke:nth-child(3) {
+  animation-delay: 4.2s;
 }
 
 /* ---------------- 一生 ---------------- */
 
-.mem-timeline {
-  margin-top: 8px;
+.life {
+  max-width: 1040px;
+  padding: 4px 0 0;
 }
 
-.mem-life-head {
+.life-item {
+  padding: 2px 0 14px;
+}
+
+.life-title {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
-}
-
-.mem-life-head strong {
-  font-size: 15.5px;
   font-weight: 600;
+  margin-bottom: 4px;
 }
 
-.mem-life p {
-  margin: 6px 0 0;
-  font-size: 13.5px;
-  line-height: 1.9;
-  color: var(--mem-ink-2);
+.life-desc {
+  margin: 0;
+  font-size: var(--cgx-font-size-sm);
+  line-height: 1.8;
+  opacity: 0.72;
+  max-width: 62ch;
+}
+
+/* ---------------- 上山的路 ---------------- */
+
+.trail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.trail-steps {
+  padding: 4px 0;
+}
+
+.trail-panel {
+  position: sticky;
+  top: 16px;
+  border: 1px solid var(--cgx-color-border);
+  border-radius: var(--cgx-radius-lg);
+  overflow: hidden;
+  background: var(--cgx-color-surface);
+  box-shadow: var(--cgx-shadow-sm);
+  animation: fadeUp 0.5s var(--cgx-ease-out) both;
+}
+
+.trail-photo {
+  aspect-ratio: 800 / 520;
+}
+
+.trail-photo :deep(svg) {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.trail-body {
+  padding: 14px 16px 16px;
+}
+
+.trail-body strong {
+  display: block;
+  margin-bottom: 6px;
+  font-family: var(--cgx-font-display);
+  letter-spacing: 0.06em;
+}
+
+.trail-body p {
+  margin: 0 0 10px;
+  font-size: var(--cgx-font-size-sm);
+  line-height: 1.8;
+  opacity: 0.75;
 }
 
 /* ---------------- 灶台 ---------------- */
 
-.mem-dish {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
+.meal-intro {
+  margin: 0 0 14px;
+  font-size: var(--cgx-font-size-sm);
+  opacity: 0.65;
+}
+
+.dish-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   gap: 10px;
 }
 
-.mem-dish-text strong {
-  font-size: 15px;
+.dish {
+  padding: 12px 14px;
+  border: 1px solid var(--cgx-color-border);
+  border-radius: var(--cgx-radius-md);
+  background: var(--cgx-color-bg-soft);
+  transition:
+    transform 0.3s var(--cgx-ease-out),
+    border-color 0.3s var(--cgx-ease);
 }
 
-.mem-dish-text p,
-.mem-recipe {
-  margin: 6px 0 0;
-  font-size: 13px;
-  line-height: 1.85;
-  color: var(--mem-ink-2);
+.dish:hover {
+  transform: translateY(-3px);
+  border-color: var(--cgx-color-primary-border);
 }
 
-/* ---------------- 我们仨 ---------------- */
-
-.mem-person {
+.dish-head {
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
 }
 
-.mem-person-text {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.4;
-}
-
-.mem-person-text strong {
-  font-size: 15px;
-}
-
-.mem-person-text span {
-  font-size: 12px;
-  color: var(--mem-ink-2);
-}
-
-.mem-quote {
-  margin: 0 0 10px;
-  font-size: 14.5px;
-  line-height: 1.85;
-  color: var(--mem-accent);
-}
-
-.mem-note {
+.dish-note {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--cgx-font-size-xs);
+  line-height: 1.7;
+  opacity: 0.7;
+}
+
+.recipes {
+  margin-top: 6px;
+}
+
+.recipe-body {
+  margin: 0;
+  font-size: var(--cgx-font-size-sm);
   line-height: 1.9;
-  color: var(--mem-ink-2);
-}
-
-.mem-person-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.mem-visits {
-  font-size: 12px;
-  color: var(--mem-ink-2);
+  opacity: 0.78;
 }
 
 /* ---------------- 旧物 ---------------- */
 
-.mem-relic-head {
+.relic-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.relic-count {
+  font-size: var(--cgx-font-size-xs);
+  opacity: 0.5;
+}
+
+.relic-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  gap: 10px;
+}
+
+.relic-card {
+  position: relative;
+  padding: 14px 16px 12px;
+  border: 1px solid var(--cgx-color-border);
+  border-radius: var(--cgx-radius-md);
+  background: var(--cgx-color-surface);
+  overflow: hidden;
+  transition:
+    transform 0.35s var(--cgx-ease-out),
+    box-shadow 0.35s var(--cgx-ease-out),
+    border-color 0.35s var(--cgx-ease);
+}
+
+.relic-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, transparent 30%, rgba(255, 255, 255, 0.5), transparent 70%);
+  transform: translateX(-120%);
+  transition: transform 0.8s var(--cgx-ease-out);
+  pointer-events: none;
+}
+
+.relic-card:hover {
+  transform: translateY(-5px);
+  border-color: var(--cgx-color-primary-border);
+  box-shadow: var(--cgx-shadow-md);
+}
+
+.relic-card:hover::after {
+  transform: translateX(120%);
+}
+
+.relic-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -939,311 +1455,712 @@ function publish() {
   margin-bottom: 8px;
 }
 
-.mem-relic-head strong {
-  font-size: 15px;
+.relic-note {
+  margin: 0 0 12px;
+  font-size: var(--cgx-font-size-xs);
+  line-height: 1.75;
+  opacity: 0.72;
 }
 
-.mem-relic-meta {
-  margin: 10px 0 0;
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  color: var(--mem-ink-2);
+.relic-foot {
+  display: flex;
+  gap: 6px;
+  font-size: var(--cgx-font-size-xs);
+  opacity: 0.5;
 }
 
 /* ---------------- 她说过的话 ---------------- */
 
-.mem-words {
-  padding: 34px 30px 26px;
-  border: 1px solid var(--mem-line);
-  border-radius: 18px;
-  background: var(--mem-bg-2);
+.sec-words {
+  padding-top: 30px;
 }
 
-.mem-words blockquote {
-  margin: 0;
-  font-size: clamp(19px, 2.6vw, 26px);
-  line-height: 1.9;
-  letter-spacing: 0.02em;
+.word-card {
+  position: relative;
+  padding: 34px 30px 24px;
+  border-radius: var(--cgx-radius-lg);
+  background:
+    radial-gradient(120% 120% at 10% 0%, var(--cgx-color-primary-soft), transparent 62%),
+    var(--cgx-color-surface);
+  border: 1px solid var(--cgx-color-border);
+  box-shadow: var(--cgx-shadow-sm);
+  overflow: hidden;
 }
 
-.mem-words blockquote::before {
-  content: '「';
-  color: var(--mem-accent);
-}
-
-.mem-words blockquote::after {
-  content: '」';
-  color: var(--mem-accent);
-}
-
-.mem-words-foot {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 20px;
-}
-
-.mem-words-count {
-  font-size: 12px;
-  letter-spacing: 0.12em;
-  color: var(--mem-ink-2);
-}
-
-/* ---------------- 日子 ---------------- */
-
-.mem-calendar {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(240px, 320px);
-  gap: 20px;
-  align-items: start;
-}
-
-.mem-calendar-side {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 18px;
-  border: 1px solid var(--mem-line);
-  border-radius: 16px;
-  background: var(--mem-bg-2);
-}
-
-.mem-calendar-text {
-  margin: 0;
-  font-size: 13.5px;
-  line-height: 1.95;
-  color: var(--mem-ink-2);
-}
-
-.mem-day-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding-top: 10px;
-  border-top: 1px dashed var(--mem-line);
-}
-
-.mem-day-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 9px 4px 4px;
-  border: 1px solid var(--mem-line);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--mem-ink-2);
-  font-size: 12px;
-}
-
-.mem-day-chip:hover {
-  border-color: var(--mem-accent);
-  color: var(--mem-ink);
-}
-
-.mem-day-mark {
-  display: inline-grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
+.word-card::before {
+  content: '';
+  position: absolute;
+  right: -50px;
+  bottom: -60px;
+  width: 220px;
+  height: 220px;
   border-radius: 50%;
-  background: var(--mem-accent);
-  color: var(--mem-bg);
-  font-size: 11px;
+  border: 1px solid var(--cgx-color-primary-border);
+  opacity: 0.5;
+  animation: spinSlow 26s linear infinite;
 }
 
-/* ---------------- 留言 ---------------- */
-
-.mem-msg-form {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 18px;
-  border: 1px solid var(--mem-line);
-  border-radius: 16px;
-  background: var(--mem-bg-2);
+.word-quote {
+  color: var(--cgx-color-primary);
+  opacity: 0.6;
 }
 
-.mem-msg-actions {
+.word-text {
+  margin: 10px 0 22px;
+  font-family: var(--cgx-font-display);
+  font-size: clamp(20px, 2.6vw, 28px);
+  line-height: 1.6;
+  letter-spacing: 0.04em;
+  animation: quoteIn 0.7s var(--cgx-ease-out) both;
+}
+
+.word-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  font-size: var(--cgx-font-size-xs);
+  opacity: 0.6;
   flex-wrap: wrap;
 }
 
-.mem-msgs {
+/* ---------------- 日历 ---------------- */
+
+.days {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.days-calendar {
+  border: 1px solid var(--cgx-color-border);
+  border-radius: var(--cgx-radius-lg);
+  overflow: hidden;
+}
+
+.days-calendar :deep(.cgx-calendar__day-extra) {
+  color: var(--cgx-color-primary);
+  font-size: 10px;
+  line-height: 1;
+}
+
+.days-side {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  margin-top: 16px;
 }
 
-.mem-msg {
+.day-card {
   display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 16px 18px;
+  border-radius: var(--cgx-radius-lg);
+  background: var(--cgx-color-primary-soft);
+  border: 1px solid var(--cgx-color-primary-border);
+  animation: fadeUp 0.5s var(--cgx-ease-out) both;
+}
+
+.day-mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--cgx-color-primary);
+  color: var(--cgx-color-text-inverse);
+  font-family: var(--cgx-font-display);
+}
+
+.day-card p {
+  margin: 0;
+  font-size: var(--cgx-font-size-sm);
+  line-height: 1.8;
+}
+
+.day-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.day-item {
+  display: flex;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--cgx-radius-md);
+  background: var(--cgx-color-bg-soft);
+  color: inherit;
+  text-align: left;
+  font-size: var(--cgx-font-size-sm);
+  cursor: pointer;
+  transition:
+    background 0.25s var(--cgx-ease),
+    transform 0.25s var(--cgx-ease),
+    border-color 0.25s var(--cgx-ease);
+}
+
+.day-item:hover {
+  transform: translateX(3px);
+  border-color: var(--cgx-color-border-strong);
+}
+
+.day-item.is-active {
+  background: var(--cgx-color-primary-soft);
+  border-color: var(--cgx-color-primary-border);
+}
+
+.day-item-key {
+  flex: none;
+  font-family: var(--cgx-font-mono);
+  font-size: var(--cgx-font-size-xs);
+  opacity: 0.6;
+  padding-top: 2px;
+}
+
+.day-item-text {
+  opacity: 0.78;
+  line-height: 1.7;
+}
+
+/* ---------------- 我们仨 ---------------- */
+
+.family-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
   gap: 12px;
 }
 
-.mem-msg-body {
-  flex: 1;
-  min-width: 0;
+.family-card {
+  padding: 16px 18px;
+  border: 1px solid var(--cgx-color-border);
+  border-radius: var(--cgx-radius-lg);
+  background: var(--cgx-color-surface);
+  transition:
+    transform 0.35s var(--cgx-ease-out),
+    box-shadow 0.35s var(--cgx-ease-out);
 }
 
-.mem-msg-head {
+.family-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--cgx-shadow-md);
+}
+
+.family-card.is-active {
+  border-color: var(--cgx-color-success);
+}
+
+.family-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
 }
 
-.mem-msg-head strong {
-  font-size: 14.5px;
+.family-head strong {
+  display: block;
+  font-size: var(--cgx-font-size-md);
 }
 
-.mem-msg-time {
-  font-size: 12px;
-  color: var(--mem-ink-2);
+.family-relation {
+  font-size: var(--cgx-font-size-xs);
+  opacity: 0.55;
 }
 
-.mem-msg-content {
-  margin: 8px 0 0;
-  font-size: 13.5px;
-  line-height: 1.95;
+.family-quote {
+  margin: 0 0 8px;
+  font-family: var(--cgx-font-display);
+  font-size: var(--cgx-font-size-md);
+  line-height: 1.7;
+  color: var(--cgx-color-primary);
 }
 
-.mem-msg-reply {
-  margin-top: 12px;
-  padding: 10px 12px;
-  border-left: 2px solid var(--mem-line);
-  border-radius: 0 10px 10px 0;
-  background: var(--mem-bg-2);
-}
-
-.mem-msg-reply strong {
-  font-size: 12.5px;
-}
-
-.mem-msg-reply span {
-  margin-left: 8px;
-  font-size: 12px;
-  color: var(--mem-ink-2);
-}
-
-.mem-msg-reply p {
-  margin: 6px 0 0;
-  font-size: 13px;
+.family-note {
+  margin: 0 0 12px;
+  font-size: var(--cgx-font-size-xs);
   line-height: 1.85;
-  color: var(--mem-ink-2);
+  opacity: 0.7;
 }
 
-.mem-msg-foot {
+.family-foot {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-top: 12px;
+  gap: 5px;
+  font-size: var(--cgx-font-size-xs);
+  opacity: 0.55;
 }
 
-.mem-like {
+.tree {
+  margin-top: 16px;
+  padding: 16px 18px;
+  border-radius: var(--cgx-radius-lg);
+  background: var(--cgx-color-bg-soft);
+  border: 1px dashed var(--cgx-color-border-strong);
+}
+
+.tree-root {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tree-node {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  margin-left: auto;
-  padding: 3px 9px;
-  border: 1px solid var(--mem-line);
-  border-radius: 999px;
+  gap: 6px;
+  font-size: var(--cgx-font-size-sm);
+}
+
+.tree-node.is-root {
+  font-weight: 600;
+  color: var(--cgx-color-primary);
+}
+
+.tree-child {
+  position: relative;
+  margin-left: 18px;
+  padding-left: 16px;
+  border-left: 1px solid var(--cgx-color-border-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+.tree-child::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 14px;
+  width: 12px;
+  height: 1px;
+  background: var(--cgx-color-border-strong);
+}
+
+.tree-leaf-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tree-leaf {
+  padding: 3px 10px;
+  border-radius: var(--cgx-radius-full);
+  background: var(--cgx-color-surface);
+  border: 1px solid var(--cgx-color-border);
+  font-size: var(--cgx-font-size-xs);
+  opacity: 0.8;
+  transition:
+    transform 0.25s var(--cgx-ease),
+    border-color 0.25s var(--cgx-ease);
+}
+
+.tree-leaf:hover {
+  transform: translateY(-2px);
+  border-color: var(--cgx-color-primary-border);
+}
+
+/* ---------------- 留言 ---------------- */
+
+.composer {
+  padding: 16px 18px;
+  border: 1px solid var(--cgx-color-border);
+  border-radius: var(--cgx-radius-lg);
+  background: var(--cgx-color-surface);
+  box-shadow: var(--cgx-shadow-xs);
+  margin-bottom: 16px;
+}
+
+.composer-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.composer-roles {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.composer-label {
+  font-size: var(--cgx-font-size-xs);
+  opacity: 0.5;
+  margin-right: 2px;
+}
+
+.role-btn {
+  padding: 4px 12px;
+  border: 1px solid var(--cgx-color-border);
+  border-radius: var(--cgx-radius-full);
   background: transparent;
-  color: var(--mem-ink-2);
-  font: inherit;
-  font-size: 12px;
+  color: inherit;
+  font-size: var(--cgx-font-size-xs);
   cursor: pointer;
+  transition:
+    background 0.25s var(--cgx-ease),
+    border-color 0.25s var(--cgx-ease),
+    transform 0.25s var(--cgx-ease);
 }
 
-.mem-like:hover {
-  border-color: var(--mem-accent);
-  color: var(--mem-accent);
+.role-btn:hover {
+  transform: translateY(-1px);
+  border-color: var(--cgx-color-primary-border);
 }
 
-.mem-like.is-liked {
-  border-color: var(--mem-accent);
-  background: color-mix(in srgb, var(--mem-accent) 16%, transparent);
-  color: var(--mem-accent);
+.role-btn.is-active {
+  background: var(--cgx-color-primary-soft);
+  border-color: var(--cgx-color-primary);
+  color: var(--cgx-color-primary);
+  font-weight: 600;
 }
 
-/* ---------------- 页脚 ---------------- */
-
-.mem-foot {
-  max-width: 1000px;
-  margin: 56px auto 0;
-  padding: 40px 32px 72px;
-  border-top: 1px solid var(--mem-line);
-  text-align: center;
+.msg-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
 }
 
-.mem-foot-main {
-  margin: 0 0 10px;
-  font-size: 15px;
-  letter-spacing: 0.28em;
-  color: var(--mem-accent);
+.msg-count {
+  font-size: var(--cgx-font-size-xs);
+  opacity: 0.5;
 }
 
-.mem-foot-sub {
-  margin: 6px 0;
-  font-size: 12.5px;
+.msg-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.msg-card {
+  padding: 16px 18px;
+  border: 1px solid var(--cgx-color-border);
+  border-radius: var(--cgx-radius-lg);
+  background: var(--cgx-color-surface);
+  transition:
+    transform 0.3s var(--cgx-ease-out),
+    box-shadow 0.3s var(--cgx-ease-out);
+}
+
+.msg-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--cgx-shadow-sm);
+}
+
+.msg-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.msg-meta {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.4;
+}
+
+.msg-meta span {
+  font-size: var(--cgx-font-size-xs);
+  opacity: 0.55;
+}
+
+.msg-tags {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+
+.msg-content {
+  margin: 0 0 12px;
+  font-size: var(--cgx-font-size-sm);
   line-height: 1.9;
-  color: var(--mem-ink-2);
 }
 
-.mem-foot-top {
-  margin-top: 18px;
-  padding: 6px 16px;
-  border: 1px solid var(--mem-line);
-  border-radius: 999px;
+.msg-reply {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-left: 2px solid var(--cgx-color-primary-border);
+  border-radius: var(--cgx-radius-sm);
+  background: var(--cgx-color-bg-soft);
+  font-size: var(--cgx-font-size-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.msg-reply strong {
+  font-size: var(--cgx-font-size-xs);
+  color: var(--cgx-color-primary);
+}
+
+.msg-reply em {
+  font-size: var(--cgx-font-size-xs);
+  font-style: normal;
+  opacity: 0.5;
+}
+
+.msg-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.like-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 12px;
+  border: 1px solid var(--cgx-color-border);
+  border-radius: var(--cgx-radius-full);
   background: transparent;
-  color: var(--mem-ink-2);
-  font-size: 12.5px;
+  color: inherit;
+  font-size: var(--cgx-font-size-xs);
+  cursor: pointer;
+  transition:
+    color 0.25s var(--cgx-ease),
+    border-color 0.25s var(--cgx-ease),
+    background 0.25s var(--cgx-ease);
 }
 
-.mem-foot-top:hover {
-  border-color: var(--mem-accent);
-  color: var(--mem-ink);
+.like-btn:hover {
+  color: var(--cgx-color-danger);
+  border-color: var(--cgx-color-danger);
 }
 
-/* ---------------- 组件微调 ---------------- */
-
-.mem :deep(.cgx-card) {
-  background: var(--cgx-color-surface);
+.like-btn.is-liked {
+  color: var(--cgx-color-danger);
+  border-color: var(--cgx-color-danger);
+  background: var(--cgx-color-danger-soft);
+  animation: heartPop 0.45s var(--cgx-ease-out);
 }
 
-.mem :deep(.cgx-descriptions) {
-  background: var(--cgx-color-surface);
+.like-btn.is-liked :deep(svg) {
+  fill: currentColor;
 }
+
+.msg-hint {
+  font-size: var(--cgx-font-size-xs);
+  opacity: 0.4;
+}
+
+.memorial-foot {
+  margin-top: 34px;
+  text-align: center;
+  font-size: var(--cgx-font-size-xs);
+  opacity: 0.55;
+  line-height: 1.9;
+}
+
+.memorial-foot p {
+  margin: 6px 0;
+}
+
+.foot-small {
+  opacity: 0.7;
+}
+
+/* ---------------- 动效 ---------------- */
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes charIn {
+  from {
+    opacity: 0;
+    transform: translateY(26px) rotate(-5deg);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@keyframes drift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.15;
+  }
+  40% {
+    opacity: 0.9;
+  }
+  50% {
+    transform: translate3d(14px, -26px, 0) scale(1.15);
+  }
+  100% {
+    transform: translate3d(-10px, -56px, 0) scale(0.8);
+    opacity: 0;
+  }
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(6px);
+  }
+}
+
+@keyframes slowZoom {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.06);
+  }
+}
+
+@keyframes spinSlow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes quoteIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@keyframes heartPop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.16);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes ember {
+  0%,
+  100% {
+    opacity: 0.65;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+@keyframes smoke {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.6);
+  }
+  18% {
+    opacity: 0.55;
+  }
+  60% {
+    transform: translate3d(10px, -70px, 0) scale(1.2);
+    opacity: 0.28;
+  }
+  100% {
+    transform: translate3d(22px, -140px, 0) scale(1.9);
+    opacity: 0;
+  }
+}
+
+/* ---------------- 响应式 ---------------- */
 
 @media (max-width: 860px) {
-  .mem-calendar {
+  .trail-photo {
+    aspect-ratio: 620 / 900;
+  }
+
+  .trail,
+  .days {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .mem-hero-inner,
-  .mem-section,
-  .mem-foot {
-    padding-left: 20px;
-    padding-right: 20px;
+  .trail-panel {
+    position: static;
   }
 
-  .mem-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+  .hero {
+    min-height: 400px;
+    padding: 42px 20px 56px;
   }
 
-  .mem-nav {
-    padding: 8px 12px;
-    overflow-x: auto;
-    flex-wrap: nowrap;
+  .hero-altar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal,
+  .hero-title .char,
+  .hero-eyebrow,
+  .hero-sub,
+  .hero-tags,
+  .hero-actions,
+  .mood-switch,
+  .word-text,
+  .day-card,
+  .trail-panel {
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
+    transition: none !important;
+    filter: none !important;
   }
 
-  .mem-nav-btn,
-  .mem-mood {
-    white-space: nowrap;
+  .mote,
+  .hero-glow,
+  .hero-scroll,
+  .album-photo :deep(svg),
+  .hero-altar,
+  .ember,
+  .smoke,
+  .word-card::before {
+    animation: none !important;
   }
 }
 </style>

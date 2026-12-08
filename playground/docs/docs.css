@@ -10,6 +10,7 @@
 }
 
 .doc-head {
+  position: relative;
   flex: none;
   display: flex;
   align-items: center;
@@ -18,6 +19,25 @@
   padding: 0 18px;
   background: var(--cgx-color-surface);
   border-bottom: 1px solid var(--cgx-color-border);
+}
+
+/* 顶部阅读进度条：跟着主内容区的滚动走 */
+.doc-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, var(--cgx-color-primary), var(--cgx-color-primary-soft));
+  opacity: 0;
+  transition: opacity var(--cgx-duration-fast) var(--cgx-ease);
+  pointer-events: none;
+}
+
+.doc-progress.is-on {
+  opacity: 1;
 }
 
 .doc-brand {
@@ -155,21 +175,20 @@
 
 .doc-aside {
   flex: none;
+  display: flex;
   width: 250px;
-  padding: 10px 10px 48px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
   background: var(--cgx-color-bg);
   border-right: 1px solid var(--cgx-color-border);
 }
 
-.doc-aside::-webkit-scrollbar {
-  width: 8px;
+.doc-aside-scroll {
+  flex: 1;
+  min-width: 0;
 }
 
-.doc-aside::-webkit-scrollbar-thumb {
-  background: var(--cgx-color-border);
-  border-radius: 4px;
+.doc-aside-scroll .doc-aside-inner {
+  padding: 10px 10px 48px;
 }
 
 .doc-nav-group + .doc-nav-group {
@@ -267,8 +286,16 @@
 .doc-main {
   flex: 1;
   min-width: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  min-height: 0;
+  display: flex;
+}
+
+.doc-main-scroll {
+  flex: 1;
+  min-width: 0;
+}
+
+.doc-main-pad {
   padding: 30px 40px 120px;
 }
 
@@ -573,7 +600,7 @@
     transform: none;
   }
 
-  .doc-main {
+  .doc-main-pad {
     padding: 22px 18px 100px;
   }
 }

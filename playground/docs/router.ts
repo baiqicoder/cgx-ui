@@ -18,9 +18,8 @@ const current = ref<Route>(parse(typeof location === 'undefined' ? '' : location
 
 if (typeof window !== 'undefined') {
   window.addEventListener('hashchange', () => {
+    // 切页后回到顶部由外壳（DocsApp）负责：滚动容器是 CgxScrollbar 的视图元素
     current.value = parse(location.hash)
-    // 切页后回到顶部
-    document.querySelector('.doc-main')?.scrollTo({ top: 0 })
   })
 }
 

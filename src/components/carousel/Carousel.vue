@@ -254,7 +254,7 @@ defineExpose({ next, prev, goTo, active })
   display: block;
 }
 
-.cgx-carousel--fade :deep(.cgx-carousel-item) {
+.cgx-carousel--fade .cgx-carousel-item {
   position: absolute;
   inset: 0;
   opacity: 0;
@@ -262,7 +262,7 @@ defineExpose({ next, prev, goTo, active })
   pointer-events: none;
 }
 
-.cgx-carousel--fade :deep(.cgx-carousel-item.cgx-is-active) {
+.cgx-carousel--fade .cgx-carousel-item.cgx-is-active {
   opacity: 1;
   pointer-events: auto;
 }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { CgxIcon, CgxInput, THEMES, useTheme } from '../../src/index'
+import { CgxIcon, CgxInput, CgxScrollbar, THEMES, useTheme } from '../../src/index'
 import LegacyApp from '../App.vue'
 import MemorialApp from '../memorial/MemorialApp.vue'
 import ComponentPage from './ComponentPage.vue'
@@ -16,10 +16,23 @@ const asideOpen = ref(false)
 
 const currentId = computed(() => (route.value.name === 'component' ? route.value.id : ''))
 
+/** 主内容区的滚动容器是自绘滚动条，回到顶部要走它的实例 */
+const mainScroll = ref<{ scrollTo: (opts: ScrollToOptions) => void } | null>(null)
+/** 顶部阅读进度 0~100 */
+const progress = ref(0)
+
+function onMainScroll(evt: Event) {
+  const el = evt.target as HTMLElement
+  const max = el.scrollHeight - el.clientHeight
+  progress.value = max > 0 ? Math.min(100, (el.scrollTop / max) * 100) : 0
+}
+
 watch(
   () => route.value,
   () => {
     asideOpen.value = false
+    progress.value = 0
+    mainScroll.value?.scrollTo({ top: 0 })
   },
 )
 
@@ -78,16 +91,34 @@ function onSearchEnter() {
           {{ t.label }}
         </button>
       </div>
+
+      <span
+        class="doc-progress"
+        :class="{ 'is-on': progress > 0.5 }"
+        :style="{ transform: `scaleX(${progress / 100})` }"
+      />
     </header>
 
     <div class="doc-body">
       <aside class="doc-aside" :class="{ 'is-open': asideOpen }">
-        <DocSidebar :keyword="keyword" @navigate="asideOpen = false" />
+        <CgxScrollbar class="doc-aside-scroll" :size="10" :idle-hide="1400">
+          <DocSidebar :keyword="keyword" @navigate="asideOpen = false" />
+        </CgxScrollbar>
       </aside>
 
       <main class="doc-main">
-        <HomePage v-if="route.name === 'home'" />
-        <ComponentPage v-else :key="currentId" :id="currentId" />
+        <CgxScrollbar
+          ref="mainScroll"
+          class="doc-main-scroll"
+          :size="12"
+          :idle-hide="1400"
+          @scroll="onMainScroll"
+        >
+          <div class="doc-main-pad">
+            <HomePage v-if="route.name === 'home'" />
+            <ComponentPage v-else :key="currentId" :id="currentId" />
+          </div>
+        </CgxScrollbar>
       </main>
     </div>
 
