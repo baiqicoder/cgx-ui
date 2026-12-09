@@ -155,5 +155,12 @@ dom.html
 dom.err
 dts-errors.txt
 
-tmp
+# 调试用的临时文件 / 截图 / 脚本
+# 注意：光写 .tmp 只能匹配名为 .tmp 的文件，
+# 所以这里用 .tmp* 覆盖 .tmp-days-pc.png 这类带后缀的
+tmp/
 .tmp
+.tmp*
+*.tmp
+debug-*.png
+shots/
