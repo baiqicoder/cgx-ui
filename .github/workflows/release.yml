@@ -1,0 +1,84 @@
+# 打 tag（形如 v0.1.0）时自动构建，并把 dist 打包挂到 GitHub Release。
+#
+# 没有做 npm publish：那需要一个 NPM_TOKEN secret。
+# 等你准备发 npm 时，在仓库 Settings → Secrets 里加 NPM_TOKEN，
+# 再在下面追加一步 `npm publish` 即可（package.json 的 files 已经只有 dist）。
+
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  # gh release create 需要写权限
+  contents: write
+
+env:
+  NODE_VERSION: '22'
+
+jobs:
+  release:
+    name: 打包发布
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 构建组件库
+        run: npm run build
+
+      # tag 和 package.json 版本对不上是常见的低级错误，这里直接拦住
+      - name: 检查 tag 与 package.json 版本一致
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          PKG="v$(node -p "require('./package.json').version")"
+          echo "tag=$TAG  package.json=$PKG"
+          if [ "$TAG" != "$PKG" ]; then
+            echo "::error::tag 与 package.json 的 version 不一致（$TAG ≠ $PKG）"
+            exit 1
+          fi
+
+      # 优先 zip（Windows 上双击能解压），没有 zip 就退回 tar.gz。
+      # ubuntu-latest 自带 zip，兜底只是保险。
+      - name: 打包 dist
+        id: pack
+        run: |
+          cd dist
+          if command -v zip >/dev/null 2>&1; then
+            zip -qr ../cgx-ui-dist.zip .
+            cd ..
+            echo "asset=cgx-ui-dist.zip" >> "$GITHUB_OUTPUT"
+          else
+            tar -czf ../cgx-ui-dist.tar.gz .
+            cd ..
+            echo "asset=cgx-ui-dist.tar.gz" >> "$GITHUB_OUTPUT"
+          fi
+          ls -lh cgx-ui-dist.*
+
+      - name: 创建或更新 Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          ASSET: ${{ steps.pack.outputs.asset }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG 已存在，覆盖附件"
+            gh release upload "$TAG" "$ASSET" --clobber
+          else
+            gh release create "$TAG" "$ASSET" \
+              --title "$TAG" \
+              --generate-notes
+          fi

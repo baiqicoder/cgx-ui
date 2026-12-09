@@ -1,0 +1,141 @@
+# 自动构建：类型检查 → 构建组件库 → SSR 冒烟 → 构建文档站 → 上传产物
+#
+# 为什么没有浏览器步骤：
+#   scripts/smoke.ts 走的是 SSR（createSSRApp + renderToString），
+#   在 node 里就能验证所有组件能否渲染，不需要 Chromium。
+#
+# 为什么只用一个 job：
+#   npm ci 是这里最慢的一步，拆成多个 job 会重复装依赖。
+#   步骤名写得细，失败时一眼能看出卡在哪。
+#
+# 关于大小写：Linux 文件系统大小写敏感，Windows 不敏感。
+#   仓库里 622 处相对 import 已逐个核对过，路径大小写与磁盘一致。
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  # 允许在 Actions 页面手动跑一次
+  workflow_dispatch:
+
+# 同一分支只保留最新一次；连续推送时自动取消旧任务
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # vite 7 要求 Node >= 20.19 / 22.12，这里固定用 22
+  NODE_VERSION: '22'
+
+jobs:
+  build:
+    name: 构建
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 类型检查
+        run: npm run typecheck
+
+      - name: 构建组件库
+        run: npm run build
+
+      - name: SSR 冒烟测试
+        run: npm run smoke
+
+      - name: 构建文档站
+        run: npm run build:playground
+
+      # 构建"成功"但产物缺失是真实会发生的：
+      # gen-styles.mjs 读不到组件目录时会安静地输出 0 个文件。
+      # 所以这里显式校验关键产物存在且非空。
+      - name: 校验产物
+        run: |
+          node --input-type=module -e '
+            import { existsSync, statSync, readdirSync } from "node:fs"
+
+            const must = [
+              "dist/cgx-ui.js",
+              "dist/cgx-ui.umd.cjs",
+              "dist/cgx-ui.css",
+              "dist/index.d.ts",
+              "dist/styles/base.css",
+              "dist/components/manifest.json",
+              "dist-playground/index.html",
+            ]
+
+            let bad = 0
+            for (const f of must) {
+              const ok = existsSync(f) && statSync(f).size > 0
+              console.log((ok ? "OK   " : "MISS ") + f + (ok ? "  " + statSync(f).size + " B" : ""))
+              if (!ok) bad++
+            }
+
+            const cssCount = existsSync("dist/components")
+              ? readdirSync("dist/components").filter((n) => n.endsWith(".css")).length
+              : 0
+            console.log("按组件拆分的 CSS: " + cssCount + " 个")
+            if (cssCount < 90) {
+              console.log("组件 CSS 数量异常（应约 92 个）")
+              bad++
+            }
+
+            if (bad) {
+              console.log("")
+              console.log("产物校验失败: " + bad + " 项")
+              process.exit(1)
+            }
+            console.log("")
+            console.log("产物校验通过")
+          '
+
+      - name: 产物体积摘要
+        run: |
+          {
+            echo "### 构建产物"
+            echo ""
+            echo "| 文件 | 体积 |"
+            echo "| --- | --- |"
+            for f in dist/cgx-ui.js dist/cgx-ui.umd.cjs dist/cgx-ui.css dist/index.d.ts; do
+              if [ -f "$f" ]; then
+                echo "| \`$f\` | $(du -h "$f" | cut -f1) |"
+              fi
+            done
+            echo ""
+            echo "- 按组件拆分的 CSS：$(ls dist/components/*.css 2>/dev/null | wc -l) 个"
+            echo "- 文档站：$(du -sh dist-playground | cut -f1)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 上传组件库产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: cgx-ui-dist
+          path: dist
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: 上传文档站
+        uses: actions/upload-artifact@v4
+        with:
+          name: cgx-ui-playground
+          path: dist-playground
+          if-no-files-found: error
+          retention-days: 7
