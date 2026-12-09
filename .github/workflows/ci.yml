@@ -216,10 +216,12 @@ jobs:
           fi
           echo "OK 资源路径都带上了 $CGX_BASE"
 
+      # 注意：enablement 只能"尝试"开启，GITHUB_TOKEN 往往没这个权限。
+      # Pages 首次启用必须在仓库 Settings → Pages → Source 里手动选
+      # 「GitHub Actions」，否则这一步会失败（已启用后它就不再走创建分支）。
       - name: 配置 Pages
         uses: actions/configure-pages@v5
         with:
-          # 仓库还没开 Pages 时尝试自动开启（需要 pages: write）
           enablement: true
 
       - name: 打包 Pages 产物
