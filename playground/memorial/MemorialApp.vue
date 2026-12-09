@@ -6,6 +6,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { Directive } from 'vue'
 import {
+  CgxAnalogClock,
   CgxAvatar,
   CgxBacktop,
   CgxButton,
@@ -18,14 +19,17 @@ import {
   CgxCountTo,
   CgxDescriptions,
   CgxDescriptionsItem,
+  CgxDigitalClock,
   CgxDivider,
   CgxEmpty,
+  CgxFlipClock,
   CgxIcon,
   CgxInput,
   CgxBarrage,
   CgxBarChart,
   CgxPieChart,
   CgxRate,
+  CgxRingClock,
   CgxScrollView,
   CgxSegmented,
   CgxStatistic,
@@ -36,6 +40,7 @@ import {
   CgxTag,
   CgxTimeline,
   CgxTimelineItem,
+  CgxWordClock,
 } from '../../src/index'
 import type { Frame, MessageItem, PhotoKey, TrailKey } from './data'
 import MemorialWeather from './MemorialWeather.vue'
@@ -459,6 +464,64 @@ onBeforeUnmount(() => {
       <div v-reveal="80" class="sky-wrap">
         <MemorialWeather />
       </div>
+    </section>
+
+    <!-- 钟：她不识表，看天 -->
+    <section id="clocks" class="sec sec-clocks">
+      <div class="sec-head" v-reveal>
+        <span class="sec-line" />
+        <h2>钟</h2>
+        <span class="sec-desc">她不识表，看天。后来我们给她买了一块电子表，她一直戴着</span>
+      </div>
+
+      <div class="clock-grid">
+        <div v-reveal="40" class="clock-card">
+          <CgxAnalogClock :size="164" variant="classic" />
+          <p class="clock-note">
+            <strong>墙上那口</strong>
+            上了发条才走，忘了上就停。停了也不修，她说看天一样。
+          </p>
+        </div>
+
+        <div v-reveal="80" class="clock-card">
+          <CgxWordClock size="md" :show-second="false" />
+          <p class="clock-note">
+            <strong>念出来</strong>
+            不识表，但问她几点，她抬头看看天，能说个差不多。
+          </p>
+        </div>
+
+      </div>
+
+      <div class="clock-row">
+        <div v-reveal="120" class="clock-card">
+          <CgxFlipClock :size="28" :show-second="false" :show-date="false" />
+          <p class="clock-note">
+            <strong>镇上车站的翻牌</strong>
+            她第一次见，站在下面看了很久，说「这个会自己翻」。
+          </p>
+        </div>
+
+        <div v-reveal="150" class="clock-card">
+          <CgxRingClock :size="132" :show-date="false" />
+          <p class="clock-note">
+            <strong>后来那块电子表</strong>
+            戴了六年，表带断了用线缠上，一直没换。
+          </p>
+        </div>
+
+        <div v-reveal="180" class="clock-card">
+          <CgxDigitalClock size="sm" variant="led" :show-date="false" :show-week="false" />
+          <p class="clock-note">
+            <strong>手机上的时间</strong>
+            她总看不清，说字太细，要戴上老花镜凑近才认得出。
+          </p>
+        </div>
+      </div>
+
+      <p class="clock-foot" v-reveal="200">
+        她这一辈子，天亮就起，天黑就睡。钟是后来的事，天是打小的事。
+      </p>
     </section>
 
     <!-- 她说过的话，一直在飘 -->
@@ -1754,6 +1817,80 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
 }
 
+/* ---------------- 钟 ---------------- */
+
+.clock-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px;
+}
+
+/* 后三个是「别处的钟」，比上面两个小一号 */
+.clock-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(214px, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.clock-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 24px 18px 18px;
+  border: 1px solid var(--cgx-color-border);
+  border-radius: var(--cgx-radius-lg);
+  background: linear-gradient(180deg, var(--cgx-color-surface), var(--cgx-color-bg-soft));
+  box-shadow: var(--cgx-shadow-xs);
+  text-align: center;
+}
+
+/* 四个钟高度不一样，让说明文字都贴着卡片底部 */
+.clock-card > :first-child {
+  flex: 1;
+  display: grid;
+  place-items: center;
+}
+
+/* 文字钟默认左对齐，卡片里要居中 */
+.clock-card :deep(.cgx-word-clock) {
+  align-items: center;
+}
+
+.clock-card :deep(.cgx-word-clock__time),
+.clock-card :deep(.cgx-word-clock__date) {
+  justify-content: center;
+}
+
+.clock-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.75;
+  color: var(--cgx-color-text-2);
+  opacity: 0.9;
+}
+
+.clock-note strong {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--cgx-color-text);
+}
+
+.clock-foot {
+  margin: 18px 0 0;
+  padding-top: 14px;
+  border-top: 1px dashed var(--cgx-color-border);
+  font-size: var(--cgx-font-size-xs);
+  line-height: 1.9;
+  letter-spacing: 0.04em;
+  text-align: center;
+  color: var(--cgx-color-text-3);
+}
+
 /* ---------------- 孙辈带她走过的路 ---------------- */
 
 .journeys {
@@ -2652,6 +2789,16 @@ onBeforeUnmount(() => {
 
   .hero-altar {
     display: none;
+  }
+
+  /* 钟：窄屏两列挤不下，单列排 */
+  .clock-grid,
+  .clock-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .clock-card {
+    padding: 20px 16px 16px;
   }
 
   /* 走过的路：窄屏改成两行，模式 + 年份一行，地点 + 备注一行 */
