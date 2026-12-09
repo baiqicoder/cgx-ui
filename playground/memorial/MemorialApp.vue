@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 「枇杷坳 · 半岭村」纪念页
+ * 「酉水边 · 杉树坳」纪念页
  * 全部内容来自 ./data.ts（照片是 SVG 现画的，离线可用）
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -23,6 +23,8 @@ import {
   CgxIcon,
   CgxInput,
   CgxBarrage,
+  CgxBarChart,
+  CgxPieChart,
   CgxRate,
   CgxScrollView,
   CgxSegmented,
@@ -41,20 +43,27 @@ import MemorialWeatherLayer from './MemorialWeatherLayer.vue'
 import HeroWeather from './HeroWeather.vue'
 import {
   authorRoles,
+  crops,
   family,
   familyTree,
+  farmYear,
   initialMessages,
+  journeys,
   lifetime,
+  livestock,
   meals,
   memoryDays,
   messageFilters,
   pathSteps,
+  persona,
   photos,
   trailPhotos,
   recipes,
   relicKinds,
   relics,
+  siblings,
   villageFacts,
+  visitedPlaces,
   words,
 } from './data'
 
@@ -128,7 +137,7 @@ function scrollToId(id: string) {
 
 /* ---------------- 首屏 ---------------- */
 
-const heroTitle = '半岭村的一盏灯'.split('')
+const heroTitle = '杉树坳的一盏灯'.split('')
 
 const motes = Array.from({ length: 20 }, (_, i) => ({
   id: i,
@@ -149,20 +158,43 @@ const moods = [
 const mood = ref('album')
 
 const album = [
-  { key: 'yard', label: '院子', caption: '她坐在门槛上剥豆子，一九九八年春天' },
-  { key: 'village', label: '村口', caption: '村口的老枇杷树，比她大四十岁' },
+  { key: 'yard', label: '院子', caption: '她坐在门槛上剥黄豆，一九九六年秋天' },
+  { key: 'village', label: '坳口', caption: '坳口那棵老杉树，三个人才抱得过来' },
   { key: 'field', label: '后山', caption: '后山那两垄红薯，甜得不一样' },
   { key: 'kitchen', label: '灶房', caption: '灶膛里的火，一天只烧一次柴' },
-  { key: 'trail', label: '上山的路', caption: '到镇上十一里山路，走两个小时' },
+  { key: 'trail', label: '上山的路', caption: '到镇上九里山路，走一个半小时' },
   { key: 'winter', label: '冬天的屋顶', caption: '下雪那年她把雨鞋里垫了草' },
 ] as const
 
 const stats = computed(() => [
-  { title: '一生', value: 78, suffix: ' 年', note: '1936 — 2019' },
+  { title: '一生', value: persona.age, suffix: ' 年', note: `${persona.birth} — ${persona.death}` },
+  { title: '带大', value: persona.grandchildren, suffix: ' 个', note: '两个女儿家的，都在这坳里' },
   { title: '旧物', value: relics.length, suffix: ' 件', note: '还在我们手里' },
   { title: '老话', value: words.length, suffix: ' 句', note: '她常挂在嘴边' },
-  { title: '人家', value: 32, suffix: ' 户', note: '最远隔一条沟' },
 ])
+
+/* ---------------- 一年的活路（图表） ---------------- */
+
+const farmXAxis = { data: farmYear.map((m) => m.month) }
+const farmYAxis = { name: '忙闲', max: 100, splitNumber: 4 }
+
+const farmSeries = [
+  {
+    name: '这个月有多忙',
+    data: farmYear.map((m) => m.load),
+  },
+]
+
+const cropSeries = [
+  {
+    name: '地里种的',
+    data: crops.map((c) => ({ name: c.name, value: c.value })),
+    label: { show: true, formatter: '{b} {c} 亩' },
+  },
+]
+
+/** 「院子里养的」那一列的最大值，用来算条形长度 */
+const maxLivestock = computed(() => Math.max(...livestock.map((it) => it.value), 1))
 
 /* ---------------- 一生 / 上山的路 ---------------- */
 
@@ -354,7 +386,7 @@ onBeforeUnmount(() => {
       <HeroWeather />
 
       <div class="hero-inner">
-        <p class="hero-eyebrow">枇杷坳 · 半岭村 · 海拔七百八十米</p>
+        <p class="hero-eyebrow">{{ persona.region }}</p>
         <h1 class="hero-title">
           <span
             v-for="(ch, i) in heroTitle"
@@ -364,12 +396,12 @@ onBeforeUnmount(() => {
             >{{ ch }}</span
           >
         </h1>
-        <p class="hero-sub">周素云 · 1936 — 2019 · 我们仨的外婆</p>
+        <p class="hero-sub">{{ persona.name }} · {{ persona.birth }} — {{ persona.death }} · 我们四个的外婆</p>
         <div class="hero-tags">
-          <CgxTag type="primary" plain round size="sm">灶台</CgxTag>
-          <CgxTag type="success" plain round size="sm">枇杷</CgxTag>
-          <CgxTag type="warning" plain round size="sm">腌菜</CgxTag>
-          <CgxTag type="info" plain round size="sm">老屋</CgxTag>
+          <CgxTag type="primary" plain round size="sm">大姐</CgxTag>
+          <CgxTag type="success" plain round size="sm">苞谷</CgxTag>
+          <CgxTag type="warning" plain round size="sm">灶台</CgxTag>
+          <CgxTag type="info" plain round size="sm">背篓</CgxTag>
         </div>
         <div class="hero-actions">
           <CgxButton type="primary" round @click="scrollToId('life')">看看这一生</CgxButton>
@@ -394,8 +426,14 @@ onBeforeUnmount(() => {
 
       <div class="hero-altar" aria-hidden="true">
         <div class="altar-count">
-          <CgxCountTo :value="83" :duration="2000" suffix=" 年" :font-size="34" color="#fdf6e8" />
-          <span class="altar-label">她在这坳子里，住了八十三年</span>
+          <CgxCountTo
+            :value="persona.age"
+            :duration="2000"
+            suffix=" 年"
+            :font-size="34"
+            color="#fdf6e8"
+          />
+          <span class="altar-label">她在这坳子里，住了八十六年</span>
         </div>
         <div class="incense">
           <span class="smoke" />
@@ -492,7 +530,7 @@ onBeforeUnmount(() => {
       <div class="sec-head" v-reveal>
         <span class="sec-line" />
         <h2>一生</h2>
-        <span class="sec-desc">从 1936 年七月十四，到 2019 年冬月初八</span>
+        <span class="sec-desc">从 1940 年三月十九，到 2026 年二月廿五</span>
       </div>
 
       <div class="life">
@@ -513,6 +551,84 @@ onBeforeUnmount(() => {
             </div>
           </CgxTimelineItem>
         </CgxTimeline>
+      </div>
+
+      <!-- 孙辈带她走过的路：一辈子没出过远门，老了反倒跑了不少地方 -->
+      <div class="journeys" v-reveal="80">
+        <div class="journeys-head">
+          <h3>她坐过的</h3>
+          <span>从前九里山路走一个半小时，后来孙辈带她坐了这些</span>
+        </div>
+
+        <ul class="journey-list">
+          <li v-for="it in journeys" :key="it.mode + it.year" class="journey">
+            <span class="journey-mode">{{ it.mode }}</span>
+            <span class="journey-year">{{ it.year }}</span>
+            <span class="journey-where">{{ it.where }}</span>
+            <span class="journey-note">{{ it.note }}</span>
+          </li>
+        </ul>
+
+        <div class="journey-places">
+          <span class="jp-label">踩过的地方</span>
+          <CgxTag v-for="p in visitedPlaces" :key="p" size="sm" plain type="info" round>{{ p }}</CgxTag>
+        </div>
+      </div>
+    </section>
+
+    <!-- 一年的活路：图表 -->
+    <section id="farm" class="sec">
+      <div class="sec-head" v-reveal>
+        <span class="sec-line" />
+        <h2>一年的活路</h2>
+        <span class="sec-desc">十亩地、五样庄稼、一院子活物，都是她一个人弄</span>
+      </div>
+
+      <div class="farm">
+        <div v-reveal="40" class="farm-card">
+          <h3 class="farm-title">十二个月</h3>
+          <p class="farm-note">八月最忙，打谷子；一月最闲，修农具。柱越高越忙。</p>
+          <CgxBarChart
+            class="farm-chart"
+            :series="farmSeries"
+            :x-axis="farmXAxis"
+            :y-axis="farmYAxis"
+            :height="240"
+            :border-radius="4"
+          />
+          <ul class="farm-legend">
+            <li v-for="m in farmYear" :key="m.month">
+              <span class="fl-month">{{ m.month }}</span>
+              <span class="fl-work">{{ m.work }}</span>
+            </li>
+          </ul>
+        </div>
+
+        <div v-reveal="100" class="farm-card">
+          <h3 class="farm-title">地里种的</h3>
+          <p class="farm-note">十亩地，五样庄稼。红薯和洋芋是喂猪的，也是她的口粮。</p>
+          <CgxPieChart
+            class="farm-chart"
+            :series="cropSeries"
+            :height="240"
+            inner-radius="52%"
+            :show-label="true"
+          />
+        </div>
+
+        <div v-reveal="160" class="farm-card">
+          <h3 class="farm-title">院子里养的</h3>
+          <p class="farm-note">她说鸡要留着，不然早上没声音。</p>
+          <ul class="livestock">
+            <li v-for="it in livestock" :key="it.name">
+              <span class="lv-name">{{ it.name }}</span>
+              <span class="lv-bar">
+                <span :style="{ width: `${(it.value / maxLivestock) * 100}%` }" />
+              </span>
+              <span class="lv-num">{{ it.value }}</span>
+            </li>
+          </ul>
+        </div>
       </div>
     </section>
 
@@ -722,6 +838,24 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </div>
+
+      <!-- 她自己那一辈：她是大姐 -->
+      <div class="siblings" v-reveal="100">
+        <div class="siblings-head">
+          <h3>她是大姐</h3>
+          <span>爹娘下地，弟弟妹妹就归她看</span>
+        </div>
+        <div class="sibling-row">
+          <div v-for="s in siblings" :key="s.name" class="sibling" :class="{ 'is-self': s.self }">
+            <strong>{{ s.name }}</strong>
+            <span>{{ s.note }}</span>
+          </div>
+        </div>
+        <p class="siblings-note">
+          背着三妹去上学，二妹跟在后面。老师让她把妹妹放在门口，她说「放在门口会跑」。
+          课本上一直有奶渍，她说是妹妹吐的。
+        </p>
+      </div>
     </section>
 
     <!-- 留言 -->
@@ -814,7 +948,7 @@ onBeforeUnmount(() => {
 
     <footer class="memorial-foot">
       <CgxDivider />
-      <p>枇杷坳 · 半岭村 · 故事与人物均为虚构</p>
+      <p>酉水边 · 杉树坳 · 名字与地名都做过处理</p>
       <p class="foot-small">页面里的照片都是用 SVG 现画的，不联网也能看</p>
     </footer>
 
@@ -1620,6 +1754,282 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
 }
 
+/* ---------------- 孙辈带她走过的路 ---------------- */
+
+.journeys {
+  margin-top: 26px;
+  padding: 18px 20px 16px;
+  border: 1px solid var(--cgx-color-border);
+  border-radius: var(--cgx-radius-lg);
+  background: linear-gradient(180deg, var(--cgx-color-surface), var(--cgx-color-bg-soft));
+}
+
+.journeys-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.journeys-head h3 {
+  margin: 0;
+  font-family: var(--cgx-font-display);
+  font-size: var(--cgx-font-size-md);
+  letter-spacing: 0.06em;
+}
+
+.journeys-head span {
+  font-size: var(--cgx-font-size-xs);
+  color: var(--cgx-color-text-3);
+}
+
+.journey-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.journey {
+  display: grid;
+  grid-template-columns: 88px 52px minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+  padding: 9px 2px;
+  border-bottom: 1px dashed var(--cgx-color-border);
+}
+
+.journey:last-child {
+  border-bottom: 0;
+}
+
+.journey-mode {
+  font-weight: 600;
+  font-size: var(--cgx-font-size-sm);
+  color: var(--cgx-color-primary);
+}
+
+.journey-year {
+  font-family: var(--cgx-font-mono);
+  font-size: var(--cgx-font-size-xs);
+  color: var(--cgx-color-text-3);
+}
+
+.journey-where {
+  font-size: var(--cgx-font-size-sm);
+}
+
+.journey-note {
+  font-size: var(--cgx-font-size-xs);
+  color: var(--cgx-color-text-2);
+  opacity: 0.82;
+}
+
+.journey-places {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--cgx-color-border);
+}
+
+.jp-label {
+  font-size: var(--cgx-font-size-xs);
+  letter-spacing: 0.16em;
+  color: var(--cgx-color-text-3);
+}
+
+/* ---------------- 一年的活路 ---------------- */
+
+.farm {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.farm-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 16px 14px;
+  border: 1px solid var(--cgx-color-border);
+  border-radius: var(--cgx-radius-lg);
+  background: linear-gradient(180deg, var(--cgx-color-surface), var(--cgx-color-bg-soft));
+  box-shadow: var(--cgx-shadow-xs);
+}
+
+.farm-title {
+  margin: 0;
+  font-family: var(--cgx-font-display);
+  font-size: var(--cgx-font-size-md);
+  letter-spacing: 0.06em;
+}
+
+.farm-note {
+  margin: 0 0 4px;
+  font-size: var(--cgx-font-size-xs);
+  line-height: 1.6;
+  color: var(--cgx-color-text-2);
+  opacity: 0.86;
+}
+
+.farm-chart {
+  width: 100%;
+}
+
+.farm-legend {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px 14px;
+  margin: 8px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px dashed var(--cgx-color-border);
+  list-style: none;
+}
+
+.farm-legend li {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  min-width: 0;
+  font-size: 11px;
+}
+
+.fl-month {
+  flex: none;
+  font-family: var(--cgx-font-mono);
+  color: var(--cgx-color-text-3);
+}
+
+.fl-work {
+  overflow: hidden;
+  color: var(--cgx-color-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.livestock {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.livestock li {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 32px;
+  gap: 10px;
+  align-items: center;
+}
+
+.lv-name {
+  font-size: var(--cgx-font-size-sm);
+}
+
+.lv-bar {
+  position: relative;
+  display: block;
+  height: 8px;
+  border-radius: var(--cgx-radius-full);
+  background: var(--cgx-color-surface-active);
+  overflow: hidden;
+}
+
+.lv-bar span {
+  display: block;
+  height: 100%;
+  border-radius: var(--cgx-radius-full);
+  background: linear-gradient(90deg, var(--cgx-color-primary), var(--cgx-color-warning));
+  transition: width 0.6s var(--cgx-ease-out);
+}
+
+.lv-num {
+  font-family: var(--cgx-font-mono);
+  font-size: var(--cgx-font-size-sm);
+  text-align: right;
+  color: var(--cgx-color-text-2);
+}
+
+/* ---------------- 她自己那一辈 ---------------- */
+
+.siblings {
+  margin-top: 18px;
+  padding: 16px 18px 14px;
+  border: 1px solid var(--cgx-color-border);
+  border-radius: var(--cgx-radius-lg);
+  background: var(--cgx-color-surface);
+}
+
+.siblings-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.siblings-head h3 {
+  margin: 0;
+  font-family: var(--cgx-font-display);
+  font-size: var(--cgx-font-size-md);
+  letter-spacing: 0.06em;
+}
+
+.siblings-head span {
+  font-size: var(--cgx-font-size-xs);
+  color: var(--cgx-color-text-3);
+}
+
+.sibling-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.sibling {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 1px dashed var(--cgx-color-border);
+  border-radius: var(--cgx-radius-md);
+  background: var(--cgx-color-surface-2);
+}
+
+.sibling.is-self {
+  border-style: solid;
+  border-color: var(--cgx-color-primary-border);
+  background: var(--cgx-color-primary-soft);
+}
+
+.sibling strong {
+  font-size: var(--cgx-font-size-sm);
+  font-weight: 600;
+}
+
+.sibling.is-self strong {
+  color: var(--cgx-color-primary);
+}
+
+.sibling span {
+  font-size: 11px;
+  color: var(--cgx-color-text-3);
+}
+
+.siblings-note {
+  margin: 12px 0 0;
+  font-size: var(--cgx-font-size-xs);
+  line-height: 1.75;
+  color: var(--cgx-color-text-2);
+}
+
 /* ---------------- 日历 ---------------- */
 
 .days {
@@ -2242,6 +2652,26 @@ onBeforeUnmount(() => {
 
   .hero-altar {
     display: none;
+  }
+
+  /* 走过的路：窄屏改成两行，模式 + 年份一行，地点 + 备注一行 */
+  .journey {
+    grid-template-columns: 80px 1fr;
+    gap: 4px 10px;
+    padding: 10px 2px;
+  }
+
+  .journey-where,
+  .journey-note {
+    grid-column: 1 / -1;
+  }
+
+  .journey-note {
+    padding-left: 2px;
+  }
+
+  .farm-legend {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   /* 相册：窄屏把说明条贴边收紧，别压住画面主体 */

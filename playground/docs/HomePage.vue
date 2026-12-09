@@ -37,7 +37,7 @@ createApp(App).use(CgxUI).mount('#app')`
       <h2>示例页面</h2>
       <div class="home-grid">
         <button type="button" class="home-tile" @click="go('memorial')">
-          <strong>枇杷坳 · 半岭村</strong>
+          <strong>酉水边 · 杉树坳</strong>
           <span>用组件搭出来的纪念页：时间线、步骤条、日历、留言板…</span>
         </button>
         <button type="button" class="home-tile" @click="go('all')">

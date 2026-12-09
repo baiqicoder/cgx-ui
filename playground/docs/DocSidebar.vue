@@ -61,7 +61,7 @@ watch(kw, () => {
           :class="{ 'is-active': route.name === 'memorial' }"
           @click="pick('memorial')"
         >
-          回忆页 · 枇杷坳
+          回忆页 · 杉树坳
         </a>
       </div>
     </div>
