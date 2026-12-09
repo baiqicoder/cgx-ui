@@ -173,7 +173,7 @@ const album = [
 
 const stats = computed(() => [
   { title: '一生', value: persona.age, suffix: ' 年', note: `${persona.birth} — ${persona.death}` },
-  { title: '带大', value: persona.grandchildren, suffix: ' 个', note: '两个女儿家的，都在这坳里' },
+  { title: '带大', value: persona.raised, suffix: ' 个', note: '小女儿家的姐弟俩，从六岁带到十八岁' },
   { title: '旧物', value: relics.length, suffix: ' 件', note: '还在我们手里' },
   { title: '老话', value: words.length, suffix: ' 句', note: '她常挂在嘴边' },
 ])
@@ -1075,7 +1075,11 @@ onBeforeUnmount(() => {
   transition:
     opacity 0.7s var(--cgx-ease-out),
     transform 0.7s var(--cgx-ease-out);
-  will-change: opacity, transform;
+  /* 这里故意不写 will-change：
+     它会让元素长期独占一个合成层，而 .reveal 在动画结束后不会移除，
+     于是层一直挂着。层边缘在「1px 边框 + 线性渐变 + 圆角」的卡片上会出现
+     一条 1px 的暗缝（看起来像卡片边上多了一条竖线）。
+     opacity / transform 的过渡本身就会触发合成层提升，不需要这个提示。 */
 }
 
 .reveal.is-in {
@@ -1402,6 +1406,24 @@ onBeforeUnmount(() => {
     linear-gradient(180deg, var(--cgx-color-surface), var(--cgx-color-bg-soft));
   box-shadow: var(--cgx-shadow-xs);
   transition:
+    transform 0.35s var(--cgx-ease-out),
+    box-shadow 0.35s var(--cgx-ease-out);
+}
+
+/* .stat-card 自己的 transition 会盖掉 .reveal 的（同为单类、定义在后），
+   结果是卡片没有淡入、transform 也被缩短到 0.35s。
+   这里用两个类提高特异性，把 reveal 的节奏抢回来。 */
+.stat-card.reveal {
+  transition:
+    opacity 0.7s var(--cgx-ease-out),
+    transform 0.7s var(--cgx-ease-out),
+    box-shadow 0.35s var(--cgx-ease-out);
+}
+
+/* 进入之后 hover 要灵敏，transform 回到 0.35s */
+.stat-card.reveal.is-in {
+  transition:
+    opacity 0.7s var(--cgx-ease-out),
     transform 0.35s var(--cgx-ease-out),
     box-shadow 0.35s var(--cgx-ease-out);
 }
