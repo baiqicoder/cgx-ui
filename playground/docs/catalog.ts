@@ -136,6 +136,16 @@ export const GROUPS: DocGroup[] = [
     ],
   },
   {
+    title: '时间',
+    items: [
+      { id: 'analog-clock', title: 'AnalogClock 石英钟', name: 'CgxAnalogClock', desc: '指针表盘，秒针可连续扫动，三种风格。' },
+      { id: 'digital-clock', title: 'DigitalClock 卡片数字钟', name: 'CgxDigitalClock', desc: '翻牌卡片 / 数码管 / 纯文字，可带日期星期。' },
+      { id: 'flip-clock', title: 'FlipClock 翻页钟', name: 'CgxFlipClock', desc: '上下两片真翻，老式车站翻牌那种感觉。' },
+      { id: 'word-clock', title: 'WordClock 文字钟', name: 'CgxWordClock', desc: '把时间念出来：申时 · 午后，五点二十七分。' },
+      { id: 'ring-clock', title: 'RingClock 环形钟', name: 'CgxRingClock', desc: '三个同心环走时分秒，中间是数字。' },
+    ],
+  },
+  {
     title: '导航',
     items: [
       { id: 'tabs', title: 'Tabs 标签页', name: 'CgxTabs', desc: 'line / card / segment，四个方向。' },

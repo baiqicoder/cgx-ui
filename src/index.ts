@@ -52,6 +52,13 @@ import CgxPagination from './components/pagination/Pagination.vue'
 import CgxStatistic from './components/statistic/Statistic.vue'
 import CgxCountTo from './components/count-to/CountTo.vue'
 import CgxCountdown from './components/countdown/Countdown.vue'
+
+/* ---------- 时钟 ---------- */
+import CgxAnalogClock from './components/analog-clock/AnalogClock.vue'
+import CgxDigitalClock from './components/digital-clock/DigitalClock.vue'
+import CgxFlipClock from './components/flip-clock/FlipClock.vue'
+import CgxWordClock from './components/word-clock/WordClock.vue'
+import CgxRingClock from './components/ring-clock/RingClock.vue'
 import CgxDescriptions from './components/descriptions/Descriptions.vue'
 import CgxDescriptionsItem from './components/descriptions/DescriptionsItem.vue'
 import CgxWatermark from './components/watermark/Watermark.vue'
@@ -192,6 +199,11 @@ export {
   CgxStatistic,
   CgxCountTo,
   CgxCountdown,
+  CgxAnalogClock,
+  CgxDigitalClock,
+  CgxFlipClock,
+  CgxWordClock,
+  CgxRingClock,
   CgxDescriptions,
   CgxDescriptionsItem,
   CgxWatermark,
@@ -457,6 +469,11 @@ const components = {
   CgxStatistic,
   CgxCountTo,
   CgxCountdown,
+  CgxAnalogClock,
+  CgxDigitalClock,
+  CgxFlipClock,
+  CgxWordClock,
+  CgxRingClock,
   CgxDescriptions,
   CgxDescriptionsItem,
   CgxWatermark,

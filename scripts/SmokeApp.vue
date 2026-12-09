@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import {
   CgxAffix,
   CgxAlert,
+  CgxAnalogClock,
   CgxAnchor,
   CgxAutocomplete,
   CgxAvatar,
@@ -21,7 +22,9 @@ import {
   CgxDatePicker,
   CgxDescriptions,
   CgxDescriptionsItem,
+  CgxDigitalClock,
   CgxForm,
+  CgxFlipClock,
   CgxFormItem,
   CgxImage,
   CgxInput,
@@ -32,6 +35,7 @@ import {
   CgxPopover,
   CgxRate,
   CgxResult,
+  CgxRingClock,
   CgxScrollbar,
   CgxScrollView,
   CgxSegmented,
@@ -52,6 +56,7 @@ import {
   CgxUpload,
   CgxVirtualList,
   CgxWatermark,
+  CgxWordClock,
   /* 本轮新增 */
   CgxRow,
   CgxCol,
@@ -178,6 +183,9 @@ const tree: TreeNode[] = [
   },
 ]
 const treeExpanded = ref<Array<string | number>>(['a'])
+/** 时钟组件用固定时间，SSR 输出才稳定、断言才有确定值 */
+const clockAt = new Date(2026, 11, 9, 15, 42, 18)
+
 const treeChecked = ref<Array<string | number>>(['a1'])
 const menuActive = ref('m1')
 const virtualItems = Array.from({ length: 500 }, (_, i) => `第 ${i + 1} 行`)
@@ -279,6 +287,13 @@ const timeRangeValue = ref<[string, string] | null>(['09:30:00', '17:45:00'])
 
     <CgxCountdown :duration="60000" format="HH:mm:ss" variant="card" />
     <CgxCountdown :duration="60000" :units="['HH', 'mm', 'ss']" variant="simple" />
+
+    <!-- 时钟：五种都要能 SSR 出来 -->
+    <CgxAnalogClock :size="120" :value="clockAt" />
+    <CgxDigitalClock :value="clockAt" size="sm" />
+    <CgxFlipClock :value="clockAt" :size="24" />
+    <CgxWordClock :value="clockAt" size="sm" />
+    <CgxRingClock :size="120" :value="clockAt" />
 
     <CgxCarousel :height="200">
       <CgxCarouselItem>一</CgxCarouselItem>

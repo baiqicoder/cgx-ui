@@ -164,6 +164,64 @@ export const API: Record<string, ComponentApi> = {
     ],
     "methods": []
   },
+  "analog-clock": {
+    "name": "CgxAnalogClock",
+    "file": "src/components/analog-clock/AnalogClock.vue",
+    "props": [
+      {
+        "name": "size",
+        "type": "number | string",
+        "required": false,
+        "default": "180",
+        "description": ""
+      },
+      {
+        "name": "variant",
+        "type": "'classic' | 'minimal' | 'lumen'",
+        "required": false,
+        "default": "'classic'",
+        "description": ""
+      },
+      {
+        "name": "showSecond",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "showNumbers",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "showDate",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "smooth",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "value",
+        "type": "Date | number",
+        "required": false,
+        "default": "",
+        "description": ""
+      }
+    ],
+    "events": [],
+    "slots": [],
+    "methods": []
+  },
   "anchor": {
     "name": "CgxAnchor",
     "file": "src/components/anchor/Anchor.vue",
@@ -3895,6 +3953,71 @@ export const API: Record<string, ComponentApi> = {
     ],
     "methods": []
   },
+  "digital-clock": {
+    "name": "CgxDigitalClock",
+    "file": "src/components/digital-clock/DigitalClock.vue",
+    "props": [
+      {
+        "name": "variant",
+        "type": "'card' | 'led' | 'plain'",
+        "required": false,
+        "default": "'card'",
+        "description": ""
+      },
+      {
+        "name": "size",
+        "type": "'sm' | 'md' | 'lg'",
+        "required": false,
+        "default": "'md'",
+        "description": ""
+      },
+      {
+        "name": "showSecond",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "showDate",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "showWeek",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "hour12",
+        "type": "boolean",
+        "required": false,
+        "default": "false",
+        "description": ""
+      },
+      {
+        "name": "flip",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "value",
+        "type": "Date | number",
+        "required": false,
+        "default": "",
+        "description": ""
+      }
+    ],
+    "events": [],
+    "slots": [],
+    "methods": []
+  },
   "divider": {
     "name": "CgxDivider",
     "file": "src/components/divider/Divider.vue",
@@ -4357,6 +4480,71 @@ export const API: Record<string, ComponentApi> = {
         "name": "default"
       }
     ],
+    "methods": []
+  },
+  "flip-clock": {
+    "name": "CgxFlipClock",
+    "file": "src/components/flip-clock/FlipClock.vue",
+    "props": [
+      {
+        "name": "variant",
+        "type": "'classic' | 'light'",
+        "required": false,
+        "default": "'classic'",
+        "description": ""
+      },
+      {
+        "name": "size",
+        "type": "number | string",
+        "required": false,
+        "default": "44",
+        "description": ""
+      },
+      {
+        "name": "showSecond",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "showDate",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "showWeek",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "hour12",
+        "type": "boolean",
+        "required": false,
+        "default": "false",
+        "description": ""
+      },
+      {
+        "name": "flip",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "value",
+        "type": "Date | number",
+        "required": false,
+        "default": "",
+        "description": ""
+      }
+    ],
+    "events": [],
+    "slots": [],
     "methods": []
   },
   "float-button": {
@@ -7620,6 +7808,57 @@ export const API: Record<string, ComponentApi> = {
         "name": "default"
       }
     ],
+    "methods": []
+  },
+  "ring-clock": {
+    "name": "CgxRingClock",
+    "file": "src/components/ring-clock/RingClock.vue",
+    "props": [
+      {
+        "name": "size",
+        "type": "number | string",
+        "required": false,
+        "default": "180",
+        "description": ""
+      },
+      {
+        "name": "showSecond",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "showDate",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "smooth",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "strokeWidth",
+        "type": "number",
+        "required": false,
+        "default": "2.6",
+        "description": ""
+      },
+      {
+        "name": "value",
+        "type": "Date | number",
+        "required": false,
+        "default": "",
+        "description": ""
+      }
+    ],
+    "events": [],
+    "slots": [],
     "methods": []
   },
   "scroll-view": {
@@ -11156,6 +11395,64 @@ export const API: Record<string, ComponentApi> = {
         "name": "default"
       }
     ],
+    "methods": []
+  },
+  "word-clock": {
+    "name": "CgxWordClock",
+    "file": "src/components/word-clock/WordClock.vue",
+    "props": [
+      {
+        "name": "size",
+        "type": "'sm' | 'md' | 'lg'",
+        "required": false,
+        "default": "'md'",
+        "description": ""
+      },
+      {
+        "name": "showSecond",
+        "type": "boolean",
+        "required": false,
+        "default": "false",
+        "description": ""
+      },
+      {
+        "name": "showDate",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "showWeek",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "showPeriod",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "animate",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "value",
+        "type": "Date | number",
+        "required": false,
+        "default": "",
+        "description": ""
+      }
+    ],
+    "events": [],
+    "slots": [],
     "methods": []
   }
 }

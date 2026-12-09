@@ -144,6 +144,17 @@ async function main() {
   const cropperHandles = (html.match(/cgx-image-cropper__handle\b/g) ?? []).length
   const jsonTrees = (html.match(/cgx-json-viewer__body[^>]*role="tree"/g) ?? []).length
   const cropperFocusable = (html.match(/cgx-image-cropper__box[^>]*tabindex="0"/g) ?? []).length
+  // 时钟：五种各一条，数各自的标志性节点
+  const analogClocks = (html.match(/cgx-analog-clock__face/g) ?? []).length
+  const digitalClocks = (html.match(/cgx-digital-clock__digit\b/g) ?? []).length
+  const flipClocks = (html.match(/cgx-flip-clock__digit\b/g) ?? []).length
+  const wordClockChars = (html.match(/cgx-word-clock__char\b/g) ?? []).length
+  const ringClockBars = (html.match(/cgx-ring-clock__bar--/g) ?? []).length
+  // 内部该 aria-hidden 的地方有没有真的加上
+  const clockAriaHidden = (
+    html.match(/cgx-(flip-clock__time|ring-clock__center|digital-clock__time)"[^>]*aria-hidden="true"/g) ??
+    []
+  ).length
 
   console.log(`html length: ${html.length}`)
   console.log(`table rows rendered: ${rowCount} (200 行数据，虚拟滚动应只渲染少量)`)
@@ -165,6 +176,12 @@ async function main() {
   console.log(`image cropper handles: ${cropperHandles} (4 个角)`)
   console.log(`json viewer trees: ${jsonTrees} (两个查看器都有 role="tree"，Tree 组件另算)`)
   console.log(`image cropper focusable box: ${cropperFocusable} (应 >= 1)`)
+  console.log(`analog clocks: ${analogClocks} (1 个表盘)`)
+  console.log(`digital clock digits: ${digitalClocks} (6 位)`)
+  console.log(`flip clock digits: ${flipClocks} (6 位)`)
+  console.log(`word clock chars: ${wordClockChars} (时间 + 日期，应 > 10)`)
+  console.log(`ring clock bars: ${ringClockBars} (时 / 分 / 秒 3 个环)`)
+  console.log(`clock aria-hidden nodes: ${clockAriaHidden} (应 3)`)
 
   if (jsonTrees < 2) {
     console.error(`JSON VIEWER A11Y WRONG: expected >= 2 tree roles, got ${jsonTrees}`)
@@ -172,6 +189,31 @@ async function main() {
   }
   if (cropperFocusable < 1) {
     console.error(`IMAGE CROPPER A11Y WRONG: crop box is not focusable`)
+    process.exit(1)
+  }
+
+  if (analogClocks < 1) {
+    console.error(`ANALOG CLOCK WRONG: expected >= 1 face, got ${analogClocks}`)
+    process.exit(1)
+  }
+  if (digitalClocks !== 6) {
+    console.error(`DIGITAL CLOCK WRONG: expected 6 digits, got ${digitalClocks}`)
+    process.exit(1)
+  }
+  if (flipClocks !== 6) {
+    console.error(`FLIP CLOCK WRONG: expected 6 digits, got ${flipClocks}`)
+    process.exit(1)
+  }
+  if (wordClockChars < 10) {
+    console.error(`WORD CLOCK WRONG: expected >= 10 chars, got ${wordClockChars}`)
+    process.exit(1)
+  }
+  if (ringClockBars !== 3) {
+    console.error(`RING CLOCK WRONG: expected 3 bars, got ${ringClockBars}`)
+    process.exit(1)
+  }
+  if (clockAriaHidden !== 3) {
+    console.error(`CLOCK A11Y WRONG: expected 3 aria-hidden nodes, got ${clockAriaHidden}`)
     process.exit(1)
   }
 
