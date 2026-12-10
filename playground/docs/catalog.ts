@@ -72,7 +72,7 @@ export const GROUPS: DocGroup[] = [
       { id: 'highlight', title: 'Highlight 高亮', name: 'CgxHighlight', desc: '把匹配到的关键词高亮出来。' },
       { id: 'copy-text', title: 'CopyText 可复制文本', name: 'CgxCopyText', desc: '点击复制，带成功提示。' },
       { id: 'marquee', title: 'Marquee 跑马灯', name: 'CgxMarquee', desc: '无缝滚动公告。' },
-      { id: 'barrage', title: 'Barrage 弹幕', name: 'CgxBarrage', desc: '多轨飘过的弹幕，窄屏自动减轨。' },
+      { id: 'barrage', title: 'Barrage 弹幕', name: 'CgxBarrage', desc: '多轨飘过的弹幕，窄屏自动减轨，支持多色彩。' },
     ],
   },
   {

@@ -29,6 +29,10 @@ const props = withDefaults(
     pauseOnHover?: boolean
     /** 是否无限循环 */
     loop?: boolean
+    /** 多色彩模式：每条弹幕按顺序从 colors 里取色，不写 colors 就用主题色轮换 */
+    colorful?: boolean
+    /** 多色彩模式的调色板，写 CSS 变量也行（如 var(--cgx-color-primary)） */
+    colors?: string[]
     /** 两侧渐隐 */
     mask?: boolean
     bordered?: boolean
@@ -42,6 +46,8 @@ const props = withDefaults(
     rounds: 2,
     pauseOnHover: false,
     loop: true,
+    colorful: false,
+    colors: () => [],
     mask: true,
     bordered: false,
     size: 'md',
@@ -72,6 +78,21 @@ const fontPx = computed(() => (props.size === 'sm' ? 12 : 14))
 const padX = computed(() => (props.size === 'sm' ? 10 : 13))
 /** 同一条轨道里两条弹幕之间的空隙 */
 const itemGap = computed(() => (props.size === 'sm' ? 20 : 26))
+
+/** 多色彩模式的默认调色板：跟着主题走，换主题颜色也跟着换 */
+const DEFAULT_COLORS = [
+  'var(--cgx-color-primary)',
+  'var(--cgx-color-success)',
+  'var(--cgx-color-warning)',
+  'var(--cgx-color-info)',
+  'var(--cgx-color-accent)',
+  'var(--cgx-color-danger)',
+]
+
+const palette = computed(() => {
+  const list = props.colors.filter((c) => !!c)
+  return list.length ? list : DEFAULT_COLORS
+})
 
 /** 窄屏自动减轨道 */
 const laneCount = computed(() => {
@@ -148,7 +169,10 @@ const laneList = computed<Lane[]>(() => {
       const raw = items[i]
       const text = typeof raw === 'string' ? raw : raw.text
       const icon = typeof raw === 'string' ? undefined : raw.icon
-      const color = typeof raw === 'string' ? undefined : raw.color
+      // 自带颜色优先；开了多色彩模式就按顺序从调色板里取（同一句颜色固定，重复轮次也不跳色）
+      const ownColor = typeof raw === 'string' ? undefined : raw.color
+      const color =
+        ownColor ?? (props.colorful ? palette.value[i % palette.value.length] : undefined)
       const own = typeof raw === 'string' ? undefined : (raw as BarrageItem).speed
       speeds.push(Math.max(12, own ?? props.speed))
 

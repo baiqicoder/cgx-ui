@@ -830,6 +830,20 @@ export const API: Record<string, ComponentApi> = {
         "description": ""
       },
       {
+        "name": "colorful",
+        "type": "boolean",
+        "required": false,
+        "default": "false",
+        "description": ""
+      },
+      {
+        "name": "colors",
+        "type": "string[]",
+        "required": false,
+        "default": "() => []",
+        "description": ""
+      },
+      {
         "name": "mask",
         "type": "boolean",
         "required": false,

@@ -239,17 +239,28 @@ const intDigits = computed(() => {
   return Math.max(1, String(Math.floor(maxAbs)).length)
 })
 
+/** 目标值在某一位上的数字，用来判断这一位是不是已经「停稳」 */
+const targetDigit = (place: number) =>
+  ((Math.floor(Math.abs(target.value) / place + 1e-9) % 10) + 10) % 10
+
 const rollSlots = computed<RollSlot[]>(() => {
-  const value = Math.abs(current.value)
   const live = running.value
+  // 停下来时先把「整个值」按小数位收整，抹掉浮点误差（3.123 / 0.001 会算成 3122.9999…）。
+  // 不能对按位缩放过之后的 pos 取整：86 / 10 = 8.6，四舍五入会变成 9，十位就显示成 9
+  // （也就是 86 显示成 96）。收整之后再按位向下取数才是对的。
+  const round = (v: number) => {
+    const f = Math.pow(10, decCount.value)
+    return Math.round(v * f) / f
+  }
+  const value = Math.abs(live ? current.value : round(current.value))
   const list: RollSlot[] = []
 
   const pushDigit = (key: string, place: number, blank = false) => {
     const pos = value / place
-    // 停下来时四舍五入，抹掉浮点误差（3.123 / 0.001 会算成 3122.9999…）
-    const raw = live ? pos : Math.round(pos)
-    const digit = ((Math.floor(raw + 1e-9) % 10) + 10) % 10
-    const frac = live ? Math.max(0, pos - Math.floor(pos + 1e-9)) : 0
+    const digit = ((Math.floor(pos + 1e-9) % 10) + 10) % 10
+    // 这一位已经等于目标值了就不再往前滑：否则 8.6 会让十位停在 8 和 9 之间，看着像 9
+    const settled = !live || digit === targetDigit(place)
+    const frac = settled ? 0 : Math.max(0, pos - Math.floor(pos + 1e-9))
     list.push({ key, kind: 'digit', offset: digit + frac, blank })
   }
 
