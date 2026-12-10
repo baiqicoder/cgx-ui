@@ -3,6 +3,8 @@ import { computed, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
 import { useMergedDisabled, useMergedSize } from '../config-provider/context'
 import CgxIcon from '../icon/Icon.vue'
+import CgxSelect from '../select/Select.vue'
+import type { SelectOption, SelectValue } from '../select/types'
 
 defineOptions({ name: 'CgxPagination' })
 
@@ -67,11 +69,17 @@ const onJump = () => {
   jumpValue.value = ''
 }
 
-const onPageSizeChange = (event: Event) => {
-  const size = Number((event.target as HTMLSelectElement).value)
-  emit('update:pageSize', size)
+/** 每页条数下拉的选项（交给 CgxSelect 渲染，不用浏览器原生 select） */
+const sizeOptions = computed<SelectOption[]>(() =>
+  props.pageSizeOptions.map((opt) => ({ label: `${opt} 条/页`, value: opt })),
+)
+
+const onPageSizeSelect = (value: SelectValue | SelectValue[] | null) => {
+  const next = Number(value)
+  if (Number.isNaN(next) || next === props.pageSize) return
+  emit('update:pageSize', next)
   emit('update:modelValue', 1)
-  emit('change', 1, size)
+  emit('change', 1, next)
 }
 
 watch(
@@ -188,16 +196,17 @@ const classes = computed(() =>
       <CgxIcon name="chevron-right" :size="14" :stroke-width="2" />
     </button>
 
-    <select
+    <CgxSelect
       v-if="showSizeChanger"
       :class="e('size-select')"
-      :value="pageSize"
+      :model-value="pageSize"
+      :options="sizeOptions"
+      :size="size"
       :disabled="disabled"
+      :dropdown-min-width="96"
       aria-label="每页条数"
-      @change="onPageSizeChange"
-    >
-      <option v-for="opt in pageSizeOptions" :key="opt" :value="opt">{{ opt }} 条/页</option>
-    </select>
+      @update:model-value="onPageSizeSelect"
+    />
 
     <span v-if="showJumper" :class="e('jumper')">
       跳至
@@ -320,17 +329,10 @@ const classes = computed(() =>
   box-shadow: 0 0 0 var(--cgx-focus-ring-width) var(--cgx-color-primary-soft);
 }
 
+/* 每页条数：用 CgxSelect 渲染，这里只约束宽度 */
 .cgx-pagination__size-select {
-  height: 32px;
-  padding: 0 6px;
-  font-family: inherit;
-  font-size: inherit;
-  color: var(--cgx-color-text-2);
-  background: var(--cgx-color-surface);
-  border: 1px solid var(--cgx-color-border);
-  border-radius: var(--cgx-radius-sm);
-  cursor: pointer;
-  outline: none;
+  width: 104px;
+  flex: none;
 }
 
 .cgx-pagination__jumper {
