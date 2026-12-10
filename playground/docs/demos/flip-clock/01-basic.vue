@@ -1,7 +1,7 @@
 <!-- 翻页钟 -->
 <!-- 上下两片真翻：旧数字倒下去、新数字升起来。等一秒就能看见一次。 -->
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 /** 想马上看到翻页，可以手动改这个时间 */
 const demo = ref(new Date(2026, 11, 9, 8, 5, 29))
@@ -9,6 +9,16 @@ const demo = ref(new Date(2026, 11, 9, 8, 5, 29))
 const tick = () => {
   demo.value = new Date(demo.value.getTime() + 1000)
 }
+
+/** 注释里说「等一秒就能看见一次」，那就真的让它每秒自己翻一格 */
+let timer = 0
+onMounted(() => {
+  timer = window.setInterval(tick, 1000)
+})
+onBeforeUnmount(() => {
+  if (timer) clearInterval(timer)
+  timer = 0
+})
 </script>
 
 <template>

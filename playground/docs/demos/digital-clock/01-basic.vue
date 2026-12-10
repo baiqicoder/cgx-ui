@@ -8,7 +8,7 @@ const fixed = new Date(2026, 11, 9, 21, 7, 36)
   <CgxSpace direction="vertical" :size="26">
     <CgxSpace direction="vertical" :size="6">
       <span class="cap">card · 默认</span>
-      <CgxDigitalClock :value="fixed" />
+      <CgxDigitalClock />
     </CgxSpace>
 
     <CgxSpace direction="vertical" :size="6">
