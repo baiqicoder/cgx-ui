@@ -2,6 +2,7 @@
 import { computed, inject, useSlots } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
 import { RADIO_GROUP_KEY } from '../checkbox/context'
+import { useOwnValue } from '../checkbox/use-own-value'
 import { useGlobalConfig } from '../config-provider/context'
 import type { Value } from '../checkbox/types'
 
@@ -30,7 +31,7 @@ const { b, e, m, is, join } = useNamespace('radio')
 const slots = useSlots()
 const group = inject(RADIO_GROUP_KEY, null)
 
-const ownValue = computed<Value>(() => props.value ?? props.label ?? '')
+const ownValue = useOwnValue(props)
 const checked = computed(() =>
   group ? group.value.value === ownValue.value : props.modelValue === ownValue.value,
 )

@@ -3,6 +3,7 @@ import { computed, inject, useSlots } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
 import CgxIcon from '../icon/Icon.vue'
 import { CHECKBOX_GROUP_KEY } from './context'
+import { useOwnValue } from './use-own-value'
 import { useGlobalConfig } from '../config-provider/context'
 import type { Value } from './types'
 
@@ -32,7 +33,7 @@ const { b, e, m, is, join } = useNamespace('checkbox')
 const slots = useSlots()
 const group = inject(CHECKBOX_GROUP_KEY, null)
 
-const ownValue = computed<Value>(() => props.value ?? props.label ?? '')
+const ownValue = useOwnValue(props)
 
 const checked = computed(() => {
   if (group) return group.value.value.includes(ownValue.value)
