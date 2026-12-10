@@ -495,10 +495,10 @@ onBeforeUnmount(() => {
 
       <div class="clock-row">
         <div v-reveal="120" class="clock-card">
-          <CgxFlipClock :size="28" :show-second="false" :show-date="false" />
+          <CgxFlipClock :size="22" :show-date="false" />
           <p class="clock-note">
             <strong>镇上车站的翻牌</strong>
-            她第一次见，站在下面看了很久，说「这个会自己翻」。
+            她第一次见，站在下面看了很久，说「这个会自己翻」。最右边那两位一直在翻，她数不过来。
           </p>
         </div>
 
@@ -538,6 +538,7 @@ onBeforeUnmount(() => {
         :height="150"
         :rounds="1"
         :speed="62"
+        colorful
         @item-click="(_item, index) => pickWord(index)"
       />
     </section>
@@ -2854,6 +2855,139 @@ onBeforeUnmount(() => {
   .album-text {
     font-size: 12.5px;
   }
+}
+
+/* =========================================================================
+ * 卡片配色
+ * 同一组卡片按顺序轮换主题色，整页不再只有一个色：
+ *   --card-accent 主色，用在顶部细线、数字、小标题上
+ *   --card-tint   同色的低透明度版本，铺一层右上角的色晕
+ * 颜色全部取自主题变量，切「旧相册 / 暮色 / 夜灯」时自动跟着变。
+ * ========================================================================= */
+
+.stat-card,
+.clock-card,
+.farm-card,
+.relic-card,
+.msg-card,
+.family-card {
+  position: relative;
+  --card-accent: var(--cgx-color-primary);
+  --card-tint: var(--cgx-color-primary-soft);
+}
+
+/* 轮换：赤 / 绿 / 黄 / 蓝 / 赭，一轮五个 */
+.stat-card:nth-child(5n + 2),
+.clock-card:nth-child(5n + 2),
+.farm-card:nth-child(5n + 2),
+.relic-card:nth-child(5n + 2),
+.msg-card:nth-child(5n + 2) {
+  --card-accent: var(--cgx-color-success);
+  --card-tint: var(--cgx-color-success-soft);
+}
+
+.stat-card:nth-child(5n + 3),
+.clock-card:nth-child(5n + 3),
+.farm-card:nth-child(5n + 3),
+.relic-card:nth-child(5n + 3),
+.msg-card:nth-child(5n + 3) {
+  --card-accent: var(--cgx-color-warning);
+  --card-tint: var(--cgx-color-warning-soft);
+}
+
+.stat-card:nth-child(5n + 4),
+.clock-card:nth-child(5n + 4),
+.farm-card:nth-child(5n + 4),
+.relic-card:nth-child(5n + 4),
+.msg-card:nth-child(5n + 4) {
+  --card-accent: var(--cgx-color-info);
+  --card-tint: var(--cgx-color-info-soft);
+}
+
+.stat-card:nth-child(5n + 5),
+.clock-card:nth-child(5n + 5),
+.farm-card:nth-child(5n + 5),
+.relic-card:nth-child(5n + 5),
+.msg-card:nth-child(5n + 5) {
+  --card-accent: var(--cgx-color-danger);
+  --card-tint: var(--cgx-color-danger-soft);
+}
+
+/* 单独成块的卡片：各自定一个调子 */
+.trail-panel {
+  --card-accent: var(--cgx-color-info);
+  --card-tint: var(--cgx-color-info-soft);
+}
+
+.journeys {
+  --card-accent: var(--cgx-color-warning);
+  --card-tint: var(--cgx-color-warning-soft);
+}
+
+.village-card {
+  --card-accent: var(--cgx-color-success);
+  --card-tint: var(--cgx-color-success-soft);
+}
+
+/* 底色：右上角一层色晕，往左下淡出到原来的纸色渐变 */
+.stat-card,
+.clock-card,
+.farm-card,
+.msg-card,
+.family-card,
+.relic-card,
+.journeys,
+.trail-panel {
+  background:
+    radial-gradient(140% 130% at 100% 0%, var(--card-tint), transparent 62%),
+    linear-gradient(180deg, var(--cgx-color-surface), var(--cgx-color-bg-soft));
+}
+
+.village-card :deep(.cgx-card) {
+  background:
+    radial-gradient(140% 130% at 100% 0%, var(--card-tint), transparent 62%),
+    var(--cgx-color-surface);
+}
+
+/* 卡片顶上那道 2px 主色细线，hover 时点亮 */
+.stat-card::before,
+.clock-card::before,
+.farm-card::before,
+.relic-card::before,
+.msg-card::before,
+.family-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+  background: linear-gradient(90deg, var(--card-accent), transparent 76%);
+  opacity: 0.45;
+  transition: opacity 0.35s var(--cgx-ease-out);
+  pointer-events: none;
+}
+
+.stat-card:hover::before,
+.clock-card:hover::before,
+.farm-card:hover::before,
+.relic-card:hover::before,
+.msg-card:hover::before,
+.family-card:hover::before {
+  opacity: 1;
+}
+
+/* 卡片里的关键文字跟着主色走，一眼能分出这是哪一张 */
+.stat-card :deep(.cgx-statistic__number) {
+  color: var(--card-accent);
+}
+
+.clock-card .clock-note strong {
+  color: var(--card-accent);
+}
+
+.farm-card .farm-title {
+  color: var(--card-accent);
 }
 
 @media (prefers-reduced-motion: reduce) {
