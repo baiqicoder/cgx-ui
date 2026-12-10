@@ -1,5 +1,5 @@
 <!-- 多行文本与字数统计 -->
-<!-- type="textarea" 配合 autosize 自动撑高，show-count 显示字数。 -->
+<!-- type="textarea" 配合 autosize 自动撑高；show-count 在多行时显示在右下角。 -->
 <script setup lang="ts">
 import { ref } from 'vue'
 

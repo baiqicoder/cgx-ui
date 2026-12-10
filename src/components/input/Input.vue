@@ -19,6 +19,11 @@ const props = withDefaults(
     showPassword?: boolean
     maxlength?: number
     showCount?: boolean
+    /**
+     * 自定义计数文案，例如 (count, max) => `${count} / ${max}`。
+     * 返回空字符串则不显示计数。
+     */
+    formatCount?: (count: number, maxlength?: number) => string
     /** 文本域：true 或 { minRows, maxRows } */
     autosize?: boolean | { minRows?: number; maxRows?: number }
     /** 文本域行数 */
@@ -53,7 +58,7 @@ const passwordVisible = ref(false)
 const composing = ref(false)
 
 const isTextarea = computed(
-  () => props.type === 'textarea' || props.type === 'textarea' || !!props.autosize,
+  () => props.type === 'textarea' || !!props.autosize,
 )
 
 const realType = computed(() => {
@@ -66,6 +71,17 @@ const length = computed(() => value.value.length)
 /** 全局 size / disabled：由 ConfigProvider 提供，组件自己传了优先 */
 const size = useMergedSize(() => props.size)
 const disabled = useMergedDisabled(() => props.disabled)
+
+/**
+ * 计数文案。
+ * 有 maxlength 时默认是「30 / 30」，没有就只显示当前字数。
+ * formatCount 返回空字符串表示这次不显示计数。
+ */
+const countText = computed(() => {
+  if (!props.showCount) return ''
+  if (props.formatCount) return props.formatCount(length.value, props.maxlength) ?? ''
+  return props.maxlength ? `${length.value} / ${props.maxlength}` : String(length.value)
+})
 
 const showClear = computed(
   () => props.clearable && !disabled.value && !props.readonly && length.value > 0,
@@ -162,6 +178,7 @@ defineExpose({ focus, blur, resize, inputRef, textareaRef })
       :disabled="disabled"
       :readonly="readonly"
       :rows="rows"
+      :maxlength="maxlength"
       :name="name"
       :autofocus="autofocus"
       @input="onInput"
@@ -217,8 +234,12 @@ defineExpose({ focus, blur, resize, inputRef, textareaRef })
       <CgxIcon :name="passwordVisible ? 'eye' : 'lock'" :size="14" />
     </button>
 
-    <span v-if="showCount" :class="e('count')">
-      {{ length }}<template v-if="maxlength">/{{ maxlength }}</template>
+    <!-- 单行：跟在输入框右侧；多行：绝对定位到右下角 -->
+    <span
+      v-if="countText"
+      :class="[e('count'), isTextarea ? e('count-float') : '']"
+    >
+      {{ countText }}
     </span>
 
     <span v-if="$slots.suffix" :class="e('suffix')"><slot name="suffix" /></span>
@@ -330,7 +351,7 @@ defineExpose({ focus, blur, resize, inputRef, textareaRef })
 
 .cgx-input.cgx-is-textarea {
   align-items: stretch;
-  padding: 8px 10px;
+  padding: 8px 10px 22px;
 }
 
 .cgx-input.cgx-is-textarea .cgx-input__inner {
@@ -369,12 +390,22 @@ defineExpose({ focus, blur, resize, inputRef, textareaRef })
   background: var(--cgx-color-danger-soft);
 }
 
+/* 多行文本域的计数：贴右下角，右边留出 resize 手柄的位置 */
+.cgx-input__count-float {
+  position: absolute;
+  right: 18px;
+  bottom: 5px;
+  pointer-events: none;
+}
+
 .cgx-input__count {
   flex: none;
   font-family: var(--cgx-font-mono);
   font-size: 11px;
   color: var(--cgx-color-text-3);
   font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
   user-select: none;
 }
 </style>
