@@ -95,7 +95,21 @@ const classes = computed(() =>
 
 .cgx-descriptions__body {
   display: grid;
-  grid-template-columns: repeat(var(--cgx-descriptions-columns), minmax(var(--cgx-descriptions-column-min), 1fr));
+  /*
+   * column 是「最多几列」，不是「必须几列」。
+   *
+   * 原来写死 repeat(column, minmax(columnMinWidth, 1fr))：容器一窄，
+   * column x columnMinWidth 就会撑破容器（390px 宽下 3 列 x 120px 溢出 26px）。
+   * 改成 auto-fit + max(列最小宽, 100% / 列数)：
+   * 空间够就是 column 列，不够就自动降成 2 列、1 列。
+   */
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(
+      max(var(--cgx-descriptions-column-min), calc(100% / var(--cgx-descriptions-columns))),
+      1fr
+    )
+  );
   gap: 0;
 }
 
