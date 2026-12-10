@@ -8,6 +8,7 @@ import CgxIcon from '../icon/Icon.vue'
 import CgxEmpty from '../empty/Empty.vue'
 import CgxCheckbox from '../checkbox/Checkbox.vue'
 import CgxSkeleton from '../skeleton/Skeleton.vue'
+import CgxScrollbar from '../scrollbar/Scrollbar.vue'
 import type { SortOrder, TableColumn, TableColumnState } from './types'
 import { useColumnState } from './use-column-state'
 
@@ -143,10 +144,23 @@ const virtual = useVirtualList(sortedData, {
   overscan: 6,
 })
 
-const bodyRef = ref<HTMLElement | null>(null)
+/**
+ * 滚动交给 CgxScrollbar（项目自己的自绘滚动条），不再用浏览器原生滚动条。
+ *
+ * 真正的 scrollport 是 Scrollbar 内部的 view 元素，sticky 表头、
+ * 冻结列的 sticky 都是相对它算的，所以横向仍然只有一份 scrollLeft。
+ */
+const scrollRef = ref<InstanceType<typeof CgxScrollbar> | null>(null)
+
+const scrollView = (): HTMLElement | null => {
+  const inst = scrollRef.value as unknown as { viewRef?: HTMLElement | null } | null
+  return inst?.viewRef ?? null
+}
+
 watch(
-  bodyRef,
-  (el) => {
+  scrollRef,
+  () => {
+    const el = scrollView()
     if (el) virtual.containerRef.value = el
   },
   { flush: 'post' },
@@ -329,14 +343,11 @@ const fixedInfo = computed(() => {
 
 const hasFixed = computed(() => visibleColumns.value.some(isFixed))
 
-/** 列宽：给了 width 就固定，否则等分；固定列必须有确定宽度，否则用 minWidth 兜底 */
 /**
  * 每一列的最终宽度（px），表头和表体都从这里取，是唯一来源。
  *
- * 原来是「有宽度就 flex-basis，没宽度就 flex: 1 1 0 平分剩余」。
- * 表头和表体是两个独立的滚动容器，一边有滚动条一边没有，可用宽度差几像素，
- * 平分出来的列宽就不一样 —— 冻结列在两边错位就是这么来的。
- * 现在宽度全部算死，富余的空间补给最后一个「非冻结」列，两边算出来必然一致。
+ * 宽度全部算死，富余的空间补给最后一个「非冻结」列：
+ * 冻结列宽度保持稳定，sticky 偏移才不会跟着跳。
  */
 const colWidths = computed<Record<string, number>>(() => {
   const cols = visibleColumns.value
@@ -345,9 +356,8 @@ const colWidths = computed<Record<string, number>>(() => {
   cols.forEach((c, i) => (out[c.key] = base[i]))
 
   const sum = base.reduce((a, b) => a + b, 0) + (props.selectable ? props.selectionWidth : 0)
-  // 竖向滚动条会占掉一条宽度，分配富余空间时先把它扣掉
-  const reserve = viewportHeight.value ? scrollbarW.value : 0
-  const avail = containerWidth.value - reserve
+  // CgxScrollbar 的滚动条是覆盖层（原生滚动条已隐藏），不占内容宽度，所以不用预留
+  const avail = containerWidth.value
   if (avail > sum) {
     // 富余的宽度补给最后一个非冻结列；冻结列宽度保持稳定，sticky 偏移才不会跟着跳
     for (let i = cols.length - 1; i >= 0; i--) {
@@ -426,7 +436,7 @@ const canScrollLeft = computed(() => scrollLeftPx.value > 1)
 const canScrollRight = computed(() => scrollLeftPx.value < scrollMax.value - 1)
 
 const readScrollMetrics = () => {
-  const el = bodyRef.value
+  const el = scrollView()
   if (!el) return
   scrollLeftPx.value = el.scrollLeft
   scrollMax.value = Math.max(0, el.scrollWidth - el.clientWidth)
@@ -437,34 +447,20 @@ const readScrollMetrics = () => {
  *
  * 表头是 sticky 的，但它在流内仍然占位，所以虚拟滚动要用的「表体滚了多少」
  * 得减掉表头高度。
+ *
+ * 注意不要用回调里的 event.currentTarget：Scrollbar 的 scroll 是 rAF 合帧后
+ * 再 emit 的，那时事件已经派发完，currentTarget 是 null。直接读 view 元素。
  */
-const onScroll = (event: Event) => {
-  const el = event.currentTarget as HTMLElement
+const onScroll = () => {
+  const el = scrollView()
+  if (!el) return
   scrollLeftPx.value = el.scrollLeft
   scrollMax.value = Math.max(0, el.scrollWidth - el.clientWidth)
   virtual.scrollTop.value = Math.max(0, el.scrollTop - headerHeight.value)
 }
 
-/** 竖向滚动条宽度：用来把富余宽度分配出去时不越过滚动条 */
-const scrollbarW = ref(0)
-
-/**
- * 量滚动容器自己的竖向滚动条宽度。
- *
- * 不用 getScrollbarWidth()：那量的是一个默认样式的 div，拿到的是系统宽滚动条（约 15px），
- * 而这个容器带 .cgx-scroll，滚动条样式是自定义的，宽度不一定相同。
- * 直接读 offsetWidth - clientWidth 拿到的才是真实占位。
- */
-const measureScrollbar = () => {
-  const el = bodyRef.value
-  scrollbarW.value = el ? Math.max(0, el.offsetWidth - el.clientWidth) : 0
-}
-
 onMounted(() => {
-  nextTick(() => {
-    measureScrollbar()
-    readScrollMetrics()
-  })
+  nextTick(readScrollMetrics)
   if (typeof ResizeObserver === 'undefined') return
   // 卡片模式按容器宽度切换，所以量根节点
   if (rootRef.value) {
@@ -482,11 +478,7 @@ onBeforeUnmount(() => {
 })
 watch(
   () => [props.data, props.height, props.maxHeight, visibleColumns.value.length],
-  () =>
-    nextTick(() => {
-      measureScrollbar()
-      readScrollMetrics()
-    }),
+  () => nextTick(readScrollMetrics),
 )
 /** ---------------- 拖拽列宽 ---------------- */
 const startResize = (event: MouseEvent, col: TableColumn) => {
@@ -722,10 +714,11 @@ const classes = computed(() =>
         3. 冻结列的 sticky 偏移各自相对自己的容器算，两套基准很难对齐。
       合成一个容器之后这些问题全部消失：横向只有一份 scrollLeft，列位置天然一致。
     -->
-    <div
+    <CgxScrollbar
       v-if="!isCard"
-      ref="bodyRef"
-      :class="cx(e('scroll'), 'cgx-scroll')"
+      ref="scrollRef"
+      :class="e('scroll')"
+      :size="8"
       @scroll="onScroll"
     >
       <div :class="e('header')" role="rowgroup">
@@ -884,7 +877,7 @@ const classes = computed(() =>
         </slot>
       </div>
       </div>
-    </div>
+    </CgxScrollbar>
 
     <!-- 卡片模式：一条数据一张卡片，移动端用 -->
     <div v-else :class="e('cards')" role="list">
@@ -977,25 +970,15 @@ const classes = computed(() =>
 }
 
 /*
- * 唯一的滚动容器：表头 sticky 在里面，和表体共用一个 scrollport。
+ * 唯一的滚动容器（CgxScrollbar 的根）：表头 sticky 在里面，和表体共用一个 scrollport。
  * 横向只有一份 scrollLeft，所以列位置天然对齐，不需要任何同步逻辑。
+ *
+ * 滚动条是自绘的覆盖层，原生滚动条已在 .cgx-scrollbar__view 里隐藏，
+ * 所以不需要 scrollbar-gutter 预留，也不会出现「两边可滚距离不一样」的问题。
  */
 .cgx-table__scroll {
   flex: 1 1 auto;
   min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-
-  /*
-   * 这里刻意不用 scrollbar-gutter: stable。
-   *
-   * 它预留的 gutter 属于 padding box，而 sticky right: 0 是贴 padding box 右边缘的，
-   * 结果右冻结列会跑到 gutter 里、被滚动条压住；同时可滚距离按
-   * scrollWidth - offsetWidth 算（少一个滚动条宽度），滚到「底」时最后几像素永远看不到。
-   *
-   * 表头表体合成一个容器之后，滚动条出现 / 消失已经不会造成两边错位
-   * （它们在同一个 scrollport 里一起重排），所以这里不需要预留。
-   */
 }
 
 /* 表头：粘在滚动容器顶部 */
@@ -1294,6 +1277,11 @@ const classes = computed(() =>
 /* ---------------- 列设置 ---------------- */
 
 .cgx-table__toolbar {
+  /* 相对定位 + 高 z-index：面板要盖过 sticky 表头（z-index: 3）和冻结列（z-index: 2）。
+     不抬这一层的话，__settings 的 z-index 只在自己的层叠上下文里生效，
+     整块仍然排在表头下面，面板就被冻结列压住了。 */
+  position: relative;
+  z-index: 30;
   display: flex;
   align-items: center;
   justify-content: flex-end;
