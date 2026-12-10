@@ -4287,6 +4287,13 @@ export const API: Record<string, ComponentApi> = {
     "file": "src/components/ellipsis/Ellipsis.vue",
     "props": [
       {
+        "name": "text",
+        "type": "string",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
         "name": "content",
         "type": "string",
         "required": false,
@@ -7175,6 +7182,9 @@ export const API: Record<string, ComponentApi> = {
       },
       {
         "name": "default"
+      },
+      {
+        "name": "description"
       }
     ],
     "methods": [
@@ -7294,10 +7304,13 @@ export const API: Record<string, ComponentApi> = {
         "name": "reference"
       },
       {
+        "name": "default"
+      },
+      {
         "name": "title"
       },
       {
-        "name": "default"
+        "name": "content"
       },
       {
         "name": "footer"

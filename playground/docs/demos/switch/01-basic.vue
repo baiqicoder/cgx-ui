@@ -10,10 +10,10 @@ const status = ref('on')
 
 <template>
   <CgxSpace :size="16" align="center">
-    <CgxSwitch v-model="on" />
-    <CgxSwitch v-model="dark" active-text="夜间" inactive-text="白天" inline-prompt />
-    <CgxSwitch v-model="status" active-value="on" inactive-value="off" />
-    <CgxSwitch :model-value="true" loading />
-    <CgxSwitch :model-value="false" disabled />
+    <CgxSwitch v-model="on" aria-label="示例开关" />
+    <CgxSwitch v-model="dark" active-text="夜间" inactive-text="白天" inline-prompt aria-label="夜间模式" />
+    <CgxSwitch v-model="status" active-value="on" inactive-value="off" aria-label="状态开关" />
+    <CgxSwitch :model-value="true" loading aria-label="加载中开关" />
+    <CgxSwitch :model-value="false" disabled aria-label="禁用开关" />
   </CgxSpace>
 </template>

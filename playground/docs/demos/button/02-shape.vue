@@ -12,7 +12,7 @@
       <CgxButton type="primary" plain>朴素</CgxButton>
       <CgxButton type="success" plain>朴素</CgxButton>
       <CgxButton type="primary" round>圆角</CgxButton>
-      <CgxButton type="primary" circle>
+      <CgxButton type="primary" circle aria-label="新增">
         <CgxIcon name="plus" :size="15" />
       </CgxButton>
     </CgxSpace>

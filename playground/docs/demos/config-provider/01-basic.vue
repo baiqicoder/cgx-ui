@@ -12,7 +12,7 @@ const disabled = ref(false)
       <CgxSpace :size="10" wrap align="center">
         <CgxButton type="primary">小号按钮</CgxButton>
         <CgxInput placeholder="小号输入框" style="width: 160px" />
-        <CgxSwitch :model-value="true" />
+        <CgxSwitch :model-value="true" aria-label="小号开关" />
         <CgxSelect :options="[{ label: '选项一', value: 1 }]" placeholder="小号选择器" style="width: 140px" />
       </CgxSpace>
     </CgxConfigProvider>
@@ -25,7 +25,7 @@ const disabled = ref(false)
     </CgxConfigProvider>
 
     <CgxSpace :size="10" align="center">
-      <CgxSwitch v-model="disabled" />
+      <CgxSwitch v-model="disabled" aria-label="切换全局禁用" />
       <CgxText size="sm" type="secondary">切换第一组的全局禁用</CgxText>
     </CgxSpace>
   </CgxSpace>
