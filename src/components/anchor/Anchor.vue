@@ -52,9 +52,39 @@ const getContainer = (): HTMLElement | Window => {
   return props.container
 }
 
+/** 找元素最近的可滚动祖先 */
+const findScrollParent = (el: HTMLElement | null): HTMLElement | Window => {
+  let cur = el?.parentElement ?? null
+  while (cur) {
+    const cs = getComputedStyle(cur)
+    if (/(auto|scroll|overlay)/.test(cs.overflowY) && cur.scrollHeight > cur.clientHeight) return cur
+    cur = cur.parentElement
+  }
+  return window
+}
+
+/** 自动解析出来的容器，解析一次就缓存 */
+let cachedContainer: HTMLElement | Window | null = null
+
+/**
+ * 实际使用的滚动容器。
+ *
+ * 不传 container 时不能直接当 window —— 锚点目标常常在页面里某个
+ * overflow: auto 的区块中，这时 window.scrollTo 是空操作，点了锚点页面纹丝不动。
+ * 所以跟着第一个目标元素最近的可滚动祖先走，实在没有才回退到 window。
+ */
+const resolveContainer = (): HTMLElement | Window => {
+  if (props.container) return getContainer()
+  if (cachedContainer) return cachedContainer
+  const first = flat.value.length ? document.getElementById(flat.value[0].href) : null
+  if (!first) return window
+  cachedContainer = findScrollParent(first)
+  return cachedContainer
+}
+
 const update = () => {
   if (typeof window === 'undefined') return
-  const container = getContainer()
+  const container = resolveContainer()
   const isWindow = container === window
 
   // 吸顶判定
@@ -85,7 +115,7 @@ const onScroll = rafThrottle(update)
 const scrollTo = (href: string) => {
   const el = document.getElementById(href)
   if (!el) return
-  const container = getContainer()
+  const container = resolveContainer()
   const behavior: ScrollBehavior = props.smooth ? 'smooth' : 'auto'
 
   if (container === window) {
@@ -108,14 +138,14 @@ const onKeydown = (event: KeyboardEvent, href: string) => {
 }
 
 onMounted(() => {
-  const container = getContainer()
+  const container = resolveContainer()
   container.addEventListener('scroll', onScroll, { passive: true })
   window.addEventListener('resize', onScroll, { passive: true })
   update()
 })
 
 onBeforeUnmount(() => {
-  const container = getContainer()
+  const container = resolveContainer()
   container.removeEventListener('scroll', onScroll)
   window.removeEventListener('resize', onScroll)
 })
