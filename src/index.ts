@@ -335,7 +335,12 @@ export * from './composables'
 export type { ScrollViewState, ScrollViewDirection, ScrollViewScrollbarMode } from './components/scroll-view/types'
 export type { CountToEffect, CountToEasing } from './components/count-to/types'
 export type { SelectOption, SelectValue } from './components/select/types'
-export type { TableColumn, TableAlign, SortOrder } from './components/table/types'
+export type {
+  TableColumn,
+  TableAlign,
+  SortOrder,
+  TableColumnState,
+} from './components/table/types'
 export type { TreeNode, FlatTreeNode, CheckState } from './components/tree/types'
 export type { DropdownItem } from './components/dropdown/types'
 export type { FormRule } from './components/form/context'

@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useClickOutside } from '../../composables/use-click-outside'
 import { useVirtualList } from '../../composables/use-virtual-list'
 import { cx } from '../../utils'
 import CgxIcon from '../icon/Icon.vue'
 import CgxEmpty from '../empty/Empty.vue'
 import CgxCheckbox from '../checkbox/Checkbox.vue'
 import CgxSkeleton from '../skeleton/Skeleton.vue'
-import type { SortOrder, TableColumn } from './types'
+import type { SortOrder, TableColumn, TableColumnState } from './types'
+import { useColumnState } from './use-column-state'
 
 defineOptions({ name: 'CgxTable' })
 
@@ -44,6 +46,16 @@ const props = withDefaults(
     selectionWidth?: number
     /** 哪些行可勾选（返回 false 则该行 checkbox 置灰、全选时跳过） */
     rowSelectable?: (row: Row, index: number) => boolean
+    /** 显示「列设置」面板：显隐 / 冻结 / 拖动排序 */
+    columnSettings?: boolean
+    /** 把列宽、显隐、顺序、冻结缓存到 localStorage 的 key；不传则不缓存 */
+    persistKey?: string
+    /** 外部给一份列状态作为初值，之后由用户操作接管 */
+    columnState?: Partial<TableColumnState>
+    /** 卡片模式：一条数据一张卡片，主要给移动端；'auto' 按容器宽度自动切 */
+    cardMode?: boolean | 'auto'
+    /** card-mode="auto" 时切到卡片模式的容器宽度阈值（px） */
+    cardBreakpoint?: number
   }>(),
   {
     size: 'md',
@@ -56,6 +68,9 @@ const props = withDefaults(
     emptyText: '暂无数据',
     selectable: false,
     selectionWidth: 44,
+    columnSettings: false,
+    cardMode: false,
+    cardBreakpoint: 640,
   },
 )
 
@@ -65,6 +80,7 @@ const emit = defineEmits<{
   (e: 'column-resize', key: string, width: number): void
   (e: 'update:selectedKeys', keys: Array<string | number>): void
   (e: 'selection-change', keys: Array<string | number>, rows: Row[]): void
+  (e: 'column-change', state: TableColumnState): void
 }>()
 
 const { b, e, m, is, join } = useNamespace('table')
@@ -89,6 +105,19 @@ const sortedData = computed<Row[]>(() => {
   })
 })
 
+/* ---------------- 卡片模式 ---------------- */
+const rootRef = ref<HTMLElement | null>(null)
+const containerWidth = ref(0)
+let cardObserver: ResizeObserver | null = null
+
+const isCard = computed(
+  () =>
+    props.cardMode === true ||
+    (props.cardMode === 'auto' &&
+      containerWidth.value > 0 &&
+      containerWidth.value <= props.cardBreakpoint),
+)
+
 const wantsVirtual = computed(() => {
   if (props.virtual === false) return false
   if (props.virtual === true) return true
@@ -105,7 +134,9 @@ const viewportHeight = computed(() => {
 })
 
 /** 只有拿到确定高度才能虚拟滚动，否则可见区间量不准 */
-const virtualEnabled = computed(() => wantsVirtual.value && viewportHeight.value !== undefined)
+const virtualEnabled = computed(
+  () => wantsVirtual.value && viewportHeight.value !== undefined && !isCard.value,
+)
 
 const virtual = useVirtualList(sortedData, {
   itemHeight: props.rowHeight,
@@ -220,29 +251,60 @@ const toggleAllSelection = () => {
 /** 清空选中（也支持 ref 调用） */
 const clearSelection = () => commitSelection([])
 
-defineExpose({ clearSelection, selectedKeys: currentSelectedKeys })
+/** ---------------- 列状态：顺序 / 显隐 / 列宽 / 冻结 ---------------- */
+const columnsApi = useColumnState({
+  columns: () => props.columns,
+  storageKey: () => props.persistKey,
+  minColumnWidth: () => props.minColumnWidth,
+  onChange: (state) => emit('column-change', state),
+})
 
-/** ---------------- 列宽 / 固定列 ---------------- */
-const widthOverrides = ref<Record<string, number>>({})
+// 外部传入的初始列状态（只在挂载时用一次，之后交给用户操作）
+columnsApi.apply(props.columnState)
 
-const pxOf = (v: number | string | undefined): number | undefined => {
-  if (typeof v === 'number') return v
-  if (typeof v === 'string' && /^\d+(\.\d+)?px$/.test(v.trim())) return parseFloat(v)
-  return undefined
-}
+const { allColumns, visibleColumns, hiddenSet, canHide, toggleVisible, cycleFixed } = columnsApi
+
+/** 拖拽过程中只做预览，松手才写进列状态 */
+const resizePreview = ref<{ key: string; width: number } | null>(null)
 
 const widthOf = (col: TableColumn): number | undefined =>
-  widthOverrides.value[col.key] ?? pxOf(col.width)
+  resizePreview.value?.key === col.key ? resizePreview.value.width : columnsApi.widthOf(col)
 
-const minWidthOf = (col: TableColumn): number => pxOf(col.minWidth) ?? props.minColumnWidth
+const minWidthOf = (col: TableColumn): number => columnsApi.minWidthOf(col)
 
-const fixedInfo = computed(() => {
-  const left: TableColumn[] = []
-  const right: TableColumn[] = []
-  for (const col of props.columns) {
-    if (col.fixed === 'left') left.push(col)
-    else if (col.fixed === 'right') right.push(col)
+const fixedOf = (col: TableColumn) => columnsApi.fixedOf(col)
+
+/**
+ * 有效冻结：只认从左右两端连续的那一段。
+ * 中间夹了非冻结列的「冻结列」不算数 —— 它的 sticky 偏移会和相邻列叠在一起，
+ * 表现出来就是交界处错位、拖动时来回抖。
+ */
+const effectiveFixed = computed(() => {
+  const map: Record<string, 'left' | 'right'> = {}
+  const cols = visibleColumns.value
+  for (const col of cols) {
+    if (fixedOf(col) !== 'left') break
+    map[col.key] = 'left'
   }
+  for (let i = cols.length - 1; i >= 0; i--) {
+    if (fixedOf(cols[i]) !== 'right') break
+    map[cols[i].key] = 'right'
+  }
+  return map
+})
+
+const isFixedLeft = (col: TableColumn) => effectiveFixed.value[col.key] === 'left'
+const isFixedRight = (col: TableColumn) => effectiveFixed.value[col.key] === 'right'
+const isFixed = (col: TableColumn) => isFixedLeft(col) || isFixedRight(col)
+
+/**
+ * 固定列的 sticky 偏移。
+ * 只统计「可见」的冻结列：隐藏掉的列不占位置，否则会空出一条缝。
+ */
+const fixedInfo = computed(() => {
+  const cols = visibleColumns.value
+  const left = cols.filter(isFixedLeft)
+  const right = cols.filter(isFixedRight)
   const widthFor = (col: TableColumn) => widthOf(col) ?? minWidthOf(col)
   const leftOffsets: Record<string, number> = {}
   // 多选列本身 sticky 在最左，固定左列要顺延它的宽度
@@ -265,38 +327,75 @@ const fixedInfo = computed(() => {
   }
 })
 
-const hasFixed = computed(
-  () => props.columns.some((c) => c.fixed === 'left') || props.columns.some((c) => c.fixed === 'right'),
-)
+const hasFixed = computed(() => visibleColumns.value.some(isFixed))
 
 /** 列宽：给了 width 就固定，否则等分；固定列必须有确定宽度，否则用 minWidth 兜底 */
+/**
+ * 每一列的最终宽度（px），表头和表体都从这里取，是唯一来源。
+ *
+ * 原来是「有宽度就 flex-basis，没宽度就 flex: 1 1 0 平分剩余」。
+ * 表头和表体是两个独立的滚动容器，一边有滚动条一边没有，可用宽度差几像素，
+ * 平分出来的列宽就不一样 —— 冻结列在两边错位就是这么来的。
+ * 现在宽度全部算死，富余的空间补给最后一个「非冻结」列，两边算出来必然一致。
+ */
+const colWidths = computed<Record<string, number>>(() => {
+  const cols = visibleColumns.value
+  const base = cols.map((c) => widthOf(c) ?? minWidthOf(c))
+  const out: Record<string, number> = {}
+  cols.forEach((c, i) => (out[c.key] = base[i]))
+
+  const sum = base.reduce((a, b) => a + b, 0) + (props.selectable ? props.selectionWidth : 0)
+  // 竖向滚动条会占掉一条宽度，分配富余空间时先把它扣掉
+  const reserve = viewportHeight.value ? scrollbarW.value : 0
+  const avail = containerWidth.value - reserve
+  if (avail > sum) {
+    // 富余的宽度补给最后一个非冻结列；冻结列宽度保持稳定，sticky 偏移才不会跟着跳
+    for (let i = cols.length - 1; i >= 0; i--) {
+      if (!isFixed(cols[i])) {
+        out[cols[i].key] = base[i] + (avail - sum)
+        break
+      }
+    }
+  }
+  return out
+})
+
 const colStyle = (col: TableColumn): Record<string, string> => {
-  const fixed = col.fixed === 'left' || col.fixed === 'right'
-  const w = widthOf(col) ?? (fixed ? minWidthOf(col) : undefined)
-  const minW = `${minWidthOf(col)}px`
-  if (w) return { flex: `0 0 ${w}px`, width: `${w}px`, minWidth: minW }
-  return { flex: '1 1 0', minWidth: minW }
+  const w = colWidths.value[col.key] ?? minWidthOf(col)
+  return { flex: `0 0 ${w}px`, width: `${w}px`, minWidth: `${minWidthOf(col)}px` }
 }
 
 /** 单元格样式：固定列额外挂 sticky 偏移 */
+/**
+ * 单元格样式：固定列额外挂 sticky 偏移。
+ *
+ * 表头和表体在同一个 scrollport 里，所以这里的偏移两边完全通用，
+ * 不需要给表头单独补偿什么。
+ */
 const cellStyle = (col: TableColumn) => {
   const style: Record<string, string> = colStyle(col)
-  if (col.fixed === 'left') {
+  if (isFixedLeft(col)) {
     style.position = 'sticky'
     style.left = `${fixedInfo.value.leftOffsets[col.key] ?? 0}px`
-  } else if (col.fixed === 'right') {
+  } else if (isFixedRight(col)) {
     style.position = 'sticky'
     style.right = `${fixedInfo.value.rightOffsets[col.key] ?? 0}px`
   }
   return style
 }
 
+/**
+ * 冻结列的类。
+ * cgx-is-last-fixed-left / cgx-is-first-fixed-right 只是「边界画在哪」的钩子，
+ * 本身不带任何视觉样式 —— 真正的边界由伪元素按整格高铺出来（见 CSS），
+ * 相邻行首尾相接，看上去是一整条连贯的列边界，而不是一段一段的。
+ */
 const fixedClass = (col: TableColumn) =>
   cx(
-    col.fixed === 'left' && 'cgx-table__cell--fixed-left',
-    col.fixed === 'right' && 'cgx-table__cell--fixed-right',
-    col.fixed === 'left' && col.key === fixedInfo.value.lastLeft && 'cgx-is-last-fixed-left',
-    col.fixed === 'right' && col.key === fixedInfo.value.firstRight && 'cgx-is-first-fixed-right',
+    isFixedLeft(col) && 'cgx-table__cell--fixed-left',
+    isFixedRight(col) && 'cgx-table__cell--fixed-right',
+    isFixedLeft(col) && col.key === fixedInfo.value.lastLeft && 'cgx-is-last-fixed-left',
+    isFixedRight(col) && col.key === fixedInfo.value.firstRight && 'cgx-is-first-fixed-right',
   )
 
 const thClass = (col: TableColumn) =>
@@ -316,80 +415,125 @@ const cellClass = (col: TableColumn) =>
   )
 
 /** ---------------- 横向滚动同步（表头跟着表体走） ---------------- */
-const headerRef = ref<HTMLElement | null>(null)
-const gutter = ref(0)
-let syncing = false
 
-const onBodyScroll = (event: Event) => {
-  virtual.onScroll(event)
-  if (syncing) return
-  const header = headerRef.value
-  if (!header) return
-  syncing = true
-  header.scrollLeft = (event.currentTarget as HTMLElement).scrollLeft
-  syncing = false
-}
+/** 拖列宽中：这期间布局每帧都在变，不再量滚动条宽度 */
+const resizingKey = ref('')
 
-const onHeaderScroll = (event: Event) => {
-  if (syncing) return
-  const body = bodyRef.value
-  if (!body) return
-  syncing = true
-  body.scrollLeft = (event.currentTarget as HTMLElement).scrollLeft
-  syncing = false
-}
+/** 横向滚动位置，用来决定冻结列交界处要不要投影 */
+const scrollLeftPx = ref(0)
+const scrollMax = ref(0)
+const canScrollLeft = computed(() => scrollLeftPx.value > 1)
+const canScrollRight = computed(() => scrollLeftPx.value < scrollMax.value - 1)
 
-/** 表体出现纵向滚动条时，表头右侧留出同样宽度，避免列错位 */
-const updateGutter = () => {
+const readScrollMetrics = () => {
   const el = bodyRef.value
   if (!el) return
-  gutter.value = Math.max(0, el.offsetWidth - el.clientWidth)
+  scrollLeftPx.value = el.scrollLeft
+  scrollMax.value = Math.max(0, el.scrollWidth - el.clientWidth)
 }
 
-const headerRowStyle = computed(() =>
-  gutter.value > 0 ? { paddingRight: `${gutter.value}px` } : {},
-)
+/**
+ * 唯一的滚动容器：表头和表体都在里面，横向只有一份 scrollLeft。
+ *
+ * 表头是 sticky 的，但它在流内仍然占位，所以虚拟滚动要用的「表体滚了多少」
+ * 得减掉表头高度。
+ */
+const onScroll = (event: Event) => {
+  const el = event.currentTarget as HTMLElement
+  scrollLeftPx.value = el.scrollLeft
+  scrollMax.value = Math.max(0, el.scrollWidth - el.clientWidth)
+  virtual.scrollTop.value = Math.max(0, el.scrollTop - headerHeight.value)
+}
 
-let gutterObserver: ResizeObserver | null = null
+/** 竖向滚动条宽度：用来把富余宽度分配出去时不越过滚动条 */
+const scrollbarW = ref(0)
+
+/**
+ * 量滚动容器自己的竖向滚动条宽度。
+ *
+ * 不用 getScrollbarWidth()：那量的是一个默认样式的 div，拿到的是系统宽滚动条（约 15px），
+ * 而这个容器带 .cgx-scroll，滚动条样式是自定义的，宽度不一定相同。
+ * 直接读 offsetWidth - clientWidth 拿到的才是真实占位。
+ */
+const measureScrollbar = () => {
+  const el = bodyRef.value
+  scrollbarW.value = el ? Math.max(0, el.offsetWidth - el.clientWidth) : 0
+}
+
 onMounted(() => {
-  nextTick(updateGutter)
-  if (typeof ResizeObserver !== 'undefined' && bodyRef.value) {
-    gutterObserver = new ResizeObserver(updateGutter)
-    gutterObserver.observe(bodyRef.value)
+  nextTick(() => {
+    measureScrollbar()
+    readScrollMetrics()
+  })
+  if (typeof ResizeObserver === 'undefined') return
+  // 卡片模式按容器宽度切换，所以量根节点
+  if (rootRef.value) {
+    containerWidth.value = rootRef.value.clientWidth
+    cardObserver = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect.width
+      if (typeof w === 'number') containerWidth.value = w
+    })
+    cardObserver.observe(rootRef.value)
   }
 })
 onBeforeUnmount(() => {
-  gutterObserver?.disconnect()
-  gutterObserver = null
+  cardObserver?.disconnect()
+  cardObserver = null
 })
 watch(
-  () => [props.data, props.height, props.maxHeight, props.resizable],
-  () => nextTick(updateGutter),
+  () => [props.data, props.height, props.maxHeight, visibleColumns.value.length],
+  () =>
+    nextTick(() => {
+      measureScrollbar()
+      readScrollMetrics()
+    }),
 )
-
-/** ---------------- 拖拽调列宽 ---------------- */
-const resizingKey = ref('')
-
+/** ---------------- 拖拽列宽 ---------------- */
 const startResize = (event: MouseEvent, col: TableColumn) => {
   if (!props.resizable) return
   const handle = event.currentTarget as HTMLElement
   const th = handle.closest(`.${e('th')}`) as HTMLElement | null
-  const startWidth = th?.offsetWidth ?? widthOf(col) ?? minWidthOf(col)
+  // 用实测宽度起算：列定义里可能只写了 minWidth，和实际渲染宽度不一定相等
+  const startWidth = Math.round(
+    th?.getBoundingClientRect().width ?? widthOf(col) ?? minWidthOf(col),
+  )
   const startX = event.clientX
   const minW = minWidthOf(col)
   resizingKey.value = col.key
 
+  // 一帧最多写一次预览：mousemove 一帧可能来好几次，每次都触发重排就会看着抖
+  let frame = 0
+  let nextWidth = startWidth
+
+  const flush = () => {
+    frame = 0
+    if (nextWidth === resizePreview.value?.width) return
+    resizePreview.value = { key: col.key, width: nextWidth }
+  }
+
   const onMove = (moveEvent: MouseEvent) => {
-    const next = Math.max(minW, Math.round(startWidth + moveEvent.clientX - startX))
-    widthOverrides.value = { ...widthOverrides.value, [col.key]: next }
+    nextWidth = Math.max(minW, Math.round(startWidth + moveEvent.clientX - startX))
+    if (frame) return
+    frame = requestAnimationFrame(flush)
   }
   const onUp = () => {
+    if (frame) {
+      cancelAnimationFrame(frame)
+      frame = 0
+      flush()
+    }
     window.removeEventListener('mousemove', onMove)
     window.removeEventListener('mouseup', onUp)
     document.body.style.userSelect = ''
     resizingKey.value = ''
-    const final = widthOverrides.value[col.key]
-    if (final !== undefined) emit('column-resize', col.key, final)
+    const final = resizePreview.value?.width
+    if (final !== undefined) {
+      columnsApi.setWidth(col.key, final)
+      emit('column-resize', col.key, final)
+    }
+    resizePreview.value = null
+    // 列宽定下来后再量一次滚动范围（决定冻结列交界处要不要投影）
+    nextTick(readScrollMetrics)
   }
 
   window.addEventListener('mousemove', onMove)
@@ -397,15 +541,86 @@ const startResize = (event: MouseEvent, col: TableColumn) => {
   document.body.style.userSelect = 'none'
 }
 
+/* ---------------- 列设置面板 ---------------- */
+const settingsOpen = ref(false)
+const settingsRef = ref<HTMLElement | null>(null)
+
+useClickOutside(
+  settingsRef,
+  () => (settingsOpen.value = false),
+  () => settingsOpen.value,
+)
+
+const dragKey = ref('')
+const dragOverKey = ref('')
+
+const onColumnDragStart = (event: DragEvent, col: TableColumn) => {
+  dragKey.value = col.key
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = 'move'
+    // Firefox 不 setData 就不让拖
+    event.dataTransfer.setData('text/plain', col.key)
+  }
+}
+
+const onColumnDragOver = (col: TableColumn) => {
+  if (!dragKey.value) return
+  dragOverKey.value = col.key
+}
+
+const onColumnDrop = (col: TableColumn) => {
+  if (dragKey.value) columnsApi.moveColumn(dragKey.value, col.key)
+  onColumnDragEnd()
+}
+
+const onColumnDragEnd = () => {
+  dragKey.value = ''
+  dragOverKey.value = ''
+}
+
+const resetColumnState = () => {
+  columnsApi.reset()
+  settingsOpen.value = false
+}
+
+const fixedIcon = (col: TableColumn) => {
+  const f = fixedOf(col)
+  return f === 'left' ? 'chevron-left' : f === 'right' ? 'chevron-right' : 'minus'
+}
+
+const fixedTitle = (col: TableColumn) => {
+  const f = fixedOf(col)
+  return f === 'left'
+    ? '已冻结在左侧，点击改到右侧'
+    : f === 'right'
+      ? '已冻结在右侧，点击取消'
+      : '冻结到左侧'
+}
+
+/* ---------------- 卡片模式 ---------------- */
+/** 卡片标题列：标了 cardTitle 的那列，否则第一列 */
+const cardTitleColumn = computed(
+  () => visibleColumns.value.find((c) => c.cardTitle) ?? visibleColumns.value[0],
+)
+
+/** 卡片正文：除标题列之外的可见列，cardVisible=false 的跳过 */
+const cardFields = computed(() =>
+  visibleColumns.value.filter(
+    (c) => c.key !== cardTitleColumn.value?.key && !c.cardTitle && (c.cardVisible ?? true),
+  ),
+)
+
+const cardTitleText = (row: Row, index: number) => {
+  const col = cardTitleColumn.value
+  return col ? cellText(row, col, index) : ''
+}
+
+defineExpose({ clearSelection, selectedKeys: currentSelectedKeys, resetColumnState })
+
 const tableStyle = computed(() => ({
   height: typeof props.height === 'number' ? `${props.height}px` : props.height,
   maxHeight: typeof props.maxHeight === 'number' ? `${props.maxHeight}px` : props.maxHeight,
 }))
-
-const bodyStyle = computed(() => {
-  if (!viewportHeight.value) return {}
-  return { height: `${viewportHeight.value}px` }
-})
 
 const spacerStyle = computed(() => ({ height: `${virtual.totalHeight.value}px` }))
 
@@ -424,14 +639,97 @@ const classes = computed(() =>
     is('virtual', virtualEnabled.value),
     is('fixed-columns', hasFixed.value),
     is('resizable', props.resizable),
+    is('card', isCard.value),
+    is('settings-open', settingsOpen.value),
+    is('resizing', !!resizingKey.value),
+    is('scrolled-left', canScrollLeft.value),
+    is('scrolled-right', canScrollRight.value),
   ),
 )
 </script>
 
 <template>
-  <div :class="classes" :style="tableStyle" role="table">
-    <div ref="headerRef" :class="e('header')" role="rowgroup" @scroll="onHeaderScroll">
-      <div :class="e('row')" role="row" :style="headerRowStyle">
+  <div ref="rootRef" :class="classes" :style="tableStyle" :role="isCard ? 'list' : 'table'">
+    <!-- 列设置：显隐 / 冻结 / 拖动排序 -->
+    <div v-if="columnSettings" :class="e('toolbar')">
+      <slot name="toolbar" />
+      <div ref="settingsRef" :class="e('settings')">
+        <button
+          type="button"
+          :class="e('settings-btn')"
+          :aria-expanded="settingsOpen"
+          @click="settingsOpen = !settingsOpen"
+        >
+          <CgxIcon name="settings" :size="14" />
+          <span>列设置</span>
+          <span :class="e('settings-count')">{{ visibleColumns.length }}/{{ allColumns.length }}</span>
+        </button>
+
+        <div v-if="settingsOpen" :class="e('settings-panel')" role="dialog" aria-label="列设置">
+          <div :class="e('settings-head')">
+            <span>拖动排序，勾选显示</span>
+            <button type="button" :class="e('settings-reset')" @click="resetColumnState">重置</button>
+          </div>
+          <ul :class="e('settings-list')">
+            <li
+              v-for="col in allColumns"
+              :key="col.key"
+              :class="[
+                e('settings-item'),
+                is('dragging', dragKey === col.key),
+                is('drag-over', dragOverKey === col.key && dragKey !== col.key),
+              ]"
+              draggable="true"
+              @dragstart="onColumnDragStart($event, col)"
+              @dragover.prevent="onColumnDragOver(col)"
+              @drop.prevent="onColumnDrop(col)"
+              @dragend="onColumnDragEnd"
+            >
+              <CgxIcon name="drag" :size="12" :class="e('settings-handle')" />
+              <CgxCheckbox
+                :model-value="!hiddenSet.has(col.key)"
+                :disabled="!hiddenSet.has(col.key) && !canHide(col)"
+                size="sm"
+                @update:model-value="toggleVisible(col.key)"
+              />
+              <span :class="e('settings-name')">{{ col.title }}</span>
+              <button
+                type="button"
+                :class="e('settings-fixed')"
+                :title="fixedTitle(col)"
+                @click="cycleFixed(col)"
+              >
+                <CgxIcon
+                  :name="fixedIcon(col)"
+                  :size="12"
+                  :stroke-width="2.2"
+                  :class="is('fixed-on', !!fixedOf(col))"
+                />
+              </button>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!--
+      单一滚动容器：表头 sticky 在顶部，和表体共用同一个 scrollport。
+
+      以前是表头 / 表体两个独立滚动容器，靠 JS 同步 scrollLeft，有三个绕不过去的坑：
+        1. scroll 事件是异步派发的，靠标志位防回环并不可靠，两边会互相拉扯；
+        2. 表头为了避开竖向滚动条得少一块可视宽度，两边能滚的距离不一样，
+           滚到边上必然差那几个像素；
+        3. 冻结列的 sticky 偏移各自相对自己的容器算，两套基准很难对齐。
+      合成一个容器之后这些问题全部消失：横向只有一份 scrollLeft，列位置天然一致。
+    -->
+    <div
+      v-if="!isCard"
+      ref="bodyRef"
+      :class="cx(e('scroll'), 'cgx-scroll')"
+      @scroll="onScroll"
+    >
+      <div :class="e('header')" role="rowgroup">
+        <div :class="e('row')" role="row">
         <div
           v-if="selectable"
           :class="cx(e('th'), 'cgx-table__cell--selection')"
@@ -448,7 +746,7 @@ const classes = computed(() =>
           />
         </div>
         <div
-          v-for="col in columns"
+          v-for="col in visibleColumns"
           :key="col.key"
           :class="thClass(col)"
           :style="cellStyle(col)"
@@ -490,15 +788,10 @@ const classes = computed(() =>
           />
         </div>
       </div>
-    </div>
+      </div>
 
-    <div
-      ref="bodyRef"
-      :class="cx(e('body'), 'cgx-scroll')"
-      :style="bodyStyle"
-      role="rowgroup"
-      @scroll="onBodyScroll"
-    >
+      <div :class="e('body')" role="rowgroup">
+      <!-- 与表头同一份列宽 -->
       <div v-if="virtualEnabled" :class="e('spacer')" :style="spacerStyle">
         <div
           v-for="item in rows"
@@ -523,7 +816,7 @@ const classes = computed(() =>
             />
           </div>
           <div
-            v-for="col in columns"
+            v-for="col in visibleColumns"
             :key="col.key"
             :class="cellClass(col)"
             :style="cellStyle(col)"
@@ -566,7 +859,7 @@ const classes = computed(() =>
             />
           </div>
           <div
-            v-for="col in columns"
+            v-for="col in visibleColumns"
             :key="col.key"
             :class="cellClass(col)"
             :style="cellStyle(col)"
@@ -584,6 +877,64 @@ const classes = computed(() =>
           </div>
         </div>
       </template>
+
+      <div v-if="!rows.length && !loading" :class="e('empty')">
+        <slot name="empty">
+          <CgxEmpty :description="emptyText" size="sm" />
+        </slot>
+      </div>
+      </div>
+    </div>
+
+    <!-- 卡片模式：一条数据一张卡片，移动端用 -->
+    <div v-else :class="e('cards')" role="list">
+      <div
+        v-for="item in rows"
+        :key="String(keyOf(item.row, item.index))"
+        :class="cx(e('card'), currentIndex === item.index && 'cgx-is-current')"
+        role="listitem"
+        @click="onRowClick(item.row, item.index, $event)"
+      >
+        <div :class="e('card-head')">
+          <CgxCheckbox
+            v-if="selectable"
+            :model-value="isRowSelected(item.row, item.index)"
+            :disabled="!isRowSelectable(item.row, item.index)"
+            size="sm"
+            @update:model-value="toggleRowSelection(item.row, item.index)"
+            @click.stop
+          />
+          <slot name="card-title" :row="item.row" :index="item.index" :column="cardTitleColumn">
+            <span :class="e('card-title')">{{ cardTitleText(item.row, item.index) }}</span>
+          </slot>
+          <div :class="e('card-extra')">
+            <slot name="card-extra" :row="item.row" :index="item.index" />
+          </div>
+        </div>
+
+        <slot name="card" :row="item.row" :index="item.index" :columns="visibleColumns">
+          <dl :class="e('card-body')">
+            <div
+              v-for="col in cardFields"
+              :key="col.key"
+              :class="cx(e('card-field'), col.cardBody && 'cgx-is-block')"
+            >
+              <dt :class="e('card-label')">{{ col.title }}</dt>
+              <dd :class="e('card-value')">
+                <slot
+                  :name="`cell-${col.key}`"
+                  :row="item.row"
+                  :value="item.row[col.key]"
+                  :index="item.index"
+                  :column="col"
+                >
+                  {{ cellText(item.row, col, item.index) }}
+                </slot>
+              </dd>
+            </div>
+          </dl>
+        </slot>
+      </div>
 
       <div v-if="!rows.length && !loading" :class="e('empty')">
         <slot name="empty">
@@ -620,29 +971,54 @@ const classes = computed(() =>
   border: 1px solid var(--cgx-color-border);
 }
 
+/* 列设置面板是绝对定位的，开着的时候不能裁切，否则短表格会把面板切掉 */
+.cgx-table.cgx-is-settings-open {
+  overflow: visible;
+}
+
+/*
+ * 唯一的滚动容器：表头 sticky 在里面，和表体共用一个 scrollport。
+ * 横向只有一份 scrollLeft，所以列位置天然对齐，不需要任何同步逻辑。
+ */
+.cgx-table__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+
+  /*
+   * 这里刻意不用 scrollbar-gutter: stable。
+   *
+   * 它预留的 gutter 属于 padding box，而 sticky right: 0 是贴 padding box 右边缘的，
+   * 结果右冻结列会跑到 gutter 里、被滚动条压住；同时可滚距离按
+   * scrollWidth - offsetWidth 算（少一个滚动条宽度），滚到「底」时最后几像素永远看不到。
+   *
+   * 表头表体合成一个容器之后，滚动条出现 / 消失已经不会造成两边错位
+   * （它们在同一个 scrollport 里一起重排），所以这里不需要预留。
+   */
+}
+
+/* 表头：粘在滚动容器顶部 */
 .cgx-table__header {
-  flex: none;
-  overflow-x: auto;
-  overflow-y: hidden;
+  position: sticky;
+  top: 0;
+  z-index: 3;
   background: var(--cgx-table-head-bg);
-  scrollbar-width: none;
 }
 
-.cgx-table__header::-webkit-scrollbar {
-  display: none;
-}
-
+/* 列宽都由 colStyle 算死，行只负责把它们摆开：不参与平分，表头表体才对得齐 */
+/* 列宽都由 colStyle 算死；行宽取列宽之和（min-width 兜住不满一屏的短表） */
 .cgx-table__row {
   display: flex;
   align-items: stretch;
-  width: 100%;
+  width: max-content;
+  min-width: 100%;
 }
 
 .cgx-table__row--virtual {
   position: absolute;
   top: 0;
   left: 0;
-  right: 0;
   will-change: transform;
 }
 
@@ -650,7 +1026,8 @@ const classes = computed(() =>
   position: relative;
   display: flex;
   align-items: center;
-  flex: 1 1 0;
+  flex: none;
+  box-sizing: border-box;
   min-width: 0;
   height: 44px;
   padding: 0 14px;
@@ -716,18 +1093,9 @@ const classes = computed(() =>
   color: var(--cgx-color-primary);
 }
 
-/* 表体：有高度时内部滚动，没有高度时自然撑开 */
+/* 表体：滚动交给外层的 __scroll，自己只负责排内容 */
 .cgx-table__body {
   position: relative;
-  flex: none;
-  overflow-y: auto;
-  overflow-x: auto;
-  overscroll-behavior: contain;
-}
-
-.cgx-table.cgx-is-fixed-header .cgx-table__body {
-  flex: 1 1 auto;
-  min-height: 0;
 }
 
 .cgx-table__spacer {
@@ -736,9 +1104,12 @@ const classes = computed(() =>
 }
 
 .cgx-table__td {
+  /* 冻结列要 sticky，边界伪元素也要定位，所以统一 relative */
+  position: relative;
   display: flex;
   align-items: center;
-  flex: 1 1 0;
+  flex: none;
+  box-sizing: border-box;
   min-width: 0;
   min-height: 44px;
   padding: 0 14px;
@@ -823,14 +1194,38 @@ const classes = computed(() =>
   z-index: 3;
 }
 
-.cgx-table__td.cgx-is-last-fixed-left,
-.cgx-table__th.cgx-is-last-fixed-left {
-  box-shadow: 6px 0 8px -8px rgb(0 0 0 / 45%);
+/*
+ * 冻结列和普通列交界处的那道边界。
+ *
+ * 只画 1px 实线，颜色和表格边框一样，所以看着就是「这一列的分隔线」，
+ * 而不是给每个格子贴一块冻结提示。上下相邻的格子首尾相接，整列是一条连贯的线。
+ *
+ * 用伪元素而不是 box-shadow：box-shadow 的负 spread 会连竖直方向一起缩，
+ * 每格画出来的投影上下都短一截，拼起来就是断断续续的虚线感。
+ *
+ * 只在「那一侧确实还藏着内容」时才画：没滚动时和普通表格完全一样。
+ */
+.cgx-table.cgx-is-scrolled-left .cgx-table__th.cgx-is-last-fixed-left::after,
+.cgx-table.cgx-is-scrolled-left .cgx-table__td.cgx-is-last-fixed-left::after,
+.cgx-table.cgx-is-scrolled-right .cgx-table__th.cgx-is-first-fixed-right::after,
+.cgx-table.cgx-is-scrolled-right .cgx-table__td.cgx-is-first-fixed-right::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--cgx-color-border-strong);
+  pointer-events: none;
 }
 
-.cgx-table__td.cgx-is-first-fixed-right,
-.cgx-table__th.cgx-is-first-fixed-right {
-  box-shadow: -6px 0 8px -8px rgb(0 0 0 / 45%);
+.cgx-table.cgx-is-scrolled-left .cgx-table__th.cgx-is-last-fixed-left::after,
+.cgx-table.cgx-is-scrolled-left .cgx-table__td.cgx-is-last-fixed-left::after {
+  right: 0;
+}
+
+.cgx-table.cgx-is-scrolled-right .cgx-table__th.cgx-is-first-fixed-right::after,
+.cgx-table.cgx-is-scrolled-right .cgx-table__td.cgx-is-first-fixed-right::after {
+  left: 0;
 }
 
 /* ---------------- 多选列 ---------------- */
@@ -849,6 +1244,12 @@ const classes = computed(() =>
 }
 
 /* ---------------- 列宽拖拽 ---------------- */
+/* 拖列宽时关掉单元格过渡：背景 / 边框的颜色过渡跟不上宽度变化，看着就像在抖 */
+.cgx-table.cgx-is-resizing .cgx-table__td,
+.cgx-table.cgx-is-resizing .cgx-table__th {
+  transition: none;
+}
+
 .cgx-table__resizer {
   position: absolute;
   top: 0;
@@ -889,5 +1290,279 @@ const classes = computed(() =>
   padding: var(--cgx-space-4);
   background: color-mix(in srgb, var(--cgx-color-surface) 84%, transparent);
   backdrop-filter: blur(1px);
+}
+/* ---------------- 列设置 ---------------- */
+
+.cgx-table__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex: none;
+  padding: 8px 10px;
+  background: var(--cgx-color-surface);
+  border-bottom: 1px solid var(--cgx-color-border);
+}
+
+.cgx-table__settings {
+  position: relative;
+  /* 面板要盖在表头 / 表体上面 */
+  z-index: 2;
+}
+
+.cgx-table__settings-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  font-family: var(--cgx-font-body);
+  font-size: var(--cgx-font-size-xs);
+  color: var(--cgx-color-text-2);
+  background: var(--cgx-color-surface-2);
+  border: 1px solid var(--cgx-color-border);
+  border-radius: var(--cgx-radius-full);
+  cursor: pointer;
+  transition: color var(--cgx-duration-fast) var(--cgx-ease),
+    border-color var(--cgx-duration-fast) var(--cgx-ease);
+}
+
+.cgx-table__settings-btn:hover {
+  color: var(--cgx-color-primary);
+  border-color: var(--cgx-color-primary-border);
+}
+
+.cgx-table__settings-count {
+  font-family: var(--cgx-font-mono);
+  font-size: 10px;
+  color: var(--cgx-color-text-3);
+}
+
+.cgx-table__settings-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  width: 232px;
+  padding: 8px;
+  background: var(--cgx-color-surface);
+  border: 1px solid var(--cgx-color-border);
+  border-radius: var(--cgx-radius-md);
+  box-shadow: var(--cgx-shadow-md);
+  animation: cgx-table-pop 0.16s var(--cgx-ease-out) both;
+}
+
+@keyframes cgx-table-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.cgx-table__settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px 8px;
+  font-size: var(--cgx-font-size-xs);
+  color: var(--cgx-color-text-3);
+}
+
+.cgx-table__settings-reset {
+  padding: 0;
+  font-size: var(--cgx-font-size-xs);
+  color: var(--cgx-color-primary);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.cgx-table__settings-reset:hover {
+  text-decoration: underline;
+}
+
+.cgx-table__settings-list {
+  margin: 0;
+  padding: 0;
+  max-height: 264px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.cgx-table__settings-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 6px;
+  border-radius: var(--cgx-radius-sm);
+  cursor: grab;
+  transition: background-color var(--cgx-duration-fast) var(--cgx-ease),
+    opacity var(--cgx-duration-fast) var(--cgx-ease);
+}
+
+.cgx-table__settings-item:hover {
+  background: var(--cgx-color-surface-hover);
+}
+
+.cgx-table__settings-item.cgx-is-dragging {
+  opacity: 0.4;
+}
+
+.cgx-table__settings-item.cgx-is-drag-over {
+  background: var(--cgx-color-primary-soft);
+  box-shadow: inset 0 2px 0 var(--cgx-color-primary);
+}
+
+.cgx-table__settings-handle {
+  flex: none;
+  color: var(--cgx-color-text-3);
+}
+
+.cgx-table__settings-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--cgx-font-size-sm);
+  color: var(--cgx-color-text);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cgx-table__settings-fixed {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: var(--cgx-color-text-3);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--cgx-radius-sm);
+  cursor: pointer;
+  transition: color var(--cgx-duration-fast) var(--cgx-ease),
+    border-color var(--cgx-duration-fast) var(--cgx-ease);
+}
+
+.cgx-table__settings-fixed:hover {
+  color: var(--cgx-color-primary);
+  border-color: var(--cgx-color-border);
+}
+
+.cgx-table__settings-fixed .cgx-is-fixed-on {
+  color: var(--cgx-color-primary);
+}
+
+/* ---------------- 卡片模式 ---------------- */
+
+.cgx-table__cards {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 10px;
+  overflow-y: auto;
+}
+
+.cgx-table__card {
+  padding: 12px 14px;
+  background: var(--cgx-color-surface);
+  border: 1px solid var(--cgx-color-border);
+  border-radius: var(--cgx-radius-md);
+  box-shadow: var(--cgx-shadow-xs);
+  cursor: pointer;
+  transition: transform var(--cgx-duration) var(--cgx-ease-out),
+    box-shadow var(--cgx-duration) var(--cgx-ease-out),
+    border-color var(--cgx-duration) var(--cgx-ease);
+}
+
+.cgx-table__card:hover {
+  transform: translateY(-2px);
+  border-color: var(--cgx-color-border-strong);
+  box-shadow: var(--cgx-shadow-sm);
+}
+
+.cgx-table__card.cgx-is-current {
+  border-color: var(--cgx-color-primary);
+}
+
+.cgx-table__card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.cgx-table__card-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--cgx-font-display);
+  font-size: var(--cgx-font-size-md);
+  font-weight: 600;
+  color: var(--cgx-color-text);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cgx-table__card-extra {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.cgx-table__card-body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 14px;
+  margin: 0;
+}
+
+.cgx-table__card-field {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* cardBody 的列占满一行 */
+.cgx-table__card-field.cgx-is-block {
+  grid-column: 1 / -1;
+}
+
+.cgx-table__card-label {
+  flex: none;
+  font-size: var(--cgx-font-size-xs);
+  color: var(--cgx-color-text-3);
+}
+
+.cgx-table__card-value {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--cgx-font-size-sm);
+  color: var(--cgx-color-text);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 420px) {
+  .cgx-table__card-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cgx-table__card,
+  .cgx-table__settings-panel {
+    animation: none;
+    transition: none;
+  }
+
+  .cgx-table__card:hover {
+    transform: none;
+  }
 }
 </style>
