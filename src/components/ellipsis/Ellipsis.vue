@@ -7,6 +7,8 @@ defineOptions({ name: 'CgxEllipsis' })
 const props = withDefaults(
   defineProps<{
     /** 文本内容 */
+    text?: string
+    /** text 的兼容别名，两者都传时以 text 为准 */
     content?: string
     /** 折叠时最多显示几行 */
     rows?: number
@@ -40,6 +42,9 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, is, join } = useNamespace('ellipsis')
+
+/** 正文：text 优先，content 是兼容别名 */
+const textContent = computed(() => props.text ?? props.content ?? '')
 
 /** 影子节点：始终以「折叠态」渲染，用来测量是否溢出 */
 const shadowRef = ref<HTMLElement | null>(null)
@@ -80,7 +85,7 @@ onBeforeUnmount(() => {
   observer = null
 })
 
-watch(() => [props.content, props.rows], () => nextTick(measure))
+watch(() => [textContent.value, props.rows], () => nextTick(measure))
 
 const toggle = () => {
   const next = !expandedState.value
@@ -105,13 +110,13 @@ const style = computed(() => ({
 <template>
   <component :is="tag" :class="classes" :style="style">
     <!-- 测量用的影子节点：视觉上不可见，但参与布局计算 -->
-    <div ref="shadowRef" :class="e('shadow')" aria-hidden="true">{{ content }}</div>
+    <div ref="shadowRef" :class="e('shadow')" aria-hidden="true">{{ textContent }}</div>
 
     <div
       :class="e('text')"
-      :title="tooltip && !expandedState ? content : undefined"
+      :title="tooltip && !expandedState ? textContent : undefined"
     >
-      <slot>{{ content }}</slot>
+      <slot>{{ textContent }}</slot>
     </div>
 
     <button
