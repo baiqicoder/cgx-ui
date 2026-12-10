@@ -6,12 +6,14 @@ import { ref } from 'vue'
 const on = ref(true)
 const dark = ref(false)
 const status = ref('on')
+const autoSave = ref(true)
 </script>
 
 <template>
   <CgxSpace :size="16" align="center">
     <CgxSwitch v-model="on" aria-label="示例开关" />
     <CgxSwitch v-model="dark" active-text="夜间" inactive-text="白天" inline-prompt aria-label="夜间模式" />
+    <CgxSwitch v-model="autoSave" active-text="自动保存" inactive-text="手动保存" inline-prompt aria-label="保存方式" />
     <CgxSwitch v-model="status" active-value="on" inactive-value="off" aria-label="状态开关" />
     <CgxSwitch :model-value="true" loading aria-label="加载中开关" />
     <CgxSwitch :model-value="false" disabled aria-label="禁用开关" />
