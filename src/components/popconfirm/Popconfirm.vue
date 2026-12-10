@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useSlots } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
 import { useFloating, type Placement } from '../../composables/use-floating'
 import CgxIcon from '../icon/Icon.vue'
@@ -112,6 +112,14 @@ const panelStyle = computed(() => ({
   width: `${props.width}px`,
 }))
 
+const slots = useSlots()
+
+/** 没写 #reference 时，默认插槽被拿去当触发器了 */
+const descFromDefault = computed(() => !!slots.reference && !!slots.default)
+const hasDescription = computed(
+  () => !!(props.description || descFromDefault.value || slots.description),
+)
+
 const sideClass = computed(() => `cgx-popconfirm--${floating.actualSide.value}`)
 
 const classes = computed(() =>
@@ -123,7 +131,9 @@ defineExpose({ show, hide, toggle })
 
 <template>
   <span v-bind="$attrs" ref="triggerRef" :class="b('trigger')" @click="toggle">
-    <slot name="reference" />
+    <!-- 写了 #reference 就用它，否则把默认插槽当触发器 -->
+    <slot v-if="$slots.reference" name="reference" />
+    <slot v-if="!$slots.reference" />
   </span>
 
   <Teleport to="body">
@@ -147,8 +157,10 @@ defineExpose({ show, hide, toggle })
           />
           <div :class="e('text')">
             <div :class="e('title')">{{ title }}</div>
-            <div v-if="description || $slots.default" :class="e('description')">
-              <slot>{{ description }}</slot>
+            <div v-if="hasDescription" :class="e('description')">
+              <!-- 没写 #reference 时默认插槽已经拿去当触发器了，正文走 description / #description -->
+              <slot v-if="descFromDefault" />
+              <slot v-else name="description">{{ description }}</slot>
             </div>
           </div>
         </div>

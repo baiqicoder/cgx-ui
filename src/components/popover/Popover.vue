@@ -141,7 +141,9 @@ defineExpose({ show: () => setVisible(true), hide: () => setVisible(false), togg
     @focusin="onFocusIn"
     @focusout="onFocusOut"
   >
-    <slot name="reference" />
+    <!-- 写了 #reference 就用它，否则把默认插槽当触发器 -->
+    <slot v-if="$slots.reference" name="reference" />
+    <slot v-if="!$slots.reference" />
   </span>
 
   <Teleport :to="to">
@@ -162,7 +164,9 @@ defineExpose({ show: () => setVisible(true), hide: () => setVisible(false), togg
         </div>
 
         <div :class="e('content')">
-          <slot>
+          <!-- 写了 #reference 时默认插槽归面板；否则默认插槽是触发器，面板用 content prop / #content -->
+          <slot v-if="$slots.reference" />
+          <slot v-if="!$slots.reference" name="content">
             <span v-if="content">{{ content }}</span>
           </slot>
         </div>
