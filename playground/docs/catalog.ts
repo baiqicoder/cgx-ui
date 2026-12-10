@@ -78,7 +78,7 @@ export const GROUPS: DocGroup[] = [
   {
     title: '表单',
     items: [
-      { id: 'input', title: 'Input 输入框', name: 'CgxInput', desc: 'textarea / autosize / 密码可见 / 字数统计。' },
+      { id: 'input', title: 'Input 输入框', name: 'CgxInput', desc: 'textarea / autosize / 密码可见 / 字数计数（单行右侧、多行右下角）。' },
       { id: 'input-number', title: 'InputNumber 数字输入', name: 'CgxInputNumber', desc: '长按连续加减、精度、范围限制。' },
       { id: 'switch', title: 'Switch 开关', name: 'CgxSwitch', desc: '开关，支持文字与加载态。' },
       { id: 'checkbox', title: 'Checkbox 多选框', name: 'CgxCheckbox', desc: '单个多选框，可半选。' },
@@ -87,7 +87,7 @@ export const GROUPS: DocGroup[] = [
       { id: 'radio-group', title: 'RadioGroup 单选组', name: 'CgxRadioGroup', desc: '单选组，支持按钮组样式。' },
       { id: 'select', title: 'Select 选择器', name: 'CgxSelect', desc: '多选 / 搜索 / 分组 / 虚拟滚动。' },
       { id: 'autocomplete', title: 'Autocomplete 联想', name: 'CgxAutocomplete', desc: '本地 + 远程防抖联想输入。' },
-      { id: 'date-picker', title: 'DatePicker 日期选择', name: 'CgxDatePicker', desc: '日期 / 月份 / 年份选择面板。' },
+      { id: 'date-picker', title: 'DatePicker 日期选择', name: 'CgxDatePicker', desc: '日期面板，点标题可快速跳年 / 跳月。' },
       { id: 'date-range-picker', title: 'DateRangePicker 日期区间', name: 'CgxDateRangePicker', desc: '起止日期区间选择。' },
       { id: 'time-picker', title: 'TimePicker 时间选择', name: 'CgxTimePicker', desc: '时分秒 / 步长 / 范围限制。' },
       { id: 'time-range-picker', title: 'TimeRangePicker 时间区间', name: 'CgxTimeRangePicker', desc: '起止时间区间选择。' },
@@ -108,7 +108,7 @@ export const GROUPS: DocGroup[] = [
   {
     title: '数据展示',
     items: [
-      { id: 'table', title: 'Table 表格', name: 'CgxTable', desc: '虚拟滚动 / 排序 / 自定义单元格 / 固定列 / 拖拽列宽。' },
+      { id: 'table', title: 'Table 表格', name: 'CgxTable', desc: '虚拟滚动 / 排序 / 列设置（显隐·冻结·排序）/ 拖拽列宽并缓存 / 卡片模式。' },
       { id: 'tree', title: 'Tree 树形控件', name: 'CgxTree', desc: '勾选联动 / 半选 / 虚拟滚动 / 懒加载。' },
       { id: 'tree-select', title: 'TreeSelect 树选择', name: 'CgxTreeSelect', desc: '下拉里的树形选择。' },
       { id: 'virtual-list', title: 'VirtualList 虚拟列表', name: 'CgxVirtualList', desc: '定高虚拟列表 + 无限加载。' },
@@ -124,7 +124,7 @@ export const GROUPS: DocGroup[] = [
       { id: 'descriptions', title: 'Descriptions 描述列表', name: 'CgxDescriptions', desc: '键值对描述列表。' },
       { id: 'descriptions-item', title: 'DescriptionsItem 描述项', name: 'CgxDescriptionsItem', desc: '描述列表里的一项。' },
       { id: 'watermark', title: 'Watermark 水印', name: 'CgxWatermark', desc: 'canvas 生成、纯 CSS 平铺的水印。' },
-      { id: 'calendar', title: 'Calendar 日历', name: 'CgxCalendar', desc: '月历视图，可自定义单元格。' },
+      { id: 'calendar', title: 'Calendar 日历', name: 'CgxCalendar', desc: '月历视图，点标题可快速选年 / 月，可自定义单元格。' },
       { id: 'carousel', title: 'Carousel 走马灯', name: 'CgxCarousel', desc: 'slide / fade 轮播。' },
       { id: 'carousel-item', title: 'CarouselItem 轮播项', name: 'CgxCarouselItem', desc: '轮播里的一屏。' },
       { id: 'image', title: 'Image 图片', name: 'CgxImage', desc: '缩放 / 旋转 / 多图预览。' },

@@ -1141,6 +1141,13 @@ export const API: Record<string, ComponentApi> = {
         "required": false,
         "default": "",
         "description": ""
+      },
+      {
+        "name": "quickSelect",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
       }
     ],
     "events": [
@@ -1177,7 +1184,8 @@ export const API: Record<string, ComponentApi> = {
       "shiftMonth",
       "shiftYear",
       "goToday",
-      "cursor"
+      "cursor",
+      "panel"
     ]
   },
   "card": {
@@ -5350,6 +5358,13 @@ export const API: Record<string, ComponentApi> = {
         "description": ""
       },
       {
+        "name": "formatCount",
+        "type": "(count: number, maxlength?: number) => string",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
         "name": "autosize",
         "type": "boolean | { minRows?: number; maxRows?: number }",
         "required": false,
@@ -9333,6 +9348,41 @@ export const API: Record<string, ComponentApi> = {
         "required": false,
         "default": "",
         "description": ""
+      },
+      {
+        "name": "columnSettings",
+        "type": "boolean",
+        "required": false,
+        "default": "false",
+        "description": ""
+      },
+      {
+        "name": "persistKey",
+        "type": "string",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "columnState",
+        "type": "Partial<TableColumnState>",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "cardMode",
+        "type": "boolean | 'auto'",
+        "required": false,
+        "default": "false",
+        "description": ""
+      },
+      {
+        "name": "cardBreakpoint",
+        "type": "number",
+        "required": false,
+        "default": "640",
+        "description": ""
       }
     ],
     "events": [
@@ -9360,19 +9410,37 @@ export const API: Record<string, ComponentApi> = {
         "name": "selection-change",
         "params": "keys: Array<string | number>, rows: Row[]",
         "description": ""
+      },
+      {
+        "name": "column-change",
+        "params": "state: TableColumnState",
+        "description": ""
       }
     ],
     "slots": [
+      {
+        "name": "toolbar"
+      },
       {
         "name": "`cell-${col.key}`"
       },
       {
         "name": "empty"
+      },
+      {
+        "name": "card-title"
+      },
+      {
+        "name": "card-extra"
+      },
+      {
+        "name": "card"
       }
     ],
     "methods": [
       "clearSelection",
-      "selectedKeys"
+      "selectedKeys",
+      "resetColumnState"
     ]
   },
   "tab-pane": {
