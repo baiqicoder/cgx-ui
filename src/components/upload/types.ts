@@ -30,4 +30,12 @@ export interface UploadRequestOptions {
   onError: (error: Error) => void
 }
 
-export type UploadRequestFn = (options: UploadRequestOptions) => { abort: () => void }
+/**
+ * 自定义上传实现。
+ *
+ * 返回取消句柄是可选的：用 axios / fetch 时通常拿不到统一的中止句柄，
+ * 直接调 onSuccess / onError 即可，组件会自动跳过「可取消」登记。
+ */
+export type UploadRequestFn = (
+  options: UploadRequestOptions,
+) => { abort: () => void } | void

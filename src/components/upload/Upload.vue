@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
 import { cx } from '../../utils'
 import CgxIcon from '../icon/Icon.vue'
@@ -66,13 +66,35 @@ const { b, e, is, join } = useNamespace('upload')
 
 const inputRef = ref<HTMLInputElement | null>(null)
 const dragOver = ref(false)
-const innerFiles = ref<UploadFile[]>(props.fileList ?? [])
 const controllers = new Map<string, () => void>()
 
-const files = computed(() => (props.fileList !== undefined ? props.fileList : innerFiles.value))
+/**
+ * 文件列表：本地留一份镜像。
+ *
+ * 不能写成 `props.fileList !== undefined ? props.fileList : innerFiles` ——
+ * 绑了 v-model:file-list 之后，emit('update:fileList') 要等父组件重新渲染，
+ * 子组件这次同步流程里读到的 props.fileList 还是上一轮的值。
+ * 而 startUpload 紧接着就执行 setFiles([...files.value])，
+ * 这时读到的还是旧数组，刚加进去的文件被立即覆盖 —— 列表永远是空的。
+ *
+ * 所以 setFiles 同步写本地，父组件回传时再用 watch 对齐。
+ */
+const localFiles = ref<UploadFile[]>([...(props.fileList ?? [])])
+
+const files = computed(() => localFiles.value)
+
+watch(
+  () => props.fileList,
+  (v) => {
+    if (v === undefined) return
+    // 父组件回传的往往就是刚 emit 出去的那个数组，不用再写一次
+    if (v === localFiles.value) return
+    localFiles.value = v
+  },
+)
 
 const setFiles = (next: UploadFile[]) => {
-  if (props.fileList === undefined) innerFiles.value = next
+  localFiles.value = next
   emit('update:fileList', next)
   emit('change', next)
 }
@@ -162,7 +184,11 @@ const startUpload = (file: UploadFile) => {
     },
   })
 
-  controllers.set(file.uid, controller.abort)
+  // httpRequest 可能什么都不返回（回调式、不返回句柄是最常见的写法），
+  // 这时只是没法取消上传，不能让它把整个流程炸掉
+  if (controller && typeof controller.abort === 'function') {
+    controllers.set(file.uid, controller.abort)
+  }
 }
 
 const addFiles = async (rawList: File[]) => {
