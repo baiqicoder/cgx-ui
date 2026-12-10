@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
-import { useScrollLock, useEscapeKey, useFocusReturn } from '../../composables/use-overlay'
+import {
+  useScrollLock,
+  useEscapeKey,
+  useFocusReturn,
+  useFocusTrap,
+} from '../../composables/use-overlay'
 import { addUnit } from '../../utils'
 import CgxIcon from '../icon/Icon.vue'
 
@@ -66,8 +71,11 @@ const { b, e, m, is, join } = useNamespace('modal')
 const open = computed(() => !!props.modelValue)
 const rendered = ref(open.value)
 
+const dialogRef = ref<HTMLElement | null>(null)
+
 useScrollLock(open)
 useFocusReturn(open)
+useFocusTrap(open, dialogRef)
 useEscapeKey(() => {
   if (props.escClosable) close()
 }, open)
@@ -121,7 +129,13 @@ const classes = computed(() =>
 
     <transition name="cgx-rise" appear @after-leave="onAfterLeave">
       <div v-if="open" :class="classes" role="dialog" aria-modal="true" :aria-label="title">
-        <div :class="e('dialog')" :style="dialogStyle" @click.stop>
+        <div
+          ref="dialogRef"
+          :class="e('dialog')"
+          :style="dialogStyle"
+          tabindex="-1"
+          @click.stop
+        >
           <header v-if="title || $slots.header || showCloseIcon" :class="e('header')">
             <div :class="e('heading')">
               <slot name="header">

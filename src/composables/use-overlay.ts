@@ -87,3 +87,71 @@ export function useFocusReturn(active: Ref<boolean>) {
     }
   })
 }
+
+/**
+ * 焦点陷阱：打开时把焦点移进容器，Tab / Shift+Tab 在容器内循环。
+ *
+ * 只做「边界循环」而不是「每次 Tab 都强行拉回」：
+ * 弹层里常常嵌着 Select / DatePicker，它们的面板是 Teleport 到 body 的，
+ * 焦点会短暂落在容器外。如果无条件拉回，那些弹层的键盘操作就全废了。
+ *
+ * 容器需要能接住焦点，所以调用方要给根节点加 tabindex="-1"。
+ */
+export function useFocusTrap(active: Ref<boolean>, container: Ref<HTMLElement | null>) {
+  const SELECTOR =
+    'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+  const focusables = (): HTMLElement[] => {
+    const el = container.value
+    if (!el) return []
+    // 用 getClientRects 判断可见：offsetParent 对 position: fixed 的元素是 null
+    return Array.from(el.querySelectorAll<HTMLElement>(SELECTOR)).filter(
+      (n) => n.getClientRects().length > 0,
+    )
+  }
+
+  const focusFirst = () => {
+    const el = container.value
+    if (!el) return
+    const list = focusables()
+    ;(list[0] ?? el).focus({ preventScroll: true })
+  }
+
+  const onKeydown = (event: KeyboardEvent) => {
+    if (!active.value || event.key !== 'Tab') return
+    const el = container.value
+    if (!el) return
+    const list = focusables()
+    if (!list.length) return
+    const first = list[0]
+    const last = list[list.length - 1]
+    const act = document.activeElement as HTMLElement | null
+    if (!act || !el.contains(act)) return
+    if (event.shiftKey && act === first) {
+      event.preventDefault()
+      last.focus({ preventScroll: true })
+    } else if (!event.shiftKey && act === last) {
+      event.preventDefault()
+      first.focus({ preventScroll: true })
+    }
+  }
+
+  watch(
+    active,
+    (on) => {
+      if (typeof document === 'undefined' || !on) return
+      // 等弹层渲染完再把焦点移进去
+      requestAnimationFrame(() => focusFirst())
+    },
+    { flush: 'post' },
+  )
+
+  onMounted(() => {
+    if (typeof document === 'undefined') return
+    document.addEventListener('keydown', onKeydown)
+  })
+  onBeforeUnmount(() => {
+    if (typeof document === 'undefined') return
+    document.removeEventListener('keydown', onKeydown)
+  })
+}

@@ -1,7 +1,12 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
-import { useScrollLock, useEscapeKey, useFocusReturn } from '../../composables/use-overlay'
+import {
+  useScrollLock,
+  useEscapeKey,
+  useFocusReturn,
+  useFocusTrap,
+} from '../../composables/use-overlay'
 import { addUnit } from '../../utils'
 import CgxIcon from '../icon/Icon.vue'
 
@@ -47,8 +52,11 @@ const { b, e, m, is, join } = useNamespace('drawer')
 
 const open = computed(() => !!props.modelValue)
 
+const panelRef = ref<HTMLElement | null>(null)
+
 useScrollLock(open)
 useFocusReturn(open)
+useFocusTrap(open, panelRef)
 useEscapeKey(() => {
   if (props.escClosable) close()
 }, open)
@@ -85,7 +93,15 @@ const classes = computed(() => join(b(), m(props.placement)))
     </transition>
 
     <transition :name="transitionName" appear>
-      <aside v-if="open" :class="classes" role="dialog" aria-modal="true" :aria-label="title">
+      <aside
+    v-if="open"
+    ref="panelRef"
+    :class="classes"
+    role="dialog"
+    aria-modal="true"
+    :aria-label="title"
+    tabindex="-1"
+  >
         <div :class="e('panel')" :style="panelStyle">
           <header v-if="title || $slots.header || closable" :class="e('header')">
             <div :class="e('heading')">
