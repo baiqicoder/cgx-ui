@@ -1,5 +1,5 @@
 <!-- 日历面板 -->
-<!-- v-model 绑定选中的日期；disabled-date 屏蔽某些日期，show-today 显示「今天」按钮。 -->
+<!-- v-model 绑定选中的日期；点标题里的年份 / 月份可直接跳到年 / 月面板，quick-select 关掉就只是静态标题。 -->
 <script setup lang="ts">
 import { ref } from 'vue'
 

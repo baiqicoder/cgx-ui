@@ -1,5 +1,5 @@
 <!-- 日期选择 -->
-<!-- format 控制显示格式，min/max 与 disabled-date 限制可选范围。 -->
+<!-- format 控制显示格式，min/max 与 disabled-date 限制可选范围；点面板标题的年份 / 月份可快速跳年、跳月。 -->
 <script setup lang="ts">
 import { ref } from 'vue'
 
