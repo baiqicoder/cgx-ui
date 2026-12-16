@@ -20,6 +20,11 @@ const iconCopy = (p: string) =>
 const iconCheck = (p: string) =>
   `<svg class="${p}__code-ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 13 4 4 10-10"/></svg>`
 const ICON_TRASH = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 12.5h9L17.5 7"/></svg>`
+/** 语言下拉的箭头 / 选中对勾 */
+const iconChevron = (p: string) =>
+  `<svg class="${p}__code-lang-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.6 6.4 8 9.8l3.4-3.4"/></svg>`
+const iconOptCheck = (p: string) =>
+  `<svg class="${p}__code-lang-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.6 8.4 2.8 2.8 6-6"/></svg>`
 
 const escapeHtml = (s: string) =>
   s.replace(/[&<>"']/g, (c) =>
@@ -64,12 +69,11 @@ export const isCodeInput = (node: unknown): node is HTMLTextAreaElement =>
   (node as HTMLElement).tagName === 'TEXTAREA' &&
   !!(node as HTMLElement).closest(`[${CODE_ATTR}]`)
 
-/** 语言选择器 */
-export const isCodeLangSelect = (node: unknown): node is HTMLSelectElement =>
-  !!node &&
-  (node as HTMLElement).nodeType === 1 &&
-  (node as HTMLElement).tagName === 'SELECT' &&
-  !!(node as HTMLElement).closest(`[${CODE_ATTR}]`)
+/** 当前打开着的语言下拉（一次只开一个；编辑器失焦 / 切到别的浮层时用它收尾） */
+let openLangMenu: { menu: HTMLElement; close: () => void } | null = null
+
+/** 关掉当前打开的语言下拉 */
+export const closeCodeLangMenu = () => openLangMenu?.close()
 
 /** 取代码控件的原始代码（隐藏的 <code> 是真值） */
 export const codeOf = (pre: HTMLElement): string => {
@@ -143,20 +147,121 @@ export const createCodeWidget = (prefix: string, code = '', lang?: string): HTML
   const head = document.createElement('div')
   head.className = `${prefix}__code-head`
   head.setAttribute(IGNORE_ATTR, '1')
-  const select = document.createElement('select')
-  select.className = `${prefix}__code-lang`
-  select.setAttribute('aria-label', '代码语言')
+  // 语言选择：自绘下拉（原生 <select> 的样子跟组件完全不搭）
   const langs = CODE_LANGUAGES.some((l) => l.value === language)
     ? CODE_LANGUAGES
     : [...CODE_LANGUAGES, { value: language, label: language.toUpperCase() }]
-  for (const item of langs) {
-    const option = document.createElement('option')
-    option.value = item.value
-    option.textContent = item.label
-    select.appendChild(option)
+
+  const langWrap = document.createElement('div')
+  langWrap.className = `${prefix}__code-lang`
+
+  const langBtn = document.createElement('button')
+  langBtn.type = 'button'
+  langBtn.className = `${prefix}__code-lang-btn`
+  langBtn.title = '代码语言'
+  langBtn.setAttribute('aria-haspopup', 'listbox')
+  langBtn.setAttribute('aria-expanded', 'false')
+  langBtn.innerHTML = `<span class="${prefix}__code-lang-label"></span>${iconChevron(prefix)}`
+  const langLabel = langBtn.querySelector(`.${prefix}__code-lang-label`) as HTMLElement
+
+  const menu = document.createElement('div')
+  menu.className = `${prefix}__code-lang-menu`
+  menu.setAttribute('role', 'listbox')
+  menu.hidden = true
+
+  /** 菜单贴到按钮下方；下面放不下就翻到上方，横向夹在视口内（控件在 overflow: hidden 里，只能用 fixed） */
+  const placeLangMenu = () => {
+    const r = langBtn.getBoundingClientRect()
+    const m = menu.getBoundingClientRect()
+    const gap = 4
+    const pad = 8
+    let top = r.bottom + gap
+    if (top + m.height > window.innerHeight - pad) top = Math.max(pad, r.top - gap - m.height)
+    let left = r.right - m.width
+    left = Math.max(pad, Math.min(left, window.innerWidth - m.width - pad))
+    menu.style.top = `${top}px`
+    menu.style.left = `${left}px`
   }
-  select.value = language
-  head.appendChild(select)
+
+  const onDocDown = (event: Event) => {
+    const t = event.target as Node | null
+    if (t && (menu.contains(t) || langBtn.contains(t))) return
+    closeLangMenu()
+  }
+  const onDocKey = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape') return
+    event.preventDefault()
+    event.stopPropagation()
+    closeLangMenu()
+    langBtn.focus()
+  }
+  const onWinView = () => {
+    if (!menu.isConnected) return closeLangMenu()
+    placeLangMenu()
+  }
+
+  function closeLangMenu() {
+    if (menu.hidden) return
+    menu.hidden = true
+    langBtn.setAttribute('aria-expanded', 'false')
+    document.removeEventListener('mousedown', onDocDown, true)
+    document.removeEventListener('keydown', onDocKey, true)
+    window.removeEventListener('resize', onWinView)
+    window.removeEventListener('scroll', onWinView, true)
+    if (openLangMenu?.menu === menu) openLangMenu = null
+  }
+
+  const openLangMenuHere = () => {
+    if (openLangMenu && openLangMenu.menu !== menu) openLangMenu.close()
+    menu.hidden = false
+    langBtn.setAttribute('aria-expanded', 'true')
+    placeLangMenu()
+    openLangMenu = { menu, close: closeLangMenu }
+    document.addEventListener('mousedown', onDocDown, true)
+    document.addEventListener('keydown', onDocKey, true)
+    window.addEventListener('resize', onWinView)
+    window.addEventListener('scroll', onWinView, true)
+  }
+
+  const updateLangUi = () => {
+    const cur = pre.getAttribute('data-lang') || 'text'
+    langLabel.textContent = langs.find((l) => l.value === cur)?.label ?? cur.toUpperCase()
+    for (const opt of Array.from(menu.children) as HTMLElement[]) {
+      const on = opt.dataset.lang === cur
+      opt.setAttribute('aria-selected', on ? 'true' : 'false')
+      opt.classList.toggle('cgx-is-selected', on)
+    }
+  }
+
+  for (const item of langs) {
+    const opt = document.createElement('button')
+    opt.type = 'button'
+    opt.className = `${prefix}__code-lang-opt`
+    opt.setAttribute('role', 'option')
+    opt.dataset.lang = item.value
+    opt.innerHTML = `<span class="${prefix}__code-lang-opt-label">${escapeHtml(item.label)}</span>${iconOptCheck(prefix)}`
+    opt.addEventListener('click', (event) => {
+      event.preventDefault()
+      closeLangMenu()
+      if (pre.getAttribute('data-lang') === item.value) return
+      pre.setAttribute('data-lang', item.value)
+      renderCodeWidget(pre, prefix)
+      updateLangUi()
+      // 语言变了也算内容变了：通知编辑器同步 + 记一步历史
+      pre.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    menu.appendChild(opt)
+  }
+
+  langBtn.addEventListener('click', (event) => {
+    event.preventDefault()
+    if (menu.hidden) openLangMenuHere()
+    else closeLangMenu()
+  })
+
+  updateLangUi()
+  langWrap.append(langBtn, menu)
+  head.appendChild(langWrap)
 
   const actBtn = (cls: string, title: string, svg: string) => {
     const btn = document.createElement('button')

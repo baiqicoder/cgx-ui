@@ -10,10 +10,10 @@ import {
   CODE_ATTR,
   IGNORE_ATTR,
   closestCodeWidget,
+  closeCodeLangMenu,
   codeOf,
   createCodeWidget,
   isCodeInput,
-  isCodeLangSelect,
   isCodeWidget,
   renderCodeWidget,
   serializeCodeWidget,
@@ -276,6 +276,7 @@ const setHtml = (html: string) => {
   upgradeCodeBlocks(el)
   lastHtml = serialize()
   updateMeta()
+  resetHistory()
 }
 
 watch(
@@ -531,10 +532,18 @@ const toggleBlock = (tag: string) => applyBlock(tag)
 
 const clearFormat = () => {
   if (!editable.value) return
-  ensureSelection()
-  document.execCommand('removeFormat')
-  applyLineHeight(null)
-  applyBlock('p')
+  flushHistory()
+  // 一个动作里改了好几处（removeFormat 还会发 input 事件），中间不记步
+  historyBatch += 1
+  try {
+    ensureSelection()
+    document.execCommand('removeFormat')
+    applyLineHeight(null, false)
+    applyBlock('p')
+  } finally {
+    historyBatch -= 1
+  }
+  pushHistory()
 }
 
 /* ---------------- 内联格式（字体颜色 / 行内代码） ---------------- */
@@ -610,6 +619,7 @@ const styleTextNode = (node: Text, prop: string, value: string) => {
 const applyColor = (color: string, keepOpen = false) => {
   const el = editorRef.value
   if (!el || !editable.value) return
+  flushHistory()
   // 点浮层里的取色器 / hex 输入框时选区会丢，得先把打开浮层时记下的选区找回来
   const range = popSelection()
   if (!range) return
@@ -628,6 +638,7 @@ const applyColor = (color: string, keepOpen = false) => {
       holder.style.color = color
       sync()
       refreshActive()
+      scheduleHistory()
       return
     }
     const span = document.createElement('span')
@@ -641,6 +652,7 @@ const applyColor = (color: string, keepOpen = false) => {
     sel?.addRange(r)
     sync()
     refreshActive()
+    scheduleHistory()
     return
   }
 
@@ -650,6 +662,8 @@ const applyColor = (color: string, keepOpen = false) => {
   restoreByTextIndex(el, startAt, endAt)
   sync()
   refreshActive()
+  // 拖取色器会连续调很多次：合并成一步（停手 500ms 才落盘）
+  scheduleHistory()
 }
 
 /* ---------------- 自选颜色 ---------------- */
@@ -761,9 +775,10 @@ const applyCustomColor = () => {
 
 /* ---------------- 行高 ---------------- */
 
-const applyLineHeight = (value: number | null) => {
+const applyLineHeight = (value: number | null, record = true) => {
   const el = editorRef.value
   if (!el || !editable.value) return
+  flushHistory()
   const range = popSelection()
   if (!range) return
   const startAt = textIndexAt(el, range.startContainer, range.startOffset)
@@ -793,6 +808,7 @@ const applyLineHeight = (value: number | null) => {
   restoreByTextIndex(el, startAt, endAt)
   sync()
   refreshActive()
+  if (record) pushHistory()
 }
 
 /* ---------------- 行内代码 ---------------- */
@@ -800,6 +816,7 @@ const applyLineHeight = (value: number | null) => {
 const toggleInlineCode = () => {
   const el = editorRef.value
   if (!el || !editable.value) return
+  flushHistory()
   ensureSelection()
   const range = currentRange()
   const sel = window.getSelection()
@@ -815,6 +832,7 @@ const toggleInlineCode = () => {
     restoreByTextIndex(el, startAt, endAt)
     sync()
     refreshActive()
+    pushHistory()
     return
   }
 
@@ -829,6 +847,7 @@ const toggleInlineCode = () => {
     sel.addRange(r)
     sync()
     refreshActive()
+    pushHistory()
     return
   }
 
@@ -843,6 +862,7 @@ const toggleInlineCode = () => {
   restoreByTextIndex(el, startAt, endAt)
   sync()
   refreshActive()
+  pushHistory()
 }
 
 /* ---------------- 代码块（行号 / 高亮 / 缩进的代码控件） ---------------- */
@@ -879,6 +899,7 @@ const focusCodeInput = (widget: HTMLElement, atEnd = true) => {
 const insertCodeBlock = (code = '') => {
   const el = editorRef.value
   if (!el || !editable.value) return
+  flushHistory()
   ensureSelection()
   const range = currentRange()
   if (!range) return
@@ -919,12 +940,14 @@ const insertCodeBlock = (code = '') => {
 
   sync()
   focusCodeInput(widget, true)
+  pushHistory()
 }
 
 /** 工具栏「代码块」：不在代码块里就插入；在代码块里且没内容就去掉，有内容就把光标挪出去 */
 const toggleCodeBlock = () => {
   const el = editorRef.value
   if (!el || !editable.value) return
+  flushHistory()
   const widget = closestCodeWidget(document.activeElement, el)
   if (!widget) {
     insertCodeBlock()
@@ -951,6 +974,7 @@ const toggleCodeBlock = () => {
     caretAfter(widget)
   }
   refreshActive()
+  pushHistory()
 }
 
 /** 代码控件里的键盘：Tab 缩进、Shift+Tab 反缩进、Enter 自动缩进、Esc 退出 */
@@ -1158,6 +1182,7 @@ const confirmLink = () => {
   const href = /^(https?:|mailto:|tel:|#|\/)/i.test(url) ? url : `https://${url}`
   linkOpen.value = false
   linkUrl.value = ''
+  flushHistory()
 
   const el = editorRef.value
   const sel = window.getSelection()
@@ -1189,6 +1214,7 @@ const confirmLink = () => {
     })
   }
   sync()
+  pushHistory()
 }
 
 /* ---------------- 媒体上传 ---------------- */
@@ -1216,9 +1242,12 @@ const acceptOf = (kind: RichTextMediaKind) =>
       ? props.videoAccept
       : props.audioAccept
 
-/** 上传中把媒体按钮置灰，避免连点 */
-const isBusy = (tool: string) =>
-  !!uploading.value && (tool === 'image' || tool === 'video' || tool === 'audio')
+/** 上传中把媒体按钮置灰，避免连点；撤销 / 重做没得撤时也置灰 */
+const isBusy = (tool: string) => {
+  if (tool === 'undo') return !canUndo.value
+  if (tool === 'redo') return !canRedo.value
+  return !!uploading.value && (tool === 'image' || tool === 'video' || tool === 'audio')
+}
 
 const readAsDataUrl = (file: File) =>
   new Promise<string>((resolve, reject) => {
@@ -1259,7 +1288,9 @@ const insertHtmlAtRange = (range: Range | null, html: string) => {
 const insertHtml = (html: string) => {
   const range = savedRange
   savedRange = null
+  flushHistory()
   insertHtmlAtRange(range, html)
+  pushHistory()
 }
 
 const insertImage = (url: string, alt = '') => insertHtml(mediaHtml('image', url, alt))
@@ -1270,6 +1301,7 @@ const insertMedia = (kind: RichTextMediaKind, url: string, name = '') =>
 const insertMediaFile = async (file: File, kind: RichTextMediaKind) => {
   const el = editorRef.value
   if (!el || !editable.value) return
+  flushHistory()
   const range = savedRange
   savedRange = null
   uploadSeq += 1
@@ -1300,6 +1332,8 @@ const insertMediaFile = async (file: File, kind: RichTextMediaKind) => {
     emit('upload-error', { file, kind, error })
   } finally {
     uploading.value = null
+    // 占位 → 真媒体是一整个动作，只记一步
+    pushHistory()
   }
 }
 
@@ -1359,6 +1393,8 @@ const insertTable = (rows = 3, cols = 3) => {
   const first = editorRef.value?.querySelector('table th, table td') as HTMLElement | null
   if (first) focusCell(first)
   refreshActive()
+  // 光标已经落到第一个格子里，刷新快照里的光标位置
+  pushHistory()
 }
 
 const pickTable = (rows: number, cols: number) => {
@@ -1444,6 +1480,7 @@ const onViewportChange = () => {
 
 const tableOp = (op: TableOp) => {
   if (!editable.value) return
+  flushHistory()
   const cell = currentCell()
   if (!cell) return
   const row = cell.parentElement as HTMLTableRowElement | null
@@ -1508,6 +1545,7 @@ const tableOp = (op: TableOp) => {
   }
   sync()
   refreshActive()
+  pushHistory()
 }
 
 /** 点别处关掉浮层 */
@@ -1562,18 +1600,165 @@ watch([pop, colorView], () => {
   if (pop.value) nextTick(placePop)
 })
 
+/* ---------------- 撤销 / 重做（快照栈） ----------------
+ * execCommand('undo') 只认浏览器原生编辑，自己改 DOM 的操作（块级格式、颜色、行高、
+ * 行内代码、表格、代码控件、媒体、链接…）都不在它的栈里。所以这里自己维护一套快照：
+ * 每次内容变化存一份 serialize 后的 HTML + 光标的文本偏移，撤销时整份还原。 */
+
+type HistoryEntry = { html: string; start: number; end: number }
+
+/** 最多留多少步 */
+const HISTORY_LIMIT = 100
+/** 打字合并窗口：这段时间内的连续输入算一步 */
+const HISTORY_DELAY = 500
+
+const history = ref<HistoryEntry[]>([])
+const historyIndex = ref(-1)
+/** 有还没落盘的打字（延迟合并中）——撤销按钮得马上能用，不能等 500ms */
+const historyPending = ref(false)
+/** 工具栏撤销 / 重做按钮是否可用 */
+const canUndo = computed(() => historyIndex.value > 0 || historyPending.value)
+const canRedo = computed(
+  () => !historyPending.value && historyIndex.value < history.value.length - 1,
+)
+let historyTimer: number | null = null
+
+/** 当前状态快照：干净的 HTML + 光标（选区）的文本偏移 */
+const snapshot = (): HistoryEntry => {
+  const el = editorRef.value
+  const range = currentRange()
+  let start = -1
+  let end = -1
+  if (el && range) {
+    start = textIndexAt(el, range.startContainer, range.startOffset)
+    end = textIndexAt(el, range.endContainer, range.endOffset)
+  }
+  return { html: serialize(), start, end }
+}
+
+const pushHistory = () => {
+  // 记完这一下，之前排队的打字（比如 execCommand 触发的 input）就不用再记了
+  if (historyTimer !== null) {
+    window.clearTimeout(historyTimer)
+    historyTimer = null
+  }
+  historyPending.value = false
+  const snap = snapshot()
+  const list = history.value
+  const cur = list[historyIndex.value]
+  if (cur && cur.html === snap.html) {
+    // 内容没变（只是挪了光标 / 开关浮层）：只刷新光标位置
+    cur.start = snap.start
+    cur.end = snap.end
+    return
+  }
+  list.splice(historyIndex.value + 1)
+  list.push(snap)
+  if (list.length > HISTORY_LIMIT) list.shift()
+  historyIndex.value = list.length - 1
+}
+
+/** 一个动作里改了好几处 DOM（比如清除格式）：中间不记步，只记最终结果 */
+let historyBatch = 0
+
+/** 打字：延迟合并成一步；撤销之后又打字则把后面的重做栈作废 */
+const scheduleHistory = () => {
+  if (historyBatch) return
+  if (historyIndex.value < history.value.length - 1) {
+    history.value.splice(historyIndex.value + 1)
+  }
+  if (historyTimer !== null) window.clearTimeout(historyTimer)
+  historyPending.value = true
+  historyTimer = window.setTimeout(() => {
+    historyTimer = null
+    historyPending.value = false
+    pushHistory()
+  }, HISTORY_DELAY)
+}
+
+/** 一次「操作」之前调：把还没落盘的打字先记成一步，否则会被操作后的状态吞掉 */
+const flushHistory = () => {
+  if (historyBatch) return
+  if (historyTimer !== null) {
+    window.clearTimeout(historyTimer)
+    historyTimer = null
+    historyPending.value = false
+    pushHistory()
+    return
+  }
+  // 没有待落盘的输入：把当前这一步的光标位置刷新一下，撤销时才能回到操作前的选区
+  const cur = history.value[historyIndex.value]
+  if (!cur) return
+  const snap = snapshot()
+  if (snap.html === cur.html) {
+    cur.start = snap.start
+    cur.end = snap.end
+  }
+}
+
+/** 还原一份快照（不动历史本身） */
+const applyHistory = (entry: HistoryEntry) => {
+  const el = editorRef.value
+  if (!el) return
+  el.innerHTML = entry.html
+  normalizeTables(el)
+  upgradeCodeBlocks(el)
+  lastHtml = serialize()
+  updateMeta()
+  emit('update:modelValue', lastHtml)
+  emit('change', lastHtml)
+  el.focus()
+  if (entry.start >= 0) {
+    restoreByTextIndex(el, entry.start, Math.max(entry.start, entry.end))
+    // 光标落进代码控件的装饰节点（行号 / 高亮层）时插不了光标，退到控件后面
+    const range = currentRange()
+    const widget = range ? closestCodeWidget(range.startContainer, el) : null
+    if (widget) caretAfter(widget)
+  }
+  refreshActive()
+}
+
+const undo = () => {
+  if (!editable.value) return
+  // 先把还没落盘的打字记一步，撤销才能退回到打字之前
+  flushHistory()
+  if (historyIndex.value <= 0) return
+  historyIndex.value -= 1
+  applyHistory(history.value[historyIndex.value])
+}
+
+const redo = () => {
+  if (!editable.value) return
+  if (historyIndex.value >= history.value.length - 1) return
+  historyIndex.value += 1
+  applyHistory(history.value[historyIndex.value])
+}
+
+/** 内容被外部整体换掉（setHtml / 换 modelValue）时，历史重新开张 */
+const resetHistory = () => {
+  if (historyTimer !== null) {
+    window.clearTimeout(historyTimer)
+    historyTimer = null
+  }
+  historyPending.value = false
+  history.value = [snapshot()]
+  historyIndex.value = 0
+}
+
 /* ---------------- 工具栏点击 ---------------- */
 
 const onTool = (tool: Exclude<RichTextTool, '|'>) => {
   if (!editable.value) return
+  // 撤销 / 重做走自己的快照栈（它们自己管落盘时机）
+  if (tool !== 'undo' && tool !== 'redo') flushHistory()
   // 点其它按钮时把浮层收起来（三个带面板的按钮自己管开关）
   if (tool !== 'table' && tool !== 'color' && tool !== 'line-height') pop.value = ''
   switch (tool) {
     case 'undo':
-      exec('undo')
+      undo()
       break
     case 'redo':
-      exec('redo')
+      redo()
       break
     case 'bold':
       exec('bold')
@@ -1655,6 +1840,8 @@ const onTool = (tool: Exclude<RichTextTool, '|'>) => {
       break
   }
   refreshActive()
+  // 操作后的状态记一步（内容没变时 pushHistory 自己会跳过）
+  if (tool !== 'undo' && tool !== 'redo') pushHistory()
 }
 
 /* ---------------- 编辑区事件 ---------------- */
@@ -1683,6 +1870,7 @@ const onInput = (event?: Event) => {
     renderCodeWidget(widget, b())
     sync()
     refreshActive()
+    scheduleHistory()
     return
   }
   if (props.maxlength && textOf(el).length > props.maxlength) {
@@ -1695,6 +1883,7 @@ const onInput = (event?: Event) => {
     return
   }
   sync()
+  scheduleHistory()
 }
 
 /** 粘贴：默认清掉脚本 / 内联样式，保留基本结构；pasteAsPlainText 时只要文字 */
@@ -1730,20 +1919,39 @@ const onPaste = (event: ClipboardEvent) => {
   }
   if (props.pasteAsPlainText) {
     event.preventDefault()
+    flushHistory()
     document.execCommand('insertText', false, data.getData('text/plain'))
     sync()
+    pushHistory()
     return
   }
   const html = data.getData('text/html')
   if (!html) return
   event.preventDefault()
+  flushHistory()
   document.execCommand('insertHTML', false, cleanPastedHtml(html))
   sync()
+  pushHistory()
 }
 
 const onKeydown = (event: KeyboardEvent) => {
   if (!editable.value && event.key !== 'Tab') event.preventDefault()
   if (!editable.value) return
+  // Ctrl/Cmd + Z / Y：走自己的快照栈（原生 undo 认不了自定义操作，还会把历史弄乱）
+  if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+    const key = event.key.toLowerCase()
+    if (key === 'z') {
+      event.preventDefault()
+      if (event.shiftKey) redo()
+      else undo()
+      return
+    }
+    if (key === 'y') {
+      event.preventDefault()
+      redo()
+      return
+    }
+  }
   // 代码控件里的按键自己处理
   if (isCodeInput(event.target)) {
     onCodeKeydown(event, event.target)
@@ -1757,6 +1965,7 @@ const onKeydown = (event: KeyboardEvent) => {
       // 直接插 \n 的话 Chromium 会把光标挤到换行前面，用 insertText 让它自己插 <br> 最稳
       document.execCommand('insertText', false, '\n')
       sync()
+      scheduleHistory()
     }
   }
 }
@@ -1806,18 +2015,8 @@ const onBlur = (event: FocusEvent) => {
   focused.value = false
   pop.value = ''
   tableActions.value.visible = false
+  closeCodeLangMenu()
   emit('blur', event)
-}
-
-/** 代码控件的语言切换 */
-const onEditorChange = (event: Event) => {
-  const target = event.target
-  if (!isCodeLangSelect(target)) return
-  const widget = closestCodeWidget(target, editorRef.value)
-  if (!widget) return
-  widget.setAttribute('data-lang', target.value)
-  renderCodeWidget(widget, b())
-  sync()
 }
 
 /** 点进代码控件（textarea）时编辑器会先 blur，这里保持聚焦态 */
@@ -1873,6 +2072,8 @@ defineExpose({
   insertTable,
   insertCodeBlock,
   pickMedia,
+  undo,
+  redo,
   setColor: applyColor,
   setLineHeight: applyLineHeight,
 })
@@ -2105,7 +2306,6 @@ defineExpose({
         aria-multiline="true"
         spellcheck="false"
         @input="onInput"
-        @change="onEditorChange"
         @paste="onPaste"
         @keydown="onKeydown"
         @mousedown="onEditorMouseDown"
@@ -2975,23 +3175,125 @@ defineExpose({
   border-bottom: 1px solid var(--cgx-color-border);
 }
 
+/* 语言选择：自绘下拉（按钮 + 菜单） */
 .cgx-rich-text-editor__code-lang {
   min-width: 0;
   max-width: 100%;
+}
+
+.cgx-rich-text-editor__code-lang-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
   height: 20px;
-  padding: 0 2px;
+  padding: 0 3px 0 6px;
   font-family: var(--cgx-font-body);
   font-size: var(--cgx-font-size-xs);
+  line-height: 1;
   color: var(--cgx-color-text-3);
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--cgx-radius-sm);
   cursor: pointer;
+  transition: color var(--cgx-duration-fast) var(--cgx-ease),
+    background-color var(--cgx-duration-fast) var(--cgx-ease),
+    border-color var(--cgx-duration-fast) var(--cgx-ease);
 }
 
-.cgx-rich-text-editor__code-lang:hover {
+.cgx-rich-text-editor__code-lang-btn:hover,
+.cgx-rich-text-editor__code-lang-btn[aria-expanded='true'] {
   color: var(--cgx-color-text);
+  background: var(--cgx-color-surface-2);
   border-color: var(--cgx-color-border);
+}
+
+.cgx-rich-text-editor__code-lang-btn:focus-visible {
+  outline: 2px solid var(--cgx-color-primary);
+  outline-offset: 1px;
+}
+
+.cgx-rich-text-editor__code-lang-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cgx-rich-text-editor__code-lang-chevron {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  opacity: 0.7;
+  transition: transform var(--cgx-duration-fast) var(--cgx-ease);
+}
+
+.cgx-rich-text-editor__code-lang-btn[aria-expanded='true'] .cgx-rich-text-editor__code-lang-chevron {
+  transform: rotate(180deg);
+}
+
+/* 菜单：控件在 overflow: hidden 的 <pre> 里，只能用 fixed 定位（坐标由脚本算） */
+.cgx-rich-text-editor__code-lang-menu {
+  position: fixed;
+  z-index: var(--cgx-z-dropdown, 1000);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 104px;
+  max-height: 264px;
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-family: var(--cgx-font-body);
+  font-size: var(--cgx-font-size-sm);
+  line-height: 1.2;
+  background: var(--cgx-color-surface);
+  border: 1px solid var(--cgx-color-border);
+  border-radius: var(--cgx-radius-md);
+  box-shadow: var(--cgx-shadow-lg);
+}
+
+.cgx-rich-text-editor__code-lang-menu[hidden] {
+  display: none;
+}
+
+.cgx-rich-text-editor__code-lang-opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0 8px;
+  font: inherit;
+  color: var(--cgx-color-text);
+  text-align: left;
+  white-space: nowrap;
+  background: transparent;
+  border: 0;
+  border-radius: var(--cgx-radius-sm);
+  cursor: pointer;
+  transition: background-color var(--cgx-duration-fast) var(--cgx-ease),
+    color var(--cgx-duration-fast) var(--cgx-ease);
+}
+
+.cgx-rich-text-editor__code-lang-opt:hover {
+  background: var(--cgx-color-surface-hover);
+}
+
+.cgx-rich-text-editor__code-lang-opt.cgx-is-selected {
+  font-weight: 600;
+  color: var(--cgx-color-primary);
+  background: var(--cgx-color-primary-soft);
+}
+
+.cgx-rich-text-editor__code-lang-check {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  opacity: 0;
+}
+
+.cgx-rich-text-editor__code-lang-opt.cgx-is-selected .cgx-rich-text-editor__code-lang-check {
+  opacity: 1;
 }
 
 /* 头部右侧的复制 / 删除图标按钮 */
