@@ -3,7 +3,7 @@
 一套为「**逝去的美好**」而作的 Vue 3 组件库。
 
 旧相册的泛黄、暮色里的灰蓝、深夜台灯下的暖黄 —— 三个主题，一套组件。
-慢一点的动效、暖一点的配色，但性能上一点也不含糊：**零第三方运行时依赖，75 个组件，JS 72.7 KB gzip / CSS 21.8 KB gzip**。
+慢一点的动效、暖一点的配色，但性能上一点也不含糊：**零第三方运行时依赖，125 个组件，JS 72.7 KB gzip / CSS 21.8 KB gzip**。
 
 ```bash
 npm install cgx-ui
@@ -29,7 +29,7 @@ import 'cgx-ui/components/button.css'
 import 'cgx-ui/components/table.css'
 ```
 
-```components/<组件>.css` 已经自动包含它依赖的其他组件样式（如 `table.css` 内含 `checkbox` / `empty` / `icon` / `skeleton`），不用自己算依赖。组件名就是 `src/components/` 下的目录名，完整清单见 `dist/components/manifest.json`。
+`components/<组件>.css` 已经自动包含它依赖的其他组件样式（如 `table.css` 内含 `checkbox` / `empty` / `icon` / `skeleton`），不用自己算依赖。组件名就是 `src/components/` 下的目录名，完整清单见 `dist/components/manifest.json`。
 
 省多少（实测，minify 后）：
 
@@ -43,7 +43,7 @@ import 'cgx-ui/components/table.css'
 懒一点也可以继续整包引：
 
 ```ts
-import 'cgx-ui/style.css'   // 221 KB，含全部 92 个组件的样式
+import 'cgx-ui/style.css'   // 221 KB，含全部 98 个组件的样式
 ```
 
 ---
