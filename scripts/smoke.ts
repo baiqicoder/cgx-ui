@@ -141,7 +141,7 @@ async function main() {
   const barcodeBars = (html.match(/cgx-barcode__bars/g) ?? []).length
   const barcodeGuards = (html.match(/cgx-barcode__guard/g) ?? []).length
   const jsonRows = (html.match(/cgx-json-viewer__row\b/g) ?? []).length
-  const cropperHandles = (html.match(/cgx-image-cropper__handle\b/g) ?? []).length
+  const cropperHandles = (html.match(/cgx-image-cropper__handle(?![-\w])/g) ?? []).length
   const jsonTrees = (html.match(/cgx-json-viewer__body[^>]*role="tree"/g) ?? []).length
   const cropperFocusable = (html.match(/cgx-image-cropper__box[^>]*tabindex="0"/g) ?? []).length
   // 时钟：五种各一条，数各自的标志性节点
@@ -173,7 +173,7 @@ async function main() {
   console.log(`barcode bars: ${barcodeBars} (6 个条码，商品码多一段保护条 = 10)`)
   console.log(`barcode guard paths: ${barcodeGuards} (EAN13 / EAN8 / UPCA / ITF14 = 4)`)
   console.log(`json viewer rows: ${jsonRows} (两个查看器，默认展开深度不同)`)
-  console.log(`image cropper handles: ${cropperHandles} (4 个角)`)
+  console.log(`image cropper handles: ${cropperHandles} (8 个：四角 + 四边中点)`)
   console.log(`json viewer trees: ${jsonTrees} (两个查看器都有 role="tree"，Tree 组件另算)`)
   console.log(`image cropper focusable box: ${cropperFocusable} (应 >= 1)`)
   console.log(`analog clocks: ${analogClocks} (1 个表盘)`)
@@ -221,8 +221,8 @@ async function main() {
     console.error(`JSON VIEWER WRONG: expected >= 8 rows, got ${jsonRows}`)
     process.exit(1)
   }
-  if (cropperHandles !== 4) {
-    console.error(`IMAGE CROPPER WRONG: expected 4 handles, got ${cropperHandles}`)
+  if (cropperHandles !== 8) {
+    console.error(`IMAGE CROPPER WRONG: expected 8 handles, got ${cropperHandles}`)
     process.exit(1)
   }
 

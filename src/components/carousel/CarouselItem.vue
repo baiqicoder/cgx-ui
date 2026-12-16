@@ -31,10 +31,24 @@ onBeforeUnmount(() => {
 const active = computed(() => carousel?.active.value === index.value)
 
 const classes = computed(() => join(b(), is('active', active.value)))
+
+/** 读屏用：第 N 张，共 M 张 */
+const label = computed(() => {
+  const total = carousel?.count.value ?? 0
+  if (index.value < 0 || !total) return undefined
+  return `第 ${index.value + 1} 张，共 ${total} 张`
+})
 </script>
 
 <template>
-  <div :class="classes" role="group" aria-roledescription="slide">
+  <div
+    :class="classes"
+    role="group"
+    aria-roledescription="slide"
+    :aria-label="label"
+    :aria-hidden="active ? undefined : 'true'"
+    :inert="active ? undefined : true"
+  >
     <a v-if="href" :href="href" :class="b('link')" @click="emit('click', $event)">
       <slot />
     </a>

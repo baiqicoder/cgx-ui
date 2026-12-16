@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
-import { useScrollLock } from '../../composables/use-overlay'
+import { useScrollLock, useFocusReturn, useFocusTrap } from '../../composables/use-overlay'
 import { addUnit } from '../../utils'
 import CgxIcon from '../icon/Icon.vue'
 
@@ -46,11 +46,17 @@ const viewerOpen = ref(false)
 const viewerIndex = ref(0)
 const scale = ref(1)
 const rotate = ref(0)
+/** 放大后的拖动位移 */
+const tx = ref(0)
+const ty = ref(0)
+const viewerRef = ref<HTMLDivElement | null>(null)
 
 const sources = computed(() => props.previewList?.length ? props.previewList : [props.src])
 const currentSrc = computed(() => sources.value[viewerIndex.value] ?? props.src)
 
 useScrollLock(viewerOpen)
+useFocusReturn(viewerOpen)
+useFocusTrap(viewerOpen, viewerRef)
 
 const style = computed(() => ({
   width: addUnit(props.width),
@@ -81,20 +87,67 @@ const openViewer = () => {
   viewerIndex.value = idx > -1 ? idx : 0
   scale.value = 1
   rotate.value = 0
+  tx.value = 0
+  ty.value = 0
   viewerOpen.value = true
 }
 
 const closeViewer = () => {
   viewerOpen.value = false
+  endPan()
 }
 
 const zoom = (delta: number) => {
-  scale.value = Math.min(Math.max(0.25, scale.value + delta), 5)
+  const next = Math.min(Math.max(0.25, scale.value + delta), 5)
+  scale.value = next
+  // 缩回 1 倍时把位移也归零，不然图会“飞”到旁边
+  if (next <= 1) {
+    tx.value = 0
+    ty.value = 0
+  }
 }
 
 const reset = () => {
   scale.value = 1
   rotate.value = 0
+  tx.value = 0
+  ty.value = 0
+}
+
+/* ---------------- 预览器：滚轮缩放 + 放大后拖动 ---------------- */
+
+let pan: { id: number; x: number; y: number; tx: number; ty: number } | null = null
+
+function onPanMove(event: PointerEvent) {
+  if (!pan || event.pointerId !== pan.id) return
+  tx.value = pan.tx + event.clientX - pan.x
+  ty.value = pan.ty + event.clientY - pan.y
+}
+
+function endPan() {
+  pan = null
+  if (typeof window === 'undefined') return
+  window.removeEventListener('pointermove', onPanMove)
+  window.removeEventListener('pointerup', endPan)
+  window.removeEventListener('pointercancel', endPan)
+}
+
+const onPanStart = (event: PointerEvent) => {
+  if (scale.value <= 1) return
+  if (event.pointerType === 'mouse' && event.button !== 0) return
+  event.preventDefault()
+  pan = { id: event.pointerId, x: event.clientX, y: event.clientY, tx: tx.value, ty: ty.value }
+  if (typeof window === 'undefined') return
+  window.addEventListener('pointermove', onPanMove)
+  window.addEventListener('pointerup', endPan)
+  window.addEventListener('pointercancel', endPan)
+}
+
+const onViewerWheel = (event: WheelEvent) => {
+  if (!viewerOpen.value) return
+  // 预览器是全屏遮罩，滚轮就归它了
+  event.preventDefault()
+  zoom(event.deltaY > 0 ? -0.2 : 0.2)
 }
 
 const step = (delta: number) => {
@@ -115,7 +168,10 @@ const onKeydown = (event: KeyboardEvent) => {
 }
 
 if (typeof document !== 'undefined') {
-  onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
+  onBeforeUnmount(() => {
+    document.removeEventListener('keydown', onKeydown)
+    endPan()
+  })
 }
 
 watch(viewerOpen, (v) => {
@@ -127,8 +183,8 @@ watch(viewerOpen, (v) => {
 })
 
 const imageStyle = computed(() => ({
-  transform: `scale(${scale.value}) rotate(${rotate.value}deg)`,
-  transition: 'transform 200ms cubic-bezier(0.16,1,0.3,1)',
+  transform: `translate(${tx.value}px, ${ty.value}px) scale(${scale.value}) rotate(${rotate.value}deg)`,
+  transition: pan ? 'none' : 'transform 200ms cubic-bezier(0.16,1,0.3,1)',
 }))
 </script>
 
@@ -159,7 +215,17 @@ const imageStyle = computed(() => ({
 
   <Teleport to="body">
     <transition name="cgx-fade">
-      <div v-if="viewerOpen" :class="b('viewer')" role="dialog" aria-modal="true" @click.self="closeViewer">
+      <div
+        v-if="viewerOpen"
+        ref="viewerRef"
+        :class="b('viewer')"
+        role="dialog"
+        aria-modal="true"
+        aria-label="图片预览"
+        tabindex="-1"
+        @click.self="closeViewer"
+        @wheel="onViewerWheel"
+      >
         <div :class="b('viewer-toolbar')">
           <button type="button" aria-label="缩小" @click="zoom(-0.25)">
             <CgxIcon name="minus" :size="16" />
@@ -179,7 +245,15 @@ const imageStyle = computed(() => ({
           </button>
         </div>
 
-        <img :src="currentSrc" :alt="alt ?? ''" :class="b('viewer-img')" :style="imageStyle" @click.stop />
+        <img
+          :src="currentSrc"
+          :alt="alt ?? ''"
+          :class="[b('viewer-img'), is('grabbable', scale > 1)]"
+          :style="imageStyle"
+          draggable="false"
+          @click.stop
+          @pointerdown="onPanStart"
+        />
 
         <button
           v-if="sources.length > 1"
@@ -286,6 +360,15 @@ const imageStyle = computed(() => ({
   border-radius: var(--cgx-radius-md);
   box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.8);
   user-select: none;
+}
+
+.cgx-image__viewer-img.cgx-is-grabbable {
+  cursor: grab;
+  touch-action: none;
+}
+
+.cgx-image__viewer-img.cgx-is-grabbable:active {
+  cursor: grabbing;
 }
 
 .cgx-image__viewer-toolbar {

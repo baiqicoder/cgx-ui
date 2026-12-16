@@ -391,13 +391,16 @@ const bottomPad = computed(() => {
       <div
         v-for="row in displayRows"
         :key="row.path"
-        :class="[e('row'), m(`t-${row.type}`)]"
+        :class="e('row')"
         :style="rowStyle(row)"
         role="treeitem"
         :aria-level="row.depth + 1"
         :aria-expanded="row.expandable ? row.expanded : undefined"
         :aria-label="row.path"
+        :tabindex="row.expandable ? 0 : -1"
         @click="onRowClick(row)"
+        @keydown.enter.prevent="toggle(row)"
+        @keydown.space.prevent="toggle(row)"
       >
         <span
           :class="[e('caret'), is('hidden', !row.expandable)]"
@@ -532,6 +535,12 @@ const bottomPad = computed(() => {
   padding-right: 10px;
   white-space: nowrap;
   cursor: default;
+}
+
+.cgx-json-viewer__row:focus-visible {
+  outline: 2px solid var(--cgx-color-primary, #b04a3a);
+  outline-offset: -2px;
+  border-radius: 3px;
 }
 
 .cgx-json-viewer--compact .cgx-json-viewer__row {

@@ -102,7 +102,7 @@ setTheme('lamp', someElement) // 只影响这个元素内部
 
 **布局 / 交互**：Splitter / SplitterPanel（可拖拽分栏，水平 / 垂直）、Scrollbar（自绘滚动条，原生滚动兜底）、ScrollView（可滚动视图：上下边缘渐隐 / 滚动进度 / 到底加载 / 编程式滚动）、Tour（聚光灯引导）、CommandPalette（⌘K 命令面板，模糊匹配 + 虚拟滚动）
 
-**其他**：QRCode（内置编码器，SVG 渲染 / 中心 logo / 失效遮罩 / 导出 PNG）、Barcode（内置 Code128 / Code39 / EAN-13 / EAN-8 / UPC-A / ITF-14 编码器，条宽可调 / 保护条自动加长 / 导出 PNG）、PinInput（验证码分段输入，自动跳格 / 粘贴分发 / 密码遮罩 / 分组分隔符）、JsonViewer（JSON 树，折叠 / 搜索高亮 / 复制路径 / 深浅主题，行数过多自动虚拟滚动）、Signature（Canvas 手写签名，撤销 / 清空 / 导出自动裁白边）、ImageCropper（拖拽裁剪，缩放 / 固定比例 / 圆形 / 自定义导出尺寸）、Marquee（无缝滚动公告）、Kbd（键帽样式的按键提示，组合键自动用 + 连接）、CodeBlock（零依赖极简语法高亮 / 行号 / 文件名 / 一键复制 / 高亮行）
+**其他**：QRCode（内置编码器，SVG 渲染 / 中心 logo / 失效遮罩 / 导出 PNG）、Barcode（内置 Code128 / Code39 / EAN-13 / EAN-8 / UPC-A / ITF-14 编码器，条宽可调 / 保护条自动加长 / 导出 PNG）、PinInput（验证码分段输入，自动跳格 / 粘贴分发 / 密码遮罩 / 分组分隔符）、JsonViewer（JSON 树，折叠 / 搜索高亮 / 复制路径 / 深浅主题，行数过多自动虚拟滚动）、Signature（Canvas 手写签名，撤销 / 清空 / 导出自动裁白边）、ImageCropper（拖拽裁剪，遮罩上拖动平移图片 / 框内拖动移动裁剪框 / 八向手柄改大小 / 缩放锚定光标 / 双指捏合 / 实时预览缩略图 / 固定比例 / 圆形 / 自定义导出尺寸）、Marquee（无缝滚动公告）、Kbd（键帽样式的按键提示，组合键自动用 + 连接）、CodeBlock（零依赖极简语法高亮 / 行号 / 文件名 / 一键复制 / 高亮行）
 **图表**：Chart（canvas 自绘，直接吃 ECharts 的 option 结构，series[].type 决定画什么）、LineChart（折线 / 阶梯 / 平滑 / 堆叠）、AreaChart（面积填充）、BarChart（并排 / 堆叠柱状，圆角可调）、PieChart（饼图 / 环形 / 南丁格尔玫瑰，带引线标签）、RoseChart（玫瑰图）、ScatterChart（散点）、RadarChart（雷达）、GaugeChart（仪表盘）、FunnelChart（漏斗）。都支持 DPR 高清、入场动画、tooltip、图例点击切换显隐，颜色自动跟随三套主题。
 
 
@@ -446,7 +446,7 @@ toneScale('#8c4a3f', 6)      // 同色相生成 6 级明暗阶，可用于主题
 
 ## 可访问性
 
-- 键盘可达：`Select` 支持 ↑ ↓ Enter Esc Backspace，`Tabs` 用 `role="tablist"` + `aria-selected`，`Table` 表头有 `aria-sort`，`JsonViewer` 是 `role="tree"` + `aria-expanded`（Enter / 空格折叠），`ImageCropper` 的裁剪框可聚焦并用方向键微调。
+- 键盘可达：`Select` 支持 ↑ ↓ Enter Esc Backspace，`Tabs` 用 `role="tablist"` + `aria-selected`，`Table` 表头有 `aria-sort`，`JsonViewer` 是 `role="tree"` + `aria-expanded`（Enter / 空格折叠），`ImageCropper` 的裁剪框可聚焦：方向键移动、Alt + 方向键改大小、Shift 加速、+ / - 缩放、0 重置、Enter 裁剪。
 - 弹层：打开时锁定页面滚动（并补滚动条宽度避免跳动）、Esc 关闭、关闭后焦点归还给触发元素；`Tooltip` 的气泡带 `id`，触发元素用 `aria-describedby` 指过去，读屏能念出内容。
 - 焦点环只在 `:focus-visible` 时出现，鼠标点击不打扰。
 
@@ -501,6 +501,7 @@ scripts/                    SSR 冒烟测试（smoke.ts + SmokeApp.vue）
 - `Barcode` 只支持 Code128 / Code39 / EAN-13 / EAN-8 / UPC-A / ITF-14；PDF417、DataMatrix 之类二维码没有实现（二维码用 `QRCode`）。
 - `JsonViewer` 给了 `maxHeight` 且可见行数超过 `virtualThreshold`（默认 300）时自动切虚拟滚动，更大的 JSON 也只需 `deep` 控制默认展开层数；复制优先用 `navigator.clipboard`，非安全上下文（http）下自动回退到 `textarea`。
 - `Signature` / `ImageCropper` 依赖 Canvas，SSR 时只渲染容器，真实绘制要等客户端 `onMounted`；`ImageCropper` 不支持旋转 / 翻转，需要 canvas 导出时请给 `crossorigin="anonymous"` 且图片服务器带 CORS 头。
+- `ImageCropper` 的滚轮缩放默认 `wheel-zoom="auto"`：**点过裁剪区（获得焦点）或按住 Ctrl / ⌘ 时**才接管滚轮，否则让页面正常滚动；不想要这个行为就传 `always` / `never`。触屏上两指捏合直接缩放。
 - 演示站会加载 Google Fonts 的 Noto Serif SC，离线时回退到系统衬线字体。
 
 ## License

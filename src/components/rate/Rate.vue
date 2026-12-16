@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
 import { range } from '../../utils'
 
@@ -76,14 +76,69 @@ const colorFor = () => {
   return list[idx] ?? undefined
 }
 
-const setValue = (index: number, half: boolean) => {
+const setValue = (index: number, half: boolean, live = false) => {
   if (!interactive.value) return
   let next = half && props.allowHalf ? index - 0.5 : index
-  if (props.clearable && next === props.modelValue) next = 0
+  // 拖动时不要触发“再点一次清空”，否则经过当前值就闪一下
+  if (props.clearable && !live && next === props.modelValue) next = 0
   if (next === props.modelValue) return
   emit('update:modelValue', next)
   emit('change', next)
 }
+
+/* ---------------- 按住拖动评分 ---------------- */
+
+let dragging = false
+let dragged = false
+let downX = 0
+let downY = 0
+
+const pointToValue = (event: PointerEvent) => {
+  if (typeof document === 'undefined') return null
+  const el = document.elementFromPoint(event.clientX, event.clientY)
+  const item = el?.closest?.('[data-cgx-rate-index]') as HTMLElement | null
+  if (!item) return null
+  const index = Number(item.dataset.cgxRateIndex)
+  if (!index) return null
+  const rect = item.getBoundingClientRect()
+  const half = props.allowHalf && event.clientX - rect.left < rect.width / 2
+  return { index, half }
+}
+
+const onDocMove = (event: PointerEvent) => {
+  if (!dragging) return
+  // 先过一个小阈值，避免单纯点击时手抖就当成拖动
+  if (!dragged && Math.hypot(event.clientX - downX, event.clientY - downY) < 4) return
+  dragged = true
+  const hit = pointToValue(event)
+  if (!hit) return
+  hoverValue.value = hit.half ? hit.index - 0.5 : hit.index
+  setValue(hit.index, hit.half, true)
+}
+
+const onDocUp = () => {
+  dragging = false
+  hoverValue.value = null
+  if (typeof window === 'undefined') return
+  window.removeEventListener('pointermove', onDocMove)
+  window.removeEventListener('pointerup', onDocUp)
+  window.removeEventListener('pointercancel', onDocUp)
+}
+
+const onItemDown = (event: PointerEvent, index: number) => {
+  if (!interactive.value) return
+  if (event.pointerType === 'mouse' && event.button !== 0) return
+  dragging = true
+  dragged = false
+  downX = event.clientX
+  downY = event.clientY
+  if (typeof window === 'undefined') return
+  window.addEventListener('pointermove', onDocMove)
+  window.addEventListener('pointerup', onDocUp)
+  window.addEventListener('pointercancel', onDocUp)
+}
+
+onBeforeUnmount(onDocUp)
 
 const onItemMove = (event: PointerEvent, index: number) => {
   if (!interactive.value) return
@@ -95,6 +150,11 @@ const onItemMove = (event: PointerEvent, index: number) => {
 
 const onItemClick = (event: PointerEvent, index: number) => {
   if (!interactive.value) return
+  // 刚刚拖过一段，这次 click 不算“点击”
+  if (dragged) {
+    dragged = false
+    return
+  }
   const el = event.currentTarget as HTMLElement
   const rect = el.getBoundingClientRect()
   const half = props.allowHalf && event.clientX - rect.left < rect.width / 2
@@ -144,7 +204,9 @@ const classes = computed(() =>
       v-for="index in range(1, count)"
       :key="index"
       :class="e('item')"
+      :data-cgx-rate-index="index"
       :style="{ fontSize: `${pxSize}px` }"
+      @pointerdown="onItemDown($event, index)"
       @pointermove="onItemMove($event, index)"
       @click="onItemClick($event, index)"
     >
@@ -192,6 +254,9 @@ const classes = computed(() =>
 
 .cgx-rate.cgx-is-active {
   cursor: pointer;
+  user-select: none;
+  /* 拖动评分时不要被页面滚动抢走手势 */
+  touch-action: none;
 }
 
 .cgx-rate:focus-visible {

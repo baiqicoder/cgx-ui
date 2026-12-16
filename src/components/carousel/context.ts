@@ -8,6 +8,8 @@ export interface CarouselContext {
   unregister: (uid: number) => void
   /** 方向 */
   vertical: Ref<boolean>
+  /** 总项数 */
+  count: Ref<number>
 }
 
 export const CAROUSEL_CONTEXT_KEY: InjectionKey<CarouselContext> = Symbol('cgx-carousel')

@@ -55,6 +55,9 @@ const active = ref(props.modelValue ?? 0)
 const uids = ref<number[]>([])
 const paused = ref(false)
 const direction = ref<'next' | 'prev'>('next')
+const dragging = ref(false)
+const dragOffset = ref(0)
+const viewportRef = ref<HTMLDivElement | null>(null)
 
 const count = computed(() => uids.value.length)
 const vertical = computed(() => !!props.vertical)
@@ -73,6 +76,7 @@ provide(CAROUSEL_CONTEXT_KEY, {
   register,
   unregister,
   vertical,
+  count,
 })
 
 const goTo = (index: number, opts: { silent?: boolean } = {}) => {
@@ -107,14 +111,14 @@ const stopTimer = () => {
 
 const startTimer = () => {
   stopTimer()
-  if (!props.autoplay || count.value <= 1 || paused.value) return
+  if (!props.autoplay || count.value <= 1 || paused.value || dragging.value) return
   timer = setInterval(() => {
     if (props.loop) next()
     else goTo(active.value >= count.value - 1 ? 0 : active.value + 1)
   }, props.interval)
 }
 
-watch([() => props.autoplay, () => props.interval, count, paused], startTimer)
+watch([() => props.autoplay, () => props.interval, count, paused, dragging], startTimer)
 watch(
   () => props.modelValue,
   (v) => {
@@ -123,7 +127,10 @@ watch(
 )
 
 onMounted(startTimer)
-onBeforeUnmount(stopTimer)
+onBeforeUnmount(() => {
+  stopTimer()
+  removeDragListeners()
+})
 
 const onEnter = () => {
   if (props.pauseOnHover) paused.value = true
@@ -138,10 +145,98 @@ const classes = computed(() =>
     m(props.effect),
     is('vertical', props.vertical),
     is('arrows-always', props.arrows === 'always'),
+    is('dragging', dragging.value),
+    is('draggable', count.value > 1),
     // 指示器放到外面时，根节点要改成纵向布局
     is('indicator-outside', props.indicator === 'outside'),
   ),
 )
+
+/* ---------------- 拖拽 / 滑动切换 ---------------- */
+
+let drag: { pointerId: number; x: number; y: number } | null = null
+/** 这一次按下之后是否真的拖动过（用来抑制误触发的点击） */
+let dragged = false
+
+const trackStyle = computed(() => {
+  if (props.effect !== 'slide') return {}
+  const shift = `calc(${-active.value * 100}% + ${dragOffset.value}px)`
+  return {
+    transform: vertical.value ? `translate3d(0, ${shift}, 0)` : `translate3d(${shift}, 0, 0)`,
+  }
+})
+
+const removeDragListeners = () => {
+  if (typeof window === 'undefined') return
+  window.removeEventListener('pointermove', onPointerMove)
+  window.removeEventListener('pointerup', onPointerUp)
+  window.removeEventListener('pointercancel', onPointerUp)
+}
+
+function onPointerMove(event: PointerEvent) {
+  if (!drag || event.pointerId !== drag.pointerId) return
+  const delta = vertical.value
+    ? event.clientY - drag.y
+    : event.clientX - drag.x
+  if (!dragged && Math.abs(delta) > 6) dragged = true
+  if (!dragged) return
+  // 已经在头 / 尾还往外拖，给点阻尼，手感上知道到头了
+  const atEdge = (delta > 0 && !canPrev.value) || (delta < 0 && !canNext.value)
+  dragOffset.value = atEdge ? delta * 0.28 : delta
+}
+
+function onPointerUp(event: PointerEvent) {
+  if (!drag || event.pointerId !== drag.pointerId) return
+  const delta = dragOffset.value
+  const size = vertical.value
+    ? viewportRef.value?.clientHeight ?? 0
+    : viewportRef.value?.clientWidth ?? 0
+  const threshold = Math.max(24, Math.min(80, size * 0.12))
+  if (dragged && Math.abs(delta) > threshold) {
+    if (delta < 0) next()
+    else prev()
+  }
+  dragOffset.value = 0
+  dragging.value = false
+  drag = null
+  removeDragListeners()
+}
+
+const onPointerDown = (event: PointerEvent) => {
+  if (count.value <= 1) return
+  if (event.pointerType === 'mouse' && event.button !== 0) return
+  const target = event.target as HTMLElement | null
+  // 箭头 / 指示器自己有点击行为，不参与拖动
+  if (target?.closest?.('.cgx-carousel__arrow, .cgx-carousel__indicators')) return
+  drag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY }
+  dragged = false
+  dragging.value = true
+  if (typeof window === 'undefined') return
+  window.addEventListener('pointermove', onPointerMove)
+  window.addEventListener('pointerup', onPointerUp)
+  window.addEventListener('pointercancel', onPointerUp)
+}
+
+/** 拖动结束时浏览器还会补一个 click，别让里面的链接跟着跳走 */
+const onClickCapture = (event: MouseEvent) => {
+  if (!dragged) return
+  dragged = false
+  event.preventDefault()
+  event.stopPropagation()
+}
+
+const onKeydown = (event: KeyboardEvent) => {
+  if (count.value <= 1) return
+  const key = event.key
+  const prevKey = vertical.value ? 'ArrowUp' : 'ArrowLeft'
+  const nextKey = vertical.value ? 'ArrowDown' : 'ArrowRight'
+  if (key === prevKey) prev()
+  else if (key === nextKey) next()
+  else if (key === 'Home') goTo(0)
+  else if (key === 'End') goTo(count.value - 1)
+  else return
+  event.preventDefault()
+}
 
 /**
  * 指示器在图片内时，高度直接给根节点；
@@ -164,22 +259,20 @@ defineExpose({ next, prev, goTo, active })
     :style="rootStyle"
     role="region"
     aria-roledescription="carousel"
+    aria-label="轮播图"
+    tabindex="0"
     @mouseenter="onEnter"
     @mouseleave="onLeave"
+    @keydown="onKeydown"
+    @click.capture="onClickCapture"
   >
-    <div :class="e('viewport')" :style="viewportStyle">
-      <div
-        :class="e('track')"
-        :style="
-          effect === 'slide'
-            ? {
-                transform: vertical
-                  ? `translate3d(0, -${active * 100}%, 0)`
-                  : `translate3d(-${active * 100}%, 0, 0)`,
-              }
-            : {}
-        "
-      >
+    <div
+      ref="viewportRef"
+      :class="e('viewport')"
+      :style="viewportStyle"
+      @pointerdown="onPointerDown"
+    >
+      <div :class="join(e('track'), is('dragging', dragging))" :style="trackStyle">
         <slot />
       </div>
     </div>
@@ -243,6 +336,29 @@ defineExpose({ next, prev, goTo, active })
   width: 100%;
   height: 100%;
   overflow: hidden;
+  /* 横向轮播自己接管横向手势，竖向留给页面滚动 */
+  touch-action: pan-y;
+}
+
+.cgx-carousel.cgx-is-vertical .cgx-carousel__viewport {
+  touch-action: pan-x;
+}
+
+.cgx-carousel.cgx-is-draggable .cgx-carousel__viewport {
+  cursor: grab;
+}
+
+.cgx-carousel.cgx-is-dragging .cgx-carousel__viewport {
+  cursor: grabbing;
+}
+
+.cgx-carousel.cgx-is-dragging {
+  user-select: none;
+}
+
+.cgx-carousel:focus-visible {
+  outline: 2px solid var(--cgx-color-primary);
+  outline-offset: 2px;
 }
 
 .cgx-carousel__track {
@@ -251,6 +367,11 @@ defineExpose({ next, prev, goTo, active })
   height: 100%;
   transition: transform var(--cgx-duration-slow) var(--cgx-ease-out);
   will-change: transform;
+}
+
+/* 拖动过程中跟手，不要过渡动画 */
+.cgx-carousel__track.cgx-is-dragging {
+  transition: none;
 }
 
 .cgx-carousel.cgx-is-vertical .cgx-carousel__track {

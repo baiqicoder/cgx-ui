@@ -5327,6 +5327,27 @@ export const API: Record<string, ComponentApi> = {
         "required": false,
         "default": "'待裁剪图片'",
         "description": ""
+      },
+      {
+        "name": "preview",
+        "type": "boolean | number",
+        "required": false,
+        "default": "false",
+        "description": ""
+      },
+      {
+        "name": "wheelZoom",
+        "type": "'auto' | 'always' | 'never'",
+        "required": false,
+        "default": "'auto'",
+        "description": ""
+      },
+      {
+        "name": "disabled",
+        "type": "boolean",
+        "required": false,
+        "default": "false",
+        "description": ""
       }
     ],
     "events": [

@@ -1,5 +1,6 @@
 <!-- 评分 -->
 <!-- allow-half 半星；show-text 配合 texts 显示分档文案。 -->
+<!-- 可以按住星星横向拖动直接改分数（松开才算一次点击）。 -->
 <script setup lang="ts">
 import { ref } from 'vue'
 

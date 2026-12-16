@@ -1,5 +1,6 @@
 <!-- 走马灯 -->
 <!-- autoplay 自动播放，effect 切换 slide / fade，indicator 换指示器位置。 -->
+<!-- 鼠标按住拖动 / 触屏滑动都能切换，聚焦后按 ← → 也行；拖动时自动播放会暂停。 -->
 <template>
   <CgxSpace direction="vertical" :size="16" style="width: 100%; max-width: 520px">
     <CgxCarousel :height="180" arrows="always">
