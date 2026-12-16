@@ -90,6 +90,8 @@ import {
   CgxJsonViewer,
   CgxSignature,
   CgxImageCropper,
+  CgxKbd,
+  CgxCodeBlock,
   type CascaderOption,
   type SliderValue,
   type TransferItem,
@@ -506,5 +508,10 @@ const timeRangeValue = ref<[string, string] | null>(['09:30:00', '17:45:00'])
     <CgxSignature :width="320" :height="140" />
 
     <CgxImageCropper :src="smokeImage" :aspect-ratio="1" :height="200" />
+
+    <!-- ========== 键帽 / 代码块 ========== -->
+    <CgxKbd :keys="['Ctrl', 'Shift', 'K']" />
+
+    <CgxCodeBlock :code="smokeJson" language="json" filename="smoke.json" :highlight-lines="[1]" />
   </div>
 </template>

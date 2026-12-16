@@ -2851,6 +2851,71 @@ export const API: Record<string, ComponentApi> = {
     ],
     "methods": []
   },
+  "code-block": {
+    "name": "CgxCodeBlock",
+    "file": "src/components/code-block/CodeBlock.vue",
+    "props": [
+      {
+        "name": "code",
+        "type": "string",
+        "required": false,
+        "default": "''",
+        "description": ""
+      },
+      {
+        "name": "language",
+        "type": "string",
+        "required": false,
+        "default": "'text'",
+        "description": ""
+      },
+      {
+        "name": "filename",
+        "type": "string",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "showLineNumbers",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "copyable",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "maxHeight",
+        "type": "number | string",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "wrap",
+        "type": "boolean",
+        "required": false,
+        "default": "false",
+        "description": ""
+      },
+      {
+        "name": "highlightLines",
+        "type": "number[]",
+        "required": false,
+        "default": "",
+        "description": ""
+      }
+    ],
+    "events": [],
+    "slots": [],
+    "methods": []
+  },
   "collapse": {
     "name": "CgxCollapse",
     "file": "src/components/collapse/Collapse.vue",
@@ -5717,6 +5782,13 @@ export const API: Record<string, ComponentApi> = {
         "required": false,
         "default": "false",
         "description": ""
+      },
+      {
+        "name": "virtualThreshold",
+        "type": "number",
+        "required": false,
+        "default": "300",
+        "description": ""
       }
     ],
     "events": [
@@ -5745,6 +5817,47 @@ export const API: Record<string, ComponentApi> = {
       "rows",
       "parsed"
     ]
+  },
+  "kbd": {
+    "name": "CgxKbd",
+    "file": "src/components/kbd/Kbd.vue",
+    "props": [
+      {
+        "name": "keys",
+        "type": "string[]",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "separator",
+        "type": "string",
+        "required": false,
+        "default": "' + '",
+        "description": ""
+      },
+      {
+        "name": "size",
+        "type": "'sm' | 'md' | 'lg'",
+        "required": false,
+        "default": "'md'",
+        "description": ""
+      },
+      {
+        "name": "wide",
+        "type": "boolean",
+        "required": false,
+        "default": "false",
+        "description": ""
+      }
+    ],
+    "events": [],
+    "slots": [
+      {
+        "name": "default"
+      }
+    ],
+    "methods": []
   },
   "content": {
     "name": "CgxContent",
@@ -6545,6 +6658,16 @@ export const API: Record<string, ComponentApi> = {
         "name": "close",
         "params": "id: number",
         "description": ""
+      },
+      {
+        "name": "pause",
+        "params": "",
+        "description": ""
+      },
+      {
+        "name": "resume",
+        "params": "",
+        "description": ""
       }
     ],
     "slots": [],
@@ -6735,6 +6858,16 @@ export const API: Record<string, ComponentApi> = {
       {
         "name": "click",
         "params": "id: number",
+        "description": ""
+      },
+      {
+        "name": "pause",
+        "params": "",
+        "description": ""
+      },
+      {
+        "name": "resume",
+        "params": "",
         "description": ""
       }
     ],
@@ -9950,6 +10083,13 @@ export const API: Record<string, ComponentApi> = {
         "required": false,
         "default": "",
         "description": ""
+      },
+      {
+        "name": "editable",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
       }
     ],
     "events": [
@@ -10400,6 +10540,20 @@ export const API: Record<string, ComponentApi> = {
         "type": "boolean",
         "required": false,
         "default": "true",
+        "description": ""
+      },
+      {
+        "name": "scrollIntoView",
+        "type": "boolean",
+        "required": false,
+        "default": "true",
+        "description": ""
+      },
+      {
+        "name": "lockScroll",
+        "type": "boolean",
+        "required": false,
+        "default": "false",
         "description": ""
       }
     ],

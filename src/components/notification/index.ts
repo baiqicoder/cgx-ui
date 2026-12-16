@@ -1,8 +1,10 @@
 import { createApp, h, reactive } from 'vue'
 import NotificationContainer from './NotificationContainer.vue'
+import { createTimerPool } from '../../utils/auto-timer'
 import type { NotificationItem, NotificationOptions, NotificationType } from './types'
 
 const items = reactive<NotificationItem[]>([])
+const timers = createTimerPool()
 let host: HTMLElement | null = null
 let seed = 0
 
@@ -17,6 +19,9 @@ function ensureHost() {
       h(NotificationContainer, {
         items,
         onClose: remove,
+        // 鼠标悬停时暂停倒计时，移开继续
+        onPause: () => timers.pause(),
+        onResume: () => timers.resume(),
         onClick: (id: number) => {
           const item = items.find((i) => i.id === id)
           item?.onClick?.()
@@ -26,6 +31,7 @@ function ensureHost() {
 }
 
 function remove(id: number) {
+  timers.clear(id)
   const idx = items.findIndex((i) => i.id === id)
   if (idx > -1) {
     const [removed] = items.splice(idx, 1)
@@ -47,7 +53,7 @@ function push(type: NotificationType, options: NotificationOptions | string): nu
     closable: true,
     ...opts,
   })
-  if (duration > 0) setTimeout(() => remove(id), duration)
+  if (duration > 0) timers.start(id, duration, () => remove(id))
   return id
 }
 
@@ -70,6 +76,7 @@ export const notification: NotificationApi = Object.assign(base, {
   info: (o: NotificationOptions | string) => push('info', o),
   close: remove,
   closeAll: () => {
+    timers.clearAll()
     items.splice(0, items.length)
   },
 })

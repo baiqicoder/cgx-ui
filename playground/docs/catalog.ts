@@ -73,6 +73,8 @@ export const GROUPS: DocGroup[] = [
       { id: 'copy-text', title: 'CopyText 可复制文本', name: 'CgxCopyText', desc: '点击复制，带成功提示。' },
       { id: 'marquee', title: 'Marquee 跑马灯', name: 'CgxMarquee', desc: '无缝滚动公告。' },
       { id: 'barrage', title: 'Barrage 弹幕', name: 'CgxBarrage', desc: '多轨飘过的弹幕，窄屏自动减轨，支持多色彩。' },
+      { id: 'kbd', title: 'Kbd 键盘按键', name: 'CgxKbd', desc: '键帽样式的按键提示，组合键自动用 + 连接。' },
+      { id: 'code-block', title: 'CodeBlock 代码块', name: 'CgxCodeBlock', desc: '零依赖极简高亮、行号、文件名与一键复制。' },
     ],
   },
   {

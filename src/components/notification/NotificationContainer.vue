@@ -11,6 +11,10 @@ const props = defineProps<{ items: NotificationItem[] }>()
 const emit = defineEmits<{
   (e: 'close', id: number): void
   (e: 'click', id: number): void
+  /** 鼠标悬停：暂停全部倒计时 */
+  (e: 'pause'): void
+  /** 鼠标移开：从剩余时间继续倒数 */
+  (e: 'resume'): void
 }>()
 
 const { b, e, m, is, join } = useNamespace('notification')
@@ -49,6 +53,8 @@ const positionClass = (position: NotificationPosition) => m(position)
           :key="item.id"
           :class="join(b(), m(item.type ?? 'info'), is('closable', item.closable))"
           @click="emit('click', item.id)"
+          @mouseenter="emit('pause')"
+          @mouseleave="emit('resume')"
         >
           <CgxIcon
             v-if="item.showIcon !== false"

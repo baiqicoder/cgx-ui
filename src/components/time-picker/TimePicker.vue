@@ -27,6 +27,8 @@ const props = withDefaults(
     maxTime?: string
     status?: 'default' | 'error'
     name?: string
+    /** 可以直接在输入框里敲时间（如 9:5 / 0930），回车提交 */
+    editable?: boolean
   }>(),
   {
     format: 'HH:mm:ss',
@@ -37,6 +39,7 @@ const props = withDefaults(
     minuteStep: 1,
     secondStep: 1,
     status: 'default',
+    editable: true,
   },
 )
 
@@ -95,6 +98,16 @@ const toText = (v: { h: number; m: number; s: number }) =>
 
 const display = computed(() => (props.modelValue ? props.modelValue : ''))
 
+/** 输入框里的文本；正常状态与 modelValue 保持一致 */
+const inputText = ref(props.modelValue ?? '')
+
+watch(
+  () => props.modelValue,
+  (v) => {
+    inputText.value = v ?? ''
+  },
+)
+
 const isDisabledTime = (unit: 'h' | 'm' | 's', value: number) => {
   const min = props.minTime?.split(':').map(Number)
   const max = props.maxTime?.split(':').map(Number)
@@ -121,6 +134,56 @@ const setOpen = (next: boolean) => {
 
 useClickOutside([triggerRef, panelRef], () => setOpen(false), () => open.value)
 useEscapeKey(() => setOpen(false), () => open.value)
+
+/** 把用户敲的文本解析成规范时间；解析不了 / 超出范围返回 null */
+const parseTime = (text: string): string | null => {
+  const raw = text.trim().replace(/：/g, ':')
+  if (!raw) return null
+  let seg: string[]
+  if (raw.includes(':')) {
+    seg = raw.split(':')
+  } else if (/^\d{3,6}$/.test(raw)) {
+    // 允许不敲冒号：930 / 0930 / 093000
+    const padded = raw.padStart(raw.length <= 4 ? 4 : 6, '0')
+    seg =
+      raw.length <= 4
+        ? [padded.slice(0, 2), padded.slice(2, 4)]
+        : [padded.slice(0, 2), padded.slice(2, 4), padded.slice(4, 6)]
+  } else {
+    return null
+  }
+  if (seg.length < 2 || seg.length > 3) return null
+  const nums = seg.map((s) => Number(s || 0))
+  if (nums.some((n) => !Number.isInteger(n) || n < 0)) return null
+  const [h, m, s = 0] = nums
+  if (h > 23 || m > 59 || s > 59) return null
+  const next = { h, m, s: showSecond.value ? s : 0 }
+  const asNum = (v: number[]) => (v[0] ?? 0) * 3600 + (v[1] ?? 0) * 60 + (v[2] ?? 0)
+  const cur = next.h * 3600 + next.m * 60 + next.s
+  const min = props.minTime?.split(':').map(Number)
+  const max = props.maxTime?.split(':').map(Number)
+  if (min && min.length >= 2 && cur < asNum(min)) return null
+  if (max && max.length >= 2 && cur > asNum(max)) return null
+  return toText(next)
+}
+
+/** 回车 / 失焦时提交输入；解析不了就回滚成当前值 */
+const commitInput = (close = false) => {
+  const text = parseTime(inputText.value)
+  if (text === null) {
+    inputText.value = props.modelValue ?? ''
+    if (close) setOpen(false)
+    return
+  }
+  inputText.value = text
+  const [h, m, s] = text.split(':').map(Number)
+  draft.value = { h, m, s: s ?? 0 }
+  if (text !== (props.modelValue ?? '')) {
+    emit('update:modelValue', text)
+    emit('change', text)
+  }
+  if (close) setOpen(false)
+}
 
 const floating = useFloating({
   reference: triggerRef,
@@ -193,6 +256,8 @@ const onFocus = () => {
 }
 const onBlur = () => {
   focused.value = false
+  // 输了东西但没回车：失焦时也尝试提交一次，不合法就回滚
+  if (props.editable && inputText.value !== (props.modelValue ?? '')) commitInput()
 }
 
 watch(
@@ -213,7 +278,7 @@ defineExpose({ open: () => setOpen(true), close: () => setOpen(false) })
     role="combobox"
     :aria-expanded="open"
     :aria-disabled="disabled || undefined"
-    :tabindex="disabled ? -1 : 0"
+    :tabindex="disabled || editable ? -1 : 0"
     @click="setOpen(!open)"
     @focus="onFocus"
     @blur="onBlur"
@@ -221,7 +286,25 @@ defineExpose({ open: () => setOpen(true), close: () => setOpen(false) })
     @keydown.esc="setOpen(false)"
   >
     <CgxIcon name="clock" :size="15" :class="e('icon')" />
-    <span :class="e('value')">{{ display || placeholder }}</span>
+    <input
+      v-if="editable"
+      :class="e('input')"
+      :value="inputText"
+      :placeholder="placeholder"
+      :disabled="disabled"
+      type="text"
+      inputmode="numeric"
+      autocomplete="off"
+      spellcheck="false"
+      :aria-label="placeholder"
+      @input="inputText = ($event.target as HTMLInputElement).value"
+      @focus="onFocus"
+      @blur="onBlur"
+      @click.stop="setOpen(true)"
+      @keydown.enter.prevent.stop="commitInput(true)"
+      @keydown.down.prevent.stop="setOpen(true)"
+    />
+    <span v-else :class="e('value')">{{ display || placeholder }}</span>
 
     <button
       v-if="clearable && modelValue && !disabled"
@@ -360,6 +443,29 @@ defineExpose({ open: () => setOpen(true), close: () => setOpen(false) })
 .cgx-time-picker.cgx-is-placeholder .cgx-time-picker__value {
   font-family: var(--cgx-font-body);
   color: var(--cgx-color-text-3);
+}
+
+.cgx-time-picker__input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 0;
+  font-family: var(--cgx-font-mono);
+  font-size: var(--cgx-font-size-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--cgx-color-text);
+  background: transparent;
+  border: 0;
+  outline: none;
+  cursor: pointer;
+}
+
+.cgx-time-picker__input::placeholder {
+  font-family: var(--cgx-font-body);
+  color: var(--cgx-color-text-3);
+}
+
+.cgx-time-picker.cgx-is-disabled .cgx-time-picker__input {
+  cursor: not-allowed;
 }
 
 .cgx-time-picker__clear {

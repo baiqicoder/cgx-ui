@@ -31,6 +31,10 @@ const props = withDefaults(
     maskClosable?: boolean
     /** 键盘 Esc 关闭 */
     escClosable?: boolean
+    /** 步骤切换时自动把目标元素滚进视口 */
+    scrollIntoView?: boolean
+    /** 打开时锁定页面滚动（默认不锁，否则页面上的目标滚不进视口） */
+    lockScroll?: boolean
   }>(),
   {
     modelValue: false,
@@ -45,6 +49,8 @@ const props = withDefaults(
     finishText: '完成',
     maskClosable: false,
     escClosable: true,
+    scrollIntoView: true,
+    lockScroll: false,
   },
 )
 
@@ -68,10 +74,44 @@ const current = computed<TourStep | null>(() => props.steps[index.value] ?? null
 const isLast = computed(() => index.value >= props.steps.length - 1)
 const isFirst = computed(() => index.value <= 0)
 
-useScrollLock(open)
+useScrollLock(computed(() => open.value && props.lockScroll))
 useEscapeKey(() => {
   if (props.escClosable) close()
 }, open)
+
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/**
+ * 把当前步骤的目标元素滚进视口。
+ * 已经完整可见时不动，避免「点下一步页面突然一跳」。
+ */
+const scrollTargetIntoView = () => {
+  if (!props.scrollIntoView || typeof document === 'undefined') return
+  const step = current.value
+  if (!step?.target) return
+  const el = document.querySelector(step.target)
+  if (!el) return
+  const rect = el.getBoundingClientRect()
+  const vw = window.innerWidth || document.documentElement.clientWidth
+  const vh = window.innerHeight || document.documentElement.clientHeight
+  const pad = props.padding + props.offset + 24
+  const visible =
+    rect.top >= pad && rect.bottom <= vh - pad && rect.left >= 0 && rect.right <= vw
+  if (visible) return
+  el.scrollIntoView({
+    block: 'center',
+    inline: 'nearest',
+    behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+  })
+}
+
+/** 把焦点交给卡片，方便键盘操作（Tab 到按钮 / Esc 关闭） */
+const focusCard = () => {
+  cardRef.value?.focus?.({ preventScroll: true })
+}
 
 /** 计算高亮框 */
 const measureSpot = () => {
@@ -172,7 +212,9 @@ watch(
     }
     ready.value = false
     await nextTick()
+    scrollTargetIntoView()
     update()
+    focusCard()
   },
   { immediate: true },
 )
@@ -269,6 +311,7 @@ const classes = computed(() => join(b(), is('ready', ready.value)))
           :style="cardStyle"
           role="dialog"
           aria-modal="true"
+          tabindex="-1"
           :aria-label="current.title"
         >
           <header :class="e('header')">

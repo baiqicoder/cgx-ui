@@ -7,7 +7,13 @@ defineOptions({ name: 'CgxMessageContainer' })
 
 defineProps<{ items: MessageItem[] }>()
 
-const emit = defineEmits<{ (e: 'close', id: number): void }>()
+const emit = defineEmits<{
+  (e: 'close', id: number): void
+  /** 鼠标移到某条消息上：暂停全部倒计时 */
+  (e: 'pause'): void
+  /** 鼠标移开：从剩余时间继续倒数 */
+  (e: 'resume'): void
+}>()
 
 const { b, e, m, is, join } = useNamespace('message')
 
@@ -27,6 +33,8 @@ const ICON_MAP: Record<string, string> = {
         v-for="item in items"
         :key="item.id"
         :class="join(b(), m(item.type), is('closable', item.closable))"
+        @mouseenter="emit('pause')"
+        @mouseleave="emit('resume')"
       >
         <CgxIcon
           v-if="item.showIcon"

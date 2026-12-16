@@ -212,6 +212,103 @@ const isSelected = (level: number, index: number) => {
 
 const isHovered = (level: number, index: number) => hoverPath.value[level] === index
 
+/* ---------------- 键盘导航 ---------------- */
+
+/** 当前高亮所在的层（hoverPath 的最后一层） */
+const activeLevel = () => Math.max(0, hoverPath.value.length - 1)
+
+/** 搜索模式下列表被搜索结果接管，方向键不参与 */
+const searchMode = () => props.filterable && !!keyword.value.trim()
+
+const moveHighlight = (delta: 1 | -1) => {
+  const level = activeLevel()
+  const column = columns.value[level] ?? []
+  if (!column.length) return
+  let index = hoverPath.value[level] ?? (delta === 1 ? -1 : 0)
+  for (let step = 0; step < column.length; step++) {
+    index = (index + delta + column.length) % column.length
+    if (!column[index]?.disabled) break
+  }
+  hoverPath.value = [...hoverPath.value.slice(0, level), index]
+}
+
+/** 跳到当前列的首 / 尾（跳过 disabled） */
+const jumpEdge = (edge: 'first' | 'last') => {
+  const level = activeLevel()
+  const column = columns.value[level] ?? []
+  const indexes = column.map((_, i) => i).filter((i) => !column[i].disabled)
+  if (!indexes.length) return
+  const index = edge === 'first' ? indexes[0] : indexes[indexes.length - 1]
+  hoverPath.value = [...hoverPath.value.slice(0, level), index]
+}
+
+/** →：展开当前高亮项的子列，高亮第一个可选子项 */
+const enterColumn = () => {
+  const level = activeLevel()
+  const index = hoverPath.value[level]
+  const option = columns.value[level]?.[index]
+  if (!option || option.disabled) return
+  if (!option.children?.length || option.isLeaf) return
+  const first = option.children.findIndex((c) => !c.disabled)
+  hoverPath.value = [...hoverPath.value.slice(0, level + 1), first < 0 ? 0 : first]
+}
+
+/** ←：退回上一列 */
+const leaveColumn = () => {
+  if (hoverPath.value.length <= 1) return
+  hoverPath.value = hoverPath.value.slice(0, -1)
+}
+
+const confirmHighlight = () => {
+  const level = activeLevel()
+  const index = hoverPath.value[level]
+  if (index === undefined) return
+  onOptionClick(level, index)
+}
+
+const onKeyDown = (event: KeyboardEvent) => {
+  switch (event.key) {
+    case 'ArrowDown':
+      event.preventDefault()
+      if (!open.value) setOpen(true)
+      else if (!searchMode()) moveHighlight(1)
+      break
+    case 'ArrowUp':
+      event.preventDefault()
+      if (open.value && !searchMode()) moveHighlight(-1)
+      break
+    case 'ArrowRight':
+      if (open.value && !searchMode()) {
+        event.preventDefault()
+        enterColumn()
+      }
+      break
+    case 'ArrowLeft':
+      if (open.value && !searchMode()) {
+        event.preventDefault()
+        leaveColumn()
+      }
+      break
+    case 'Home':
+      if (open.value && !searchMode()) {
+        event.preventDefault()
+        jumpEdge('first')
+      }
+      break
+    case 'End':
+      if (open.value && !searchMode()) {
+        event.preventDefault()
+        jumpEdge('last')
+      }
+      break
+    case 'Enter':
+      event.preventDefault()
+      if (!open.value) setOpen(true)
+      else if (!searchMode() && hoverPath.value.length) confirmHighlight()
+      break
+  }
+}
+
 const clear = (event?: MouseEvent) => {
   event?.stopPropagation()
   emit('update:modelValue', [])
@@ -257,13 +354,14 @@ defineExpose({ open: () => setOpen(true), close: () => setOpen(false) })
     ref="triggerRef"
     :class="classes"
     role="combobox"
+    aria-haspopup="listbox"
     :aria-expanded="open"
     :aria-disabled="disabled || undefined"
     :tabindex="disabled ? -1 : 0"
     @click="setOpen(!open)"
     @focus="onFocus"
     @blur="onBlur"
-    @keydown.enter.prevent="setOpen(!open)"
+    @keydown="onKeyDown"
     @keydown.esc="setOpen(false)"
   >
     <span :class="e('value')">

@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
 import { useFloating, type Placement } from '../../composables/use-floating'
+import { useId } from '../../composables/use-id'
 import { addUnit } from '../../utils'
 
 defineOptions({ name: 'CgxTooltip', inheritAttrs: false })
@@ -47,6 +48,8 @@ const { b, e, is, join } = useNamespace('tooltip')
 const triggerRef = ref<HTMLElement | null>(null)
 const tooltipRef = ref<HTMLElement | null>(null)
 const shown = ref(!!props.visible)
+/** 气泡的 id，触发元素用 aria-describedby 指过去，读屏才能把内容念出来 */
+const tipId = useId('cgx-tooltip')
 
 let showTimer: ReturnType<typeof setTimeout> | null = null
 let hideTimer: ReturnType<typeof setTimeout> | null = null
@@ -122,6 +125,7 @@ const onTriggerClick = () => {
     v-bind="$attrs"
     ref="triggerRef"
     :class="b('trigger')"
+    :aria-describedby="isVisible ? tipId : undefined"
     @mouseenter="onTriggerEnter"
     @mouseleave="onTriggerLeave"
     @focusin="onTriggerFocus"
@@ -138,6 +142,7 @@ const onTriggerClick = () => {
         ref="tooltipRef"
         :class="[classes, sideClass]"
         :style="tooltipStyle"
+        :id="tipId"
         role="tooltip"
       >
         <span v-if="arrow" :class="e('arrow')" aria-hidden="true" />

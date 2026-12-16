@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useVirtualList } from '../../composables/use-virtual-list'
 import { addUnit } from '../../utils'
 import CgxIcon from '../icon/Icon.vue'
 import type { JsonRow, JsonValueType } from './types'
@@ -33,6 +34,8 @@ const props = withDefaults(
     sortKeys?: boolean
     /** 行高紧凑一点 */
     compact?: boolean
+    /** 可见行数超过这个值（且给了 maxHeight）时启用虚拟滚动，0 = 不启用 */
+    virtualThreshold?: number
   }>(),
   {
     rootName: 'root',
@@ -45,6 +48,7 @@ const props = withDefaults(
     highlight: '',
     sortKeys: false,
     compact: false,
+    virtualThreshold: 300,
   },
 )
 
@@ -322,6 +326,38 @@ const classes = computed(() =>
 const bodyStyle = computed(() => ({ maxHeight: addUnit(props.maxHeight) }))
 
 const rowStyle = (row: JsonRow) => ({ paddingLeft: `${row.depth * props.indent}px` })
+
+/* ---------------- 虚拟滚动 ---------------- */
+
+/** 行高：紧凑模式 18px，普通 22px（与 CSS 里的 min-height 对齐） */
+const rowHeight = () => (props.compact ? 18 : 22)
+
+const {
+  containerRef: bodyRef,
+  onScroll: onBodyScroll,
+  visibleItems,
+  totalHeight,
+  offsetY,
+} = useVirtualList<JsonRow>(() => rows.value, { itemHeight: rowHeight, overscan: 6 })
+
+/**
+ * 只有「给了 maxHeight（才有独立滚动容器）」且行数超过阈值时才启用。
+ * 没给 maxHeight 时容器高度不确定，虚拟滚动反而会算错可视区，所以走普通渲染。
+ */
+const virtualEnabled = computed(
+  () => props.maxHeight !== undefined && rows.value.length > props.virtualThreshold,
+)
+
+const displayRows = computed<JsonRow[]>(() =>
+  virtualEnabled.value ? visibleItems.value.map((v) => v.item) : rows.value,
+)
+
+/** 下方占位：总高 - 已滚过的 - 当前渲染的 */
+const bottomPad = computed(() => {
+  if (!virtualEnabled.value) return 0
+  const used = offsetY.value + displayRows.value.length * rowHeight()
+  return Math.max(0, totalHeight.value - used)
+})
 </script>
 
 <template>
@@ -342,9 +378,18 @@ const rowStyle = (row: JsonRow) => ({ paddingLeft: `${row.depth * props.indent}p
       <span>JSON 解析失败：{{ (parsed.error as Error)?.message ?? '格式不正确' }}</span>
     </div>
 
-    <div v-else :class="e('body')" :style="bodyStyle" role="tree" :aria-label="rootName">
+    <div
+      v-else
+      ref="bodyRef"
+      :class="e('body')"
+      :style="bodyStyle"
+      role="tree"
+      :aria-label="rootName"
+      @scroll="onBodyScroll"
+    >
+      <div v-if="virtualEnabled" :style="{ height: `${offsetY}px` }" aria-hidden="true" />
       <div
-        v-for="row in rows"
+        v-for="row in displayRows"
         :key="row.path"
         :class="[e('row'), m(`t-${row.type}`)]"
         :style="rowStyle(row)"
@@ -396,6 +441,7 @@ const rowStyle = (row: JsonRow) => ({ paddingLeft: `${row.depth * props.indent}p
           </template>
         </span>
       </div>
+      <div v-if="virtualEnabled" :style="{ height: `${bottomPad}px` }" aria-hidden="true" />
     </div>
   </div>
 </template>

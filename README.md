@@ -3,7 +3,7 @@
 一套为「**逝去的美好**」而作的 Vue 3 组件库。
 
 旧相册的泛黄、暮色里的灰蓝、深夜台灯下的暖黄 —— 三个主题，一套组件。
-慢一点的动效、暖一点的配色，但性能上一点也不含糊：**零第三方运行时依赖，125 个组件，JS 72.7 KB gzip / CSS 21.8 KB gzip**。
+慢一点的动效、暖一点的配色，但性能上一点也不含糊：**零第三方运行时依赖，127 个组件，全量构建 JS 150 KB gzip / CSS 34.7 KB gzip（按需引入按组件算，见下表）**。
 
 ```bash
 npm install cgx-ui
@@ -35,7 +35,7 @@ import 'cgx-ui/components/table.css'
 
 | 引入方式 | CSS 体积 |
 | --- | --- |
-| `cgx-ui/style.css`（全量） | 217 KB |
+| `cgx-ui/style.css`（全量） | 248 KB |
 | `base.css` + `button.css` | 15.9 KB |
 | `base.css` + `table.css` | 18.5 KB |
 | `base.css` + 3 个组件 | 28.2 KB |
@@ -43,7 +43,7 @@ import 'cgx-ui/components/table.css'
 懒一点也可以继续整包引：
 
 ```ts
-import 'cgx-ui/style.css'   // 221 KB，含全部 98 个组件的样式
+import 'cgx-ui/style.css'   // 248 KB，含全部 99 份组件样式的合包
 ```
 
 ---
@@ -94,7 +94,7 @@ setTheme('lamp', someElement) // 只影响这个元素内部
 
 **基础**：Icon（50+ 内置线性图标）、Button、Space、Flex（弹性布局：direction / justify / align / gap / wrap）、Divider、Tag（自定义颜色 / 可选中 / 可关闭）、Badge、Avatar、Card、Empty、Alert（三种视觉风格）、Result（含 404 / 403 / 500）
 
-**表单**：Input（textarea / autosize / 密码可见 / 字数统计）、InputNumber（长按连续加减 / 精度）、Switch、Checkbox / CheckboxGroup、Radio / RadioGroup（含按钮组）、Select（多选 / 搜索 / 分组 / 虚拟滚动）、Autocomplete（本地 + 远程防抖联想）、DatePicker、TimePicker（时分秒 / 步长 / 范围限制）、ColorPicker（HSV 面板 / 预设 / 色调阶 / 吸管取色）、Cascader（多列级联 / 搜索 / 任意层级提交）、Transfer（穿梭框 / 搜索 / 虚拟滚动）、Slider（单值 / 区间 / 竖向 / 刻度 / 气泡）、Rate（半星 / 分档文字）、Segmented、Upload（拖拽 / 进度 / 重试）、Form / FormItem（规则校验）
+**表单**：Input（textarea / autosize / 密码可见 / 字数统计）、InputNumber（长按连续加减 / 精度）、Switch、Checkbox / CheckboxGroup、Radio / RadioGroup（含按钮组）、Select（多选 / 搜索 / 分组 / 虚拟滚动）、Autocomplete（本地 + 远程防抖联想）、DatePicker、TimePicker（时分秒 / 步长 / 范围限制 / 可直接键盘输入）、ColorPicker（HSV 面板 / 预设 / 色调阶 / 吸管取色）、Cascader（多列级联 / 搜索 / 任意层级提交）、Transfer（穿梭框 / 搜索 / 虚拟滚动）、Slider（单值 / 区间 / 竖向 / 刻度 / 气泡）、Rate（半星 / 分档文字）、Segmented、Upload（拖拽 / 进度 / 重试）、Form / FormItem（规则校验）
 
 **数据展示**：Table（虚拟滚动 / 排序 / 自定义单元格 / 固定列 / 拖拽列宽）、Tree（勾选联动 / 半选 / 虚拟滚动 / 懒加载）、VirtualList（定高虚拟列表 + 无限加载）、Pagination、Progress（线型 / 环形 / 不确定态 / 条纹动画）、Skeleton、Spin（四种指示器 / 包裹遮罩 / 全屏）、Timeline / TimelineItem、Statistic（数字滚动动画）、CountTo（数字滚动：逐位滚动 / 补间 / 翻牌，多种缓动）、Countdown（目标时间 / 剩余时长）、Calendar、Carousel / CarouselItem（slide / fade）、Image（缩放 / 旋转 / 多图预览）、Descriptions / DescriptionsItem、Watermark（canvas 生成，纯 CSS 平铺）
 
@@ -102,13 +102,13 @@ setTheme('lamp', someElement) // 只影响这个元素内部
 
 **布局 / 交互**：Splitter / SplitterPanel（可拖拽分栏，水平 / 垂直）、Scrollbar（自绘滚动条，原生滚动兜底）、ScrollView（可滚动视图：上下边缘渐隐 / 滚动进度 / 到底加载 / 编程式滚动）、Tour（聚光灯引导）、CommandPalette（⌘K 命令面板，模糊匹配 + 虚拟滚动）
 
-**其他**：QRCode（内置编码器，SVG 渲染 / 中心 logo / 失效遮罩 / 导出 PNG）、Barcode（内置 Code128 / Code39 / EAN-13 / EAN-8 / UPC-A / ITF-14 编码器，条宽可调 / 保护条自动加长 / 导出 PNG）、PinInput（验证码分段输入，自动跳格 / 粘贴分发 / 密码遮罩 / 分组分隔符）、JsonViewer（JSON 树，折叠 / 搜索高亮 / 复制路径 / 深浅主题）、Signature（Canvas 手写签名，撤销 / 清空 / 导出自动裁白边）、ImageCropper（拖拽裁剪，缩放 / 固定比例 / 圆形 / 自定义导出尺寸）、Marquee（无缝滚动公告）
+**其他**：QRCode（内置编码器，SVG 渲染 / 中心 logo / 失效遮罩 / 导出 PNG）、Barcode（内置 Code128 / Code39 / EAN-13 / EAN-8 / UPC-A / ITF-14 编码器，条宽可调 / 保护条自动加长 / 导出 PNG）、PinInput（验证码分段输入，自动跳格 / 粘贴分发 / 密码遮罩 / 分组分隔符）、JsonViewer（JSON 树，折叠 / 搜索高亮 / 复制路径 / 深浅主题，行数过多自动虚拟滚动）、Signature（Canvas 手写签名，撤销 / 清空 / 导出自动裁白边）、ImageCropper（拖拽裁剪，缩放 / 固定比例 / 圆形 / 自定义导出尺寸）、Marquee（无缝滚动公告）、Kbd（键帽样式的按键提示，组合键自动用 + 连接）、CodeBlock（零依赖极简语法高亮 / 行号 / 文件名 / 一键复制 / 高亮行）
 **图表**：Chart（canvas 自绘，直接吃 ECharts 的 option 结构，series[].type 决定画什么）、LineChart（折线 / 阶梯 / 平滑 / 堆叠）、AreaChart（面积填充）、BarChart（并排 / 堆叠柱状，圆角可调）、PieChart（饼图 / 环形 / 南丁格尔玫瑰，带引线标签）、RoseChart（玫瑰图）、ScatterChart（散点）、RadarChart（雷达）、GaugeChart（仪表盘）、FunnelChart（漏斗）。都支持 DPR 高清、入场动画、tooltip、图例点击切换显隐，颜色自动跟随三套主题。
 
 
 **弹层**：Modal、Drawer（四个方向）、Tooltip（自动翻转）、Popover（hover / click / focus）、Popconfirm、Dropdown、Tour、CommandPalette
 
-**命令式 API**：message、notification（四角弹出）、dialog（confirm / alert / prompt，返回 Promise）、loading（全屏 / 自动关闭）
+**命令式 API**：message、notification（四角弹出）、dialog（confirm / alert / prompt，返回 Promise）、loading（全屏 / 自动关闭）；message / notification 鼠标悬停时自动暂停倒计时，`message.config({ maxCount: 3, duration: 4000 })` 可改同屏条数与默认时长
 
 ### 几个常用片段
 
@@ -394,6 +394,17 @@ toneScale('#8c4a3f', 6)      // 同色相生成 6 级明暗阶，可用于主题
 <!-- 键盘：Tab 聚焦裁剪框，方向键移动，Alt + 方向键改大小，Shift 加速 -->
 ```
 
+```vue
+<!-- 键帽：单个用插槽，组合键传 keys 数组（自动用 + 连接） -->
+<CgxKbd>Esc</CgxKbd>
+<CgxKbd :keys="['Ctrl', 'Shift', 'K']" />
+按 <CgxKbd wide>Space</CgxKbd> 暂停
+
+<!-- 代码块：零依赖极简高亮，带行号 / 文件名 / 一键复制 / 高亮行 -->
+<CgxCodeBlock :code="source" language="ts" filename="main.ts" :highlight-lines="[2, 3]" :max-height="260" />
+<!-- 长行折行：wrap；不要行号：:show-line-numbers="false" -->
+```
+
 ---
 
 ```vue
@@ -430,11 +441,13 @@ toneScale('#8c4a3f', 6)      // 同色相生成 6 级明暗阶，可用于主题
 10. **Transfer 两边共用一套虚拟滚动**：左、右列表各一份 `useVirtualList`，但共用同一份 `itemHeight` 与超阈逻辑，数据多时也不卡。
 11. **Splitter 拖拽只改 flex-basis**：百分比直接算，不测量每个面板的实际宽度；`pointermove` 期间只写 `sizes`，不读布局。
 12. **ScrollView 只在跨边界时抛事件**：一次 `scroll` 回调读完 `scrollTop / scrollHeight / clientHeight`，`reach-top / reach-bottom` 只在状态翻转时触发，不会连发；边缘渐隐是 `mask-image` + CSS 变量，滚动过程不改 DOM 结构。
+13. **JsonViewer 大 JSON 不卡**：展开后的行拍平一次，行数超过 `virtualThreshold`（默认 300）且给了 `maxHeight` 时切虚拟滚动，只渲染可视区的十几行；行高由 `itemHeight` getter 提供，`compact` 切换时自动重算，不用重建组件。
+14. **message / notification 不泄漏定时器**：自动关闭统一走 `createTimerPool()`，鼠标悬停时暂停（记剩余时间），移开从剩余时间继续，手动关闭 / `closeAll()` 会同步清掉定时器。
 
 ## 可访问性
 
 - 键盘可达：`Select` 支持 ↑ ↓ Enter Esc Backspace，`Tabs` 用 `role="tablist"` + `aria-selected`，`Table` 表头有 `aria-sort`，`JsonViewer` 是 `role="tree"` + `aria-expanded`（Enter / 空格折叠），`ImageCropper` 的裁剪框可聚焦并用方向键微调。
-- 弹层：打开时锁定页面滚动（并补滚动条宽度避免跳动）、Esc 关闭、关闭后焦点归还给触发元素。
+- 弹层：打开时锁定页面滚动（并补滚动条宽度避免跳动）、Esc 关闭、关闭后焦点归还给触发元素；`Tooltip` 的气泡带 `id`，触发元素用 `aria-describedby` 指过去，读屏能念出内容。
 - 焦点环只在 `:focus-visible` 时出现，鼠标点击不打扰。
 
 ---
@@ -480,13 +493,13 @@ scripts/                    SSR 冒烟测试（smoke.ts + SmokeApp.vue）
 - 虚拟滚动要求固定行高；`Table` 只在给了 `height` / `maxHeight` 时启用（否则量不到可视区高度），`Tree` 只在给了 `height` 时启用。
 - `Table` 固定列（`fixed: 'left' | 'right'`）需要给该列 `width`，否则用 `minWidth` / `minColumnWidth` 兜底；列宽拖拽需显式开启 `resizable`。多选列用 `selectable` 开启（建议同时给 `row-key`），支持 `v-model:selected-keys` 受控、`selection-change(keys, rows)` 事件和 `clearSelection()` 方法；单行禁用选择用 `rowSelectable(row, index) => boolean`，返回 `false` 的行复选框置灰且全选不会选中它。
 - `DatePicker` 只做单选日期，未实现日期区间与时间选择；`Upload` 需要外部提供 `action` 或 `httpRequest`。
-- `Cascader` 没有做父子关联（父级勾选不会带上子级），也没有开启列虚拟滚动；单列超过 200 条时建议先过滤。
+- `Cascader` 没有做父子关联（父级勾选不会带上子级），也没有开启列虚拟滚动；单列超过 200 条时建议先过滤。键盘支持 ↑ ↓ 移动、→ 展开子列、← 退回、Enter 确认、Home / End 跳首尾。
 - `ColorPicker` 默认只支持 `#rrggbb`；加 `show-alpha` 后值为 `#rrggbbaa`（面板里多一条透明度滑块）。吸管取色需要浏览器支持 `EyeDropper` API（Chromium 95+），加 `eyedropper` 开启，不支持时按钮不渲染。
 - `Splitter` 只支持相邻两块之间的拖拽，没有嵌套 `Splitter` 的自动计算。
-- `Tour` 的步骤跳转不会自动滚动目标元素到视口内（只会在滚动时重新定位）。
-- `TimePicker` 是“列选择 + 确定”式，不支持直接在输入框里敲时间。
+- `Tour` 默认不锁页面滚动，切换步骤时会自动把目标元素滚进视口（`scroll-into-view` 可关）；需要旧行为就加 `lock-scroll`。
+- `TimePicker` 是“列选择 + 确定”式，但输入框可以直接敲（`9:5`、`0930`、`09:05:30` 都认），回车或失焦提交，解析不了就回滚到原值；`editable="false"` 关掉。
 - `Barcode` 只支持 Code128 / Code39 / EAN-13 / EAN-8 / UPC-A / ITF-14；PDF417、DataMatrix 之类二维码没有实现（二维码用 `QRCode`）。
-- `JsonViewer` 没有虚拟滚动，几千行以上的大 JSON 建议用 `deep` 控制默认展开层数；复制优先用 `navigator.clipboard`，非安全上下文（http）下自动回退到 `textarea`。
+- `JsonViewer` 给了 `maxHeight` 且可见行数超过 `virtualThreshold`（默认 300）时自动切虚拟滚动，更大的 JSON 也只需 `deep` 控制默认展开层数；复制优先用 `navigator.clipboard`，非安全上下文（http）下自动回退到 `textarea`。
 - `Signature` / `ImageCropper` 依赖 Canvas，SSR 时只渲染容器，真实绘制要等客户端 `onMounted`；`ImageCropper` 不支持旋转 / 翻转，需要 canvas 导出时请给 `crossorigin="anonymous"` 且图片服务器带 CORS 头。
 - 演示站会加载 Google Fonts 的 Noto Serif SC，离线时回退到系统衬线字体。
 
