@@ -15,10 +15,13 @@ export type RichTextTool =
   | 'ol'
   | 'quote'
   | 'code'
+  | 'inline-code'
   | 'hr'
   | 'align-left'
   | 'align-center'
   | 'align-right'
+  | 'color'
+  | 'line-height'
   | 'link'
   | 'unlink'
   | 'image'
@@ -49,6 +52,7 @@ export const DEFAULT_TOOLS: RichTextTool[] = [
   'ol',
   'quote',
   'code',
+  'inline-code',
   'hr',
   '|',
   'image',
@@ -59,6 +63,9 @@ export const DEFAULT_TOOLS: RichTextTool[] = [
   'align-left',
   'align-center',
   'align-right',
+  'line-height',
+  '|',
+  'color',
   '|',
   'link',
   'unlink',
@@ -89,7 +96,19 @@ export const TOOL_DEFS: Record<Exclude<RichTextTool, '|'>, RichTextToolDef> = {
   ul: { label: '无序列表', path: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>' },
   ol: { label: '有序列表', path: '<path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 4.5h1V9"/><path d="M3.5 12.2c0-.7.6-1.2 1.2-1.2s1.1.5 1.1 1.1c0 1.1-2.3 1.6-2.3 3h2.4"/><path d="M3.6 16.4h2.2l-1.1 1.5c.8 0 1.3.5 1.3 1.1s-.5 1.1-1.2 1.1-1.1-.3-1.2-.8"/>' },
   quote: { label: '引用', path: '<path d="M7 7H4v6h3v-3"/><path d="M7 10c0 3-1 4.5-3 5.5"/><path d="M16 7h-3v6h3v-3"/><path d="M16 10c0 3-1 4.5-3 5.5"/>' },
-  code: { label: '代码块', path: '<path d="M9 8l-4 4 4 4"/><path d="M15 8l4 4-4 4"/>' },
+  code: {
+    label: '代码块',
+    path: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 9l-3 3 3 3"/><path d="M15 9l3 3-3 3"/>',
+  },
+  'inline-code': { label: '行内代码', path: '<path d="M9 8l-4 4 4 4"/><path d="M15 8l4 4-4 4"/>' },
+  color: {
+    label: '字体颜色',
+    path: '<path d="M6.5 16.5L11 5h2l4.5 11.5"/><path d="M8.3 12.8h7.4"/>',
+  },
+  'line-height': {
+    label: '行高',
+    path: '<path d="M9.5 6h11M9.5 12h11M9.5 18h11"/><path d="M4 6v12"/><path d="M2.4 8.4L4 6l1.6 2.4M2.4 15.6L4 18l1.6-2.4"/>',
+  },
   hr: { label: '分隔线', path: '<path d="M4 12h16"/><path d="M7 7h10"/><path d="M7 17h10"/>' },
   'align-left': { label: '左对齐', path: '<path d="M4 6h16M4 12h10M4 18h13"/>' },
   'align-center': { label: '居中对齐', path: '<path d="M4 6h16M7 12h10M6 18h12"/>' },

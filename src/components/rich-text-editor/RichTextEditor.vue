@@ -64,6 +64,8 @@ const emit = defineEmits<{
 
 const { b, e, m, is, join } = useNamespace('rich-text-editor')
 
+const rootRef = ref<HTMLElement | null>(null)
+const bodyRef = ref<HTMLElement | null>(null)
 const editorRef = ref<HTMLElement | null>(null)
 const linkInputRef = ref<HTMLInputElement | null>(null)
 const fileInputRef = ref<HTMLInputElement | null>(null)
@@ -78,19 +80,42 @@ const linkOpen = ref(false)
 const linkUrl = ref('')
 /** 正在上传的媒体类型（上传中工具栏按钮置灰） */
 const uploading = ref<RichTextMediaKind | null>(null)
-/** 表格选择器 */
-const tableOpen = ref(false)
+/** 当前展开的工具栏浮层（一次只开一个） */
+type RichTextPopover = 'table' | 'color' | 'line-height'
+const pop = ref<RichTextPopover | ''>('')
 const TABLE_GRID = 6
 const tableHover = ref<{ rows: number; cols: number } | null>(null)
 /** 选择器靠右超出容器时改成右对齐，避免被 overflow: hidden 裁掉 */
-const tableAlignRight = ref(false)
+const popAlignRight = ref(false)
 const gridCells = Array.from({ length: TABLE_GRID * TABLE_GRID }, (_, i) => ({
   index: i,
   rows: Math.floor(i / TABLE_GRID) + 1,
   cols: (i % TABLE_GRID) + 1,
 }))
-/** 光标当前在表格里 */
-const inTable = ref(false)
+/** 光标处实际的字体颜色 / 行高（激活态与色带用） */
+const activeColor = ref('')
+const activeLineHeight = ref('')
+/** 表格浮动操作条：贴在当前表格右上角 */
+const tableActions = ref({ visible: false, top: 0, left: 0 })
+
+/** 预设字体颜色 */
+const COLORS = [
+  '#1f2328',
+  '#57606a',
+  '#8c959f',
+  '#e03131',
+  '#f76707',
+  '#f08c00',
+  '#2f9e44',
+  '#0ca678',
+  '#1971c2',
+  '#4c6ef5',
+  '#7048e8',
+  '#d6336c',
+]
+
+/** 行高预设 */
+const LINE_HEIGHTS = [1.2, 1.5, 1.75, 2, 2.5]
 
 /** 上一次同步出去的 HTML，用来判断是否需要 emit / 回退 */
 let lastHtml = ''
@@ -102,6 +127,13 @@ const editable = computed(() => !disabled.value && !props.readonly)
 const tools = computed<RichTextTool[]>(() =>
   props.toolbar === false ? [] : (props.toolbar ?? DEFAULT_TOOLS),
 )
+
+/** 工具栏按钮是否高亮：激活态或它自己的浮层正开着 */
+const isToolActive = (tool: Exclude<RichTextTool, '|'>) =>
+  active.value.includes(tool) ||
+  (tool === 'table' && pop.value === 'table') ||
+  (tool === 'color' && pop.value === 'color') ||
+  (tool === 'line-height' && pop.value === 'line-height')
 
 const classes = computed(() =>
   join(
@@ -386,7 +418,200 @@ const clearFormat = () => {
   if (!editable.value) return
   ensureSelection()
   document.execCommand('removeFormat')
+  applyLineHeight(null)
   applyBlock('p')
+}
+
+/* ---------------- 内联格式（字体颜色 / 行内代码） ---------------- */
+
+/** 从节点往上找指定标签（限定在编辑区内） */
+const closestTag = (node: Node | null, tag: string): HTMLElement | null => {
+  const el = editorRef.value
+  let cur: Node | null = node
+  while (cur && cur !== el) {
+    if (cur.nodeType === 1 && (cur as HTMLElement).tagName === tag) return cur as HTMLElement
+    cur = cur.parentNode
+  }
+  return null
+}
+
+/** 把元素拆掉，只留子节点 */
+const unwrap = (el: HTMLElement) => {
+  const parent = el.parentElement
+  if (!parent) return
+  while (el.firstChild) parent.insertBefore(el.firstChild, el)
+  el.remove()
+}
+
+/** 选区覆盖到的文本节点；会按选区边界就地拆分，返回的节点都完整落在选区内 */
+const selectedTextNodes = (range: Range): Text[] => {
+  const root = editorRef.value
+  if (!root) return []
+  const all: Text[] = []
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  while (walker.nextNode()) all.push(walker.currentNode as Text)
+  const out: Text[] = []
+  for (const t of all) {
+    if (!t.length) continue
+    if (range.startContainer !== t && !range.isPointInRange(t, 0)) continue
+    if (range.endContainer !== t && !range.isPointInRange(t, t.length)) continue
+    const s = range.startContainer === t ? range.startOffset : 0
+    const e = range.endContainer === t ? range.endOffset : t.length
+    if (e <= s) continue
+    let node = t
+    if (e < node.length) node.splitText(e)
+    if (s > 0) node = node.splitText(s)
+    out.push(node)
+  }
+  return out
+}
+
+/** 给一个文本节点上色 / 取消颜色（value 传空串表示恢复默认） */
+const styleTextNode = (node: Text, prop: string, value: string) => {
+  const root = editorRef.value
+  const parent = node.parentElement
+  if (!value) {
+    let cur: HTMLElement | null = parent
+    while (cur && cur !== root) {
+      const next = cur.parentElement
+      if (cur.style?.getPropertyValue(prop)) {
+        cur.style.removeProperty(prop)
+        if (!cur.getAttribute('style')) unwrap(cur)
+      }
+      cur = next
+    }
+    return
+  }
+  if (parent && parent.tagName === 'SPAN' && parent.childNodes.length === 1) {
+    parent.style.setProperty(prop, value)
+    return
+  }
+  const span = document.createElement('span')
+  span.style.setProperty(prop, value)
+  node.replaceWith(span)
+  span.appendChild(node)
+}
+
+const applyColor = (color: string) => {
+  const el = editorRef.value
+  if (!el || !editable.value) return
+  ensureSelection()
+  const range = currentRange()
+  if (!range) return
+  const sel = window.getSelection()
+  pop.value = ''
+
+  if (range.collapsed) {
+    if (!color) return
+    // 没有选区：插一个零宽占位，后面的输入就直接带上颜色
+    const span = document.createElement('span')
+    span.style.color = color
+    span.textContent = '\u200b'
+    range.insertNode(span)
+    const r = document.createRange()
+    r.setStart(span.firstChild as Text, 1)
+    r.collapse(true)
+    sel?.removeAllRanges()
+    sel?.addRange(r)
+    sync()
+    refreshActive()
+    return
+  }
+
+  const startAt = textIndexAt(el, range.startContainer, range.startOffset)
+  const endAt = textIndexAt(el, range.endContainer, range.endOffset)
+  for (const node of selectedTextNodes(range)) styleTextNode(node, 'color', color)
+  restoreByTextIndex(el, startAt, endAt)
+  sync()
+  refreshActive()
+}
+
+/* ---------------- 行高 ---------------- */
+
+const applyLineHeight = (value: number | null) => {
+  const el = editorRef.value
+  if (!el || !editable.value) return
+  ensureSelection()
+  const sel = window.getSelection()
+  if (!sel || !sel.rangeCount) return
+  const range = sel.getRangeAt(0)
+  const startAt = textIndexAt(el, range.startContainer, range.startOffset)
+  const endAt = textIndexAt(el, range.endContainer, range.endOffset)
+
+  const cell = closestCell(range.startContainer)
+  const scope: HTMLElement = cell ?? el
+  let leaves = collectLeafBlocks(scope)
+  if (!leaves.length) {
+    const p = document.createElement('p')
+    while (scope.firstChild) p.appendChild(scope.firstChild)
+    scope.appendChild(p)
+    leaves = [p]
+  }
+  const picked = range.collapsed
+    ? leaves.filter((leaf) => leaf.contains(range.startContainer))
+    : leaves.filter((leaf) => range.intersectsNode(leaf))
+  const targets = picked.length ? picked : leaves.slice(0, 1)
+
+  for (const leaf of targets) {
+    if (value === null) leaf.style.removeProperty('line-height')
+    else leaf.style.lineHeight = String(value)
+    if (!leaf.getAttribute('style')) leaf.removeAttribute('style')
+  }
+
+  pop.value = ''
+  restoreByTextIndex(el, startAt, endAt)
+  sync()
+  refreshActive()
+}
+
+/* ---------------- 行内代码 ---------------- */
+
+const toggleInlineCode = () => {
+  const el = editorRef.value
+  if (!el || !editable.value) return
+  ensureSelection()
+  const range = currentRange()
+  const sel = window.getSelection()
+  if (!range || !sel) return
+
+  // 代码块里的 <code> 不归行内代码管
+  const start = rangeStartNode(range)
+  const existing = closestTag(start, 'CODE')
+  if (existing && !closestTag(start, 'PRE')) {
+    const startAt = textIndexAt(el, range.startContainer, range.startOffset)
+    const endAt = textIndexAt(el, range.endContainer, range.endOffset)
+    unwrap(existing)
+    restoreByTextIndex(el, startAt, endAt)
+    sync()
+    refreshActive()
+    return
+  }
+
+  if (range.collapsed) {
+    const code = document.createElement('code')
+    code.textContent = '\u200b'
+    range.insertNode(code)
+    const r = document.createRange()
+    r.setStart(code.firstChild as Text, 1)
+    r.collapse(true)
+    sel.removeAllRanges()
+    sel.addRange(r)
+    sync()
+    refreshActive()
+    return
+  }
+
+  const startAt = textIndexAt(el, range.startContainer, range.startOffset)
+  const endAt = textIndexAt(el, range.endContainer, range.endOffset)
+  for (const node of selectedTextNodes(range)) {
+    if (closestTag(node, 'CODE')) continue
+    const code = document.createElement('code')
+    node.replaceWith(code)
+    code.appendChild(node)
+  }
+  restoreByTextIndex(el, startAt, endAt)
+  sync()
+  refreshActive()
 }
 
 /* ---------------- 工具栏激活态 ---------------- */
@@ -403,6 +628,33 @@ const STATE_CMDS: Record<string, string> = {
   'align-right': 'justifyRight',
 }
 
+/** 选区起点真正落到的节点：起点是元素时往内部落一层，
+ *  否则（比如整段选中）拿不到包在里面的 span / code */
+const rangeStartNode = (range: Range): Node => {
+  let node: Node = range.startContainer
+  if (node.nodeType === 1) {
+    node = node.childNodes[Math.min(range.startOffset, node.childNodes.length - 1)] ?? node
+    while (node.nodeType === 1 && (node as HTMLElement).firstChild) {
+      node = (node as HTMLElement).firstChild as Node
+    }
+  }
+  return node
+}
+
+/** 从选区起点往上找内联样式值（字体颜色 / 行高） */
+const styleValueAt = (range: Range, prop: 'color' | 'lineHeight'): string => {
+  const el = editorRef.value
+  let cur: Node | null = rangeStartNode(range)
+  while (cur && cur !== el) {
+    if (cur.nodeType === 1) {
+      const v = (cur as HTMLElement).style?.[prop]
+      if (v) return v
+    }
+    cur = cur.parentNode
+  }
+  return ''
+}
+
 const refreshActive = () => {
   const range = currentRange()
   if (!range) return
@@ -414,7 +666,8 @@ const refreshActive = () => {
       /* 某些命令在部分浏览器不支持，忽略 */
     }
   }
-  const block = closestBlock(range.startContainer)
+  const start = rangeStartNode(range)
+  const block = closestBlock(start)
   if (block) {
     const tag = block.tagName.toLowerCase()
     if (tag === 'h1' || tag === 'h2' || tag === 'h3') list.push(tag)
@@ -422,8 +675,16 @@ const refreshActive = () => {
     else if (tag === 'pre') list.push('code')
     else list.push('paragraph')
   }
-  inTable.value = !!closestCell(range.startContainer)
+  // 行内代码（代码块里的 code 不算）
+  if (closestTag(start, 'CODE') && !closestTag(start, 'PRE')) {
+    list.push('inline-code')
+  }
+  activeColor.value = styleValueAt(range, 'color')
+  activeLineHeight.value = styleValueAt(range, 'lineHeight')
+  if (activeColor.value) list.push('color')
+  if (activeLineHeight.value) list.push('line-height')
   active.value = list
+  updateTableActions()
 }
 
 const onSelectionChange = () => {
@@ -664,7 +925,7 @@ const insertTable = (rows = 3, cols = 3) => {
 }
 
 const pickTable = (rows: number, cols: number) => {
-  tableOpen.value = false
+  pop.value = ''
   tableHover.value = null
   insertTable(rows, cols)
 }
@@ -674,7 +935,71 @@ const currentCell = (): HTMLTableCellElement | null => {
   return range ? closestCell(range.startContainer) : null
 }
 
-const tableOp = (op: 'row-add' | 'row-del' | 'col-add' | 'col-del' | 'remove') => {
+type TableOp = 'row-add' | 'row-del' | 'col-add' | 'col-del' | 'remove'
+
+/** 贴在表格上的浮动操作按钮 */
+const TABLE_ACTIONS: { op: TableOp; label: string; path: string }[] = [
+  {
+    op: 'row-add',
+    label: '下方加一行',
+    path: '<rect x="3" y="4" width="18" height="8" rx="1.5"/><path d="M3 8h18M9 4v8M15 4v8"/><path d="M12 15v6M9 18h6"/>',
+  },
+  {
+    op: 'row-del',
+    label: '删除当前行',
+    path: '<rect x="3" y="4" width="18" height="8" rx="1.5"/><path d="M3 8h18M9 4v8M15 4v8"/><path d="M9 18h6"/>',
+  },
+  {
+    op: 'col-add',
+    label: '右侧加一列',
+    path: '<rect x="3" y="4" width="8" height="16" rx="1.5"/><path d="M7 4v16M3 9h8M3 15h8"/><path d="M16 12h5M18.5 9.5v5"/>',
+  },
+  {
+    op: 'col-del',
+    label: '删除当前列',
+    path: '<rect x="3" y="4" width="8" height="16" rx="1.5"/><path d="M7 4v16M3 9h8M3 15h8"/><path d="M15.5 12h5"/>',
+  },
+  {
+    op: 'remove',
+    label: '删除表格',
+    path: '<path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/>',
+  },
+]
+
+/** 浮动操作条宽（5 个 24px 按钮 + 间距 + 内边距），算位置用 */
+const TABLE_BAR_WIDTH = 138
+
+/** 根据光标所在表格的位置，把操作条贴到表格右上角 */
+const updateTableActions = () => {
+  const root = rootRef.value
+  const body = bodyRef.value
+  const range = currentRange()
+  const table = range
+    ? (closestCell(range.startContainer)?.closest('table') as HTMLElement | null)
+    : null
+  if (!root || !table || !editable.value) {
+    tableActions.value.visible = false
+    return
+  }
+  const rr = root.getBoundingClientRect()
+  const tr = table.getBoundingClientRect()
+  const br = body?.getBoundingClientRect()
+  // 表格滚出可视区就藏起来
+  if (br && (tr.bottom < br.top + 2 || tr.top > br.bottom - 2)) {
+    tableActions.value.visible = false
+    return
+  }
+  const bodyTop = br ? br.top - rr.top : 0
+  // 操作条高 32，往上留 4px 空隙
+  const above = tr.top - rr.top - 36
+  const top = Math.max(bodyTop + 4, above >= bodyTop + 4 ? above : tr.top - rr.top + 4)
+  // 默认右对齐表格右边；表格比操作条还窄时改贴左边
+  let left = tr.width < TABLE_BAR_WIDTH + 8 ? tr.left - rr.left : tr.right - rr.left - TABLE_BAR_WIDTH
+  left = Math.max(4, Math.min(left, rr.width - TABLE_BAR_WIDTH - 4))
+  tableActions.value = { visible: true, top, left }
+}
+
+const tableOp = (op: TableOp) => {
   if (!editable.value) return
   const cell = currentCell()
   if (!cell) return
@@ -731,24 +1056,33 @@ const tableOp = (op: 'row-add' | 'row-del' | 'col-add' | 'col-del' | 'remove') =
   refreshActive()
 }
 
-/** 点别处关掉表格选择器 */
+/** 点别处关掉浮层 */
 const onDocMouseDown = (event: MouseEvent) => {
-  if (!tableOpen.value) return
+  if (!pop.value) return
   const target = event.target as HTMLElement | null
-  if (target?.closest?.('[data-rte-table-picker], [data-tool="table"]')) return
-  tableOpen.value = false
+  if (target?.closest?.('[data-rte-pop], [data-tool]')) return
+  pop.value = ''
 }
 
 const openTablePicker = () => {
-  tableOpen.value = true
   tableHover.value = null
-  tableAlignRight.value = false
+  togglePop('table')
+}
+
+/** 打开工具栏浮层；靠右超出容器时自动改成右对齐，避免被 overflow: hidden 裁掉 */
+const togglePop = (key: RichTextPopover) => {
+  if (pop.value === key) {
+    pop.value = ''
+    return
+  }
+  pop.value = key
+  popAlignRight.value = false
   nextTick(() => {
-    const root = editorRef.value?.closest('.cgx-rich-text-editor') as HTMLElement | null
-    const picker = root?.querySelector('[data-rte-table-picker]') as HTMLElement | null
-    if (!root || !picker) return
-    if (picker.getBoundingClientRect().right > root.getBoundingClientRect().right - 2) {
-      tableAlignRight.value = true
+    const root = rootRef.value
+    const el = root?.querySelector('[data-rte-pop]') as HTMLElement | null
+    if (!root || !el) return
+    if (el.getBoundingClientRect().right > root.getBoundingClientRect().right - 2) {
+      popAlignRight.value = true
     }
   })
 }
@@ -757,6 +1091,8 @@ const openTablePicker = () => {
 
 const onTool = (tool: Exclude<RichTextTool, '|'>) => {
   if (!editable.value) return
+  // 点其它按钮时把浮层收起来（三个带面板的按钮自己管开关）
+  if (tool !== 'table' && tool !== 'color' && tool !== 'line-height') pop.value = ''
   switch (tool) {
     case 'undo':
       exec('undo')
@@ -800,6 +1136,9 @@ const onTool = (tool: Exclude<RichTextTool, '|'>) => {
     case 'code':
       toggleBlock('PRE')
       break
+    case 'inline-code':
+      toggleInlineCode()
+      break
     case 'hr':
       exec('insertHorizontalRule')
       break
@@ -828,11 +1167,13 @@ const onTool = (tool: Exclude<RichTextTool, '|'>) => {
       pickMedia('audio')
       break
     case 'table':
-      if (tableOpen.value) {
-        tableOpen.value = false
-      } else {
-        openTablePicker()
-      }
+      togglePop('table')
+      break
+    case 'color':
+      togglePop('color')
+      break
+    case 'line-height':
+      togglePop('line-height')
       break
     case 'clear':
       clearFormat()
@@ -900,6 +1241,17 @@ const onPaste = (event: ClipboardEvent) => {
 
 const onKeydown = (event: KeyboardEvent) => {
   if (!editable.value && event.key !== 'Tab') event.preventDefault()
+  if (!editable.value) return
+  // 代码块里回车换行，不把 <pre> 拆成两段
+  if (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
+    const range = currentRange()
+    if (range && closestTag(rangeStartNode(range), 'PRE')) {
+      event.preventDefault()
+      // 直接插 \n 的话 Chromium 会把光标挤到换行前面，用 insertText 让它自己插 <br> 最稳
+      document.execCommand('insertText', false, '\n')
+      sync()
+    }
+  }
 }
 
 /** 拖文件进编辑区就插入 */
@@ -942,8 +1294,8 @@ const onFocus = (event: FocusEvent) => {
 
 const onBlur = (event: FocusEvent) => {
   focused.value = false
-  inTable.value = false
-  tableOpen.value = false
+  pop.value = ''
+  tableActions.value.visible = false
   emit('blur', event)
 }
 
@@ -969,11 +1321,13 @@ onMounted(() => {
   setHtml(props.modelValue ?? '')
   document.addEventListener('selectionchange', onSelectionChange)
   document.addEventListener('mousedown', onDocMouseDown)
+  window.addEventListener('resize', updateTableActions)
 })
 
 onBeforeUnmount(() => {
   document.removeEventListener('selectionchange', onSelectionChange)
   document.removeEventListener('mousedown', onDocMouseDown)
+  window.removeEventListener('resize', updateTableActions)
 })
 
 defineExpose({
@@ -990,22 +1344,24 @@ defineExpose({
   insertMedia,
   insertTable,
   pickMedia,
+  setColor: applyColor,
+  setLineHeight: applyLineHeight,
 })
 </script>
 
 <template>
-  <div :class="classes">
+  <div ref="rootRef" :class="classes">
     <div v-if="tools.length" :class="e('toolbar')" role="toolbar">
       <template v-for="(tool, index) in tools" :key="`${tool}-${index}`">
         <span v-if="tool === '|'" :class="e('sep')" aria-hidden="true" />
         <span v-else :class="e('tool-wrap')">
           <button
             type="button"
-            :class="join(e('tool'), is('active', active.includes(tool) || (tool === 'table' && tableOpen)))"
+            :class="join(e('tool'), is('active', isToolActive(tool)))"
             :data-tool="tool"
             :title="TOOL_DEFS[tool].label"
             :aria-label="TOOL_DEFS[tool].label"
-            :aria-pressed="active.includes(tool) || (tool === 'table' && tableOpen)"
+            :aria-pressed="isToolActive(tool)"
             :disabled="!editable || isBusy(tool)"
             @mousedown.prevent
             @click="onTool(tool)"
@@ -1023,12 +1379,17 @@ defineExpose({
               v-html="TOOL_DEFS[tool].path"
             />
             <span v-else :class="e('tool-text')">{{ TOOL_DEFS[tool].text }}</span>
+            <span
+              v-if="tool === 'color'"
+              :class="e('color-bar')"
+              :style="{ background: activeColor || 'currentColor' }"
+            />
           </button>
 
           <div
-            v-if="tool === 'table' && tableOpen"
-            :class="join(e('table-picker'), is('align-right', tableAlignRight))"
-            data-rte-table-picker
+            v-if="tool === 'table' && pop === 'table'"
+            :class="join(e('popover'), e('table-picker'), is('align-right', popAlignRight))"
+            data-rte-pop="table"
             @mousedown.prevent
           >
             <div :class="e('table-picker-title')">
@@ -1051,6 +1412,51 @@ defineExpose({
               />
             </div>
           </div>
+
+          <div
+            v-if="tool === 'color' && pop === 'color'"
+            :class="join(e('popover'), e('color-pop'), is('align-right', popAlignRight))"
+            data-rte-pop="color"
+            @mousedown.prevent
+          >
+            <div :class="e('color-grid')">
+              <button
+                v-for="c in COLORS"
+                :key="c"
+                type="button"
+                :class="join(e('color-cell'), is('on', activeColor === c))"
+                :style="{ background: c }"
+                :title="c"
+                :aria-label="c"
+                @click="applyColor(c)"
+              />
+            </div>
+            <button type="button" :class="e('pop-reset')" @click="applyColor('')">恢复默认</button>
+          </div>
+
+          <div
+            v-if="tool === 'line-height' && pop === 'line-height'"
+            :class="join(e('popover'), e('line-pop'), is('align-right', popAlignRight))"
+            data-rte-pop="line-height"
+            @mousedown.prevent
+          >
+            <button
+              v-for="lh in LINE_HEIGHTS"
+              :key="lh"
+              type="button"
+              :class="join(e('line-item'), is('on', activeLineHeight === String(lh)))"
+              @click="applyLineHeight(lh)"
+            >
+              {{ lh }}
+            </button>
+            <button
+              type="button"
+              :class="join(e('line-item'), is('on', !activeLineHeight))"
+              @click="applyLineHeight(null)"
+            >
+              默认
+            </button>
+          </div>
         </span>
       </template>
     </div>
@@ -1071,25 +1477,6 @@ defineExpose({
       <button type="button" :class="e('link-btn')" @click="closeLink">取消</button>
     </div>
 
-    <div v-if="inTable && editable" :class="e('table-bar')">
-      <span :class="e('bar-label')">表格</span>
-      <button type="button" :class="e('link-btn')" @mousedown.prevent @click="tableOp('row-add')">
-        加行
-      </button>
-      <button type="button" :class="e('link-btn')" @mousedown.prevent @click="tableOp('row-del')">
-        删行
-      </button>
-      <button type="button" :class="e('link-btn')" @mousedown.prevent @click="tableOp('col-add')">
-        加列
-      </button>
-      <button type="button" :class="e('link-btn')" @mousedown.prevent @click="tableOp('col-del')">
-        删列
-      </button>
-      <button type="button" :class="e('link-btn')" @mousedown.prevent @click="tableOp('remove')">
-        删表格
-      </button>
-    </div>
-
     <input
       ref="fileInputRef"
       :class="e('file-input')"
@@ -1099,7 +1486,7 @@ defineExpose({
       @change="onFileChange"
     />
 
-    <div :class="e('body')" :style="bodyStyle">
+    <div ref="bodyRef" :class="e('body')" :style="bodyStyle" @scroll="updateTableActions">
       <div
         ref="editorRef"
         :class="e('editor')"
@@ -1122,6 +1509,38 @@ defineExpose({
       </span>
     </div>
 
+    <!-- 表格操作条：贴在当前表格右上角 -->
+    <div
+      v-if="tableActions.visible && editable"
+      :class="e('table-actions')"
+      :style="{ top: `${tableActions.top}px`, left: `${tableActions.left}px` }"
+      role="toolbar"
+      aria-label="表格操作"
+    >
+      <button
+        v-for="act in TABLE_ACTIONS"
+        :key="act.op"
+        type="button"
+        :class="e('table-btn')"
+        :title="act.label"
+        :aria-label="act.label"
+        @mousedown.prevent
+        @click="tableOp(act.op)"
+      >
+        <svg
+          :class="e('icon')"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+          v-html="act.path"
+        />
+      </button>
+    </div>
+
     <div v-if="showCount" :class="e('footer')">
       <span :class="join(e('count'), is('over', overLimit))">{{ countText }}</span>
     </div>
@@ -1137,6 +1556,7 @@ defineExpose({
 
   display: flex;
   flex-direction: column;
+  position: relative;
   width: 100%;
   min-width: 0;
   overflow: hidden;
@@ -1189,6 +1609,7 @@ defineExpose({
 }
 
 .cgx-rich-text-editor__tool {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1262,15 +1683,19 @@ defineExpose({
   font-weight: 600;
 }
 
-/* 工具栏按钮外壳（表格选择器需要定位到按钮下面） */
+.cgx-rich-text-editor__tool[data-tool='color'] .cgx-rich-text-editor__icon {
+  margin-top: -3px;
+}
+
+/* 工具栏按钮外壳（浮层定位到按钮下面） */
 .cgx-rich-text-editor__tool-wrap {
   position: relative;
   display: inline-flex;
 }
 
-/* ---------- 表格选择器 ---------- */
+/* ---------- 浮层（表格选择器 / 颜色 / 行高） ---------- */
 
-.cgx-rich-text-editor__table-picker {
+.cgx-rich-text-editor__popover {
   position: absolute;
   top: calc(100% + 4px);
   left: 0;
@@ -1282,7 +1707,7 @@ defineExpose({
   box-shadow: 0 6px 18px rgb(0 0 0 / 0.12);
 }
 
-.cgx-rich-text-editor__table-picker.cgx-is-align-right {
+.cgx-rich-text-editor__popover.cgx-is-align-right {
   right: 0;
   left: auto;
 }
@@ -1318,22 +1743,146 @@ defineExpose({
   border-color: var(--cgx-color-primary);
 }
 
-/* ---------- 表格编辑条 ---------- */
+/* ---------- 字体颜色 ---------- */
 
-.cgx-rich-text-editor__table-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
-  background: var(--cgx-color-surface-2);
-  border-bottom: 1px solid var(--cgx-color-border);
+.cgx-rich-text-editor__color-bar {
+  position: absolute;
+  right: 6px;
+  bottom: 4px;
+  left: 6px;
+  height: 2px;
+  border-radius: 1px;
 }
 
-.cgx-rich-text-editor__bar-label {
+.cgx-rich-text-editor__color-pop {
+  width: max-content;
+}
+
+.cgx-rich-text-editor__color-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 18px);
+  gap: 4px;
+}
+
+.cgx-rich-text-editor__color-cell {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--cgx-color-border);
+  border-radius: var(--cgx-radius-sm);
+  cursor: pointer;
+  transition: transform var(--cgx-duration-fast) var(--cgx-ease),
+    box-shadow var(--cgx-duration-fast) var(--cgx-ease);
+}
+
+.cgx-rich-text-editor__color-cell:hover {
+  transform: scale(1.12);
+}
+
+.cgx-rich-text-editor__color-cell.cgx-is-on {
+  border-color: var(--cgx-color-primary);
+  box-shadow: 0 0 0 2px var(--cgx-color-primary-soft, transparent);
+}
+
+.cgx-rich-text-editor__pop-reset {
+  width: 100%;
+  height: 24px;
+  margin-top: 6px;
   font-family: var(--cgx-font-body);
   font-size: var(--cgx-font-size-xs);
-  color: var(--cgx-color-text-3);
+  color: var(--cgx-color-text-2);
+  background: var(--cgx-color-surface-2);
+  border: 1px solid var(--cgx-color-border);
+  border-radius: var(--cgx-radius-sm);
+  cursor: pointer;
+  transition: color var(--cgx-duration-fast) var(--cgx-ease),
+    border-color var(--cgx-duration-fast) var(--cgx-ease);
+}
+
+.cgx-rich-text-editor__pop-reset:hover {
+  color: var(--cgx-color-primary);
+  border-color: var(--cgx-color-primary);
+}
+
+/* ---------- 行高 ---------- */
+
+.cgx-rich-text-editor__line-pop {
+  display: grid;
+  grid-template-columns: repeat(3, 44px);
+  gap: 2px;
+  padding: 4px;
+}
+
+.cgx-rich-text-editor__line-item {
+  height: 26px;
+  padding: 0 6px;
+  font-family: var(--cgx-font-body);
+  font-size: var(--cgx-font-size-xs);
+  color: var(--cgx-color-text-2);
+  text-align: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--cgx-radius-sm);
+  cursor: pointer;
+  transition: color var(--cgx-duration-fast) var(--cgx-ease),
+    background-color var(--cgx-duration-fast) var(--cgx-ease);
+}
+
+.cgx-rich-text-editor__line-item:hover {
+  color: var(--cgx-color-text);
+  background: var(--cgx-color-fill-1, var(--cgx-color-surface-2));
+}
+
+.cgx-rich-text-editor__line-item.cgx-is-on {
+  color: var(--cgx-color-primary);
+  background: var(--cgx-color-primary-soft, var(--cgx-color-surface-2));
+  border-color: color-mix(in srgb, var(--cgx-color-primary) 30%, transparent);
+}
+
+/* ---------- 贴在表格上的浮动操作条 ---------- */
+
+.cgx-rich-text-editor__table-actions {
+  position: absolute;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: var(--cgx-color-surface);
+  border: 1px solid var(--cgx-color-border);
+  border-radius: var(--cgx-radius-sm);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.1);
+}
+
+.cgx-rich-text-editor__table-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  color: var(--cgx-color-text-2);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--cgx-radius-sm);
+  cursor: pointer;
+  transition: color var(--cgx-duration-fast) var(--cgx-ease),
+    background-color var(--cgx-duration-fast) var(--cgx-ease);
+}
+
+.cgx-rich-text-editor__table-btn:hover {
+  color: var(--cgx-color-primary);
+  background: var(--cgx-color-primary-soft, var(--cgx-color-surface-2));
+}
+
+.cgx-rich-text-editor__table-btn:last-child:hover {
+  color: var(--cgx-color-danger);
+  background: color-mix(in srgb, var(--cgx-color-danger) 12%, transparent);
+}
+
+.cgx-rich-text-editor__table-btn .cgx-rich-text-editor__icon {
+  width: 15px;
+  height: 15px;
 }
 
 .cgx-rich-text-editor__file-input {
@@ -1518,8 +2067,26 @@ defineExpose({
   font-family: var(--cgx-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
   font-size: calc(var(--cgx-rte-font) * 0.9);
   line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
   background: var(--cgx-color-fill-1, var(--cgx-color-surface-2));
   border-radius: var(--cgx-radius-sm);
+}
+
+/* 行内代码（pre 里的 code 不再叠一层背景） */
+.cgx-rich-text-editor__editor code {
+  padding: 1px 4px;
+  font-family: var(--cgx-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: calc(var(--cgx-rte-font) * 0.92);
+  background: var(--cgx-color-fill-1, var(--cgx-color-surface-2));
+  border-radius: 3px;
+}
+
+.cgx-rich-text-editor__editor pre code {
+  padding: 0;
+  font-size: inherit;
+  background: transparent;
+  border-radius: 0;
 }
 
 .cgx-rich-text-editor__editor a {
