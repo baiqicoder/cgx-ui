@@ -1,0 +1,18 @@
+<!-- 基础用法 -->
+<!-- 默认工具栏：撤销重做、加粗 / 斜体 / 下划线 / 删除线、标题、列表、引用、代码块、对齐、链接、清除格式。 -->
+<template>
+  <div style="max-width: 640px">
+    <CgxRichTextEditor
+      v-model="html"
+      placeholder="写点什么……"
+      show-count
+      :maxlength="500"
+    />
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+
+const html = ref('<p>那年夏天很热，<b>风扇转得很慢</b>，时间也过得很慢。</p>')
+</script>

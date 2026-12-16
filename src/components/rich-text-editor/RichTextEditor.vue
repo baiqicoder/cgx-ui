@@ -1,0 +1,1611 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useNamespace } from '../../composables/use-namespace'
+import { useMergedDisabled, useMergedSize } from '../config-provider/context'
+import { addUnit } from '../../utils'
+import { DEFAULT_TOOLS, TOOL_DEFS } from './types'
+import type { RichTextMediaKind, RichTextTool } from './types'
+
+defineOptions({ name: 'CgxRichTextEditor' })
+
+const props = withDefaults(
+  defineProps<{
+    /** HTML 字符串 */
+    modelValue?: string
+    placeholder?: string
+    size?: 'sm' | 'md' | 'lg'
+    disabled?: boolean
+    readonly?: boolean
+    /** 编辑区最小高度，数字按 px 处理 */
+    minHeight?: number | string
+    /** 编辑区最大高度，超出内部滚动 */
+    maxHeight?: number | string
+    /** 工具栏按钮列表，false 表示不显示工具栏 */
+    toolbar?: RichTextTool[] | false
+    /** 显示右下角字数统计 */
+    showCount?: boolean
+    /** 纯文本字数上限，超出时回退这次输入 */
+    maxlength?: number
+    /** 粘贴时只保留纯文本（默认会清掉样式 / 脚本后保留结构） */
+    pasteAsPlainText?: boolean
+    status?: 'default' | 'error'
+    /** 媒体上传处理：返回可访问的 URL；不传时把文件读成 dataURL 内嵌 */
+    upload?: (file: File, kind: RichTextMediaKind) => Promise<string> | string
+    /** 图片 / 视频 / 音频文件选择器的 accept */
+    imageAccept?: string
+    videoAccept?: string
+    audioAccept?: string
+  }>(),
+  {
+    modelValue: '',
+    placeholder: '',
+    minHeight: 160,
+    // 类型里带 Boolean，不给默认值 Vue 会把未传的 prop 强转成 false，工具栏就没了
+    toolbar: () => DEFAULT_TOOLS,
+    showCount: false,
+    pasteAsPlainText: false,
+    status: 'default',
+    imageAccept: 'image/*',
+    videoAccept: 'video/*',
+    audioAccept: 'audio/*',
+  },
+)
+
+const emit = defineEmits<{
+  (e: 'update:modelValue', value: string): void
+  (e: 'change', value: string): void
+  (e: 'focus', event: FocusEvent): void
+  (e: 'blur', event: FocusEvent): void
+  /** 超出 maxlength 被拦下 */
+  (e: 'limit', max: number): void
+  /** 媒体上传失败 */
+  (e: 'upload-error', payload: { file: File; kind: RichTextMediaKind; error: unknown }): void
+}>()
+
+const { b, e, m, is, join } = useNamespace('rich-text-editor')
+
+const editorRef = ref<HTMLElement | null>(null)
+const linkInputRef = ref<HTMLInputElement | null>(null)
+const fileInputRef = ref<HTMLInputElement | null>(null)
+
+const focused = ref(false)
+const empty = ref(true)
+const count = ref(0)
+/** 当前选区所在位置的激活态按钮 */
+const active = ref<string[]>([])
+/** 链接输入条 */
+const linkOpen = ref(false)
+const linkUrl = ref('')
+/** 正在上传的媒体类型（上传中工具栏按钮置灰） */
+const uploading = ref<RichTextMediaKind | null>(null)
+/** 表格选择器 */
+const tableOpen = ref(false)
+const TABLE_GRID = 6
+const tableHover = ref<{ rows: number; cols: number } | null>(null)
+/** 选择器靠右超出容器时改成右对齐，避免被 overflow: hidden 裁掉 */
+const tableAlignRight = ref(false)
+const gridCells = Array.from({ length: TABLE_GRID * TABLE_GRID }, (_, i) => ({
+  index: i,
+  rows: Math.floor(i / TABLE_GRID) + 1,
+  cols: (i % TABLE_GRID) + 1,
+}))
+/** 光标当前在表格里 */
+const inTable = ref(false)
+
+/** 上一次同步出去的 HTML，用来判断是否需要 emit / 回退 */
+let lastHtml = ''
+
+const size = useMergedSize(() => props.size)
+const disabled = useMergedDisabled(() => props.disabled)
+const editable = computed(() => !disabled.value && !props.readonly)
+
+const tools = computed<RichTextTool[]>(() =>
+  props.toolbar === false ? [] : (props.toolbar ?? DEFAULT_TOOLS),
+)
+
+const classes = computed(() =>
+  join(
+    b(),
+    m(size.value),
+    m(`status-${props.status}`),
+    is('focused', focused.value),
+    is('disabled', disabled.value),
+    is('readonly', props.readonly),
+  ),
+)
+
+const bodyStyle = computed(() => ({
+  minHeight: addUnit(props.minHeight),
+  maxHeight: props.maxHeight === undefined ? undefined : addUnit(props.maxHeight),
+}))
+
+const countText = computed(() =>
+  props.maxlength ? `${count.value} / ${props.maxlength}` : String(count.value),
+)
+const overLimit = computed(() => !!props.maxlength && count.value > props.maxlength)
+
+/* ---------------- 内容同步 ---------------- */
+
+const textOf = (el: HTMLElement | null) => (el?.textContent ?? '').replace(/\u200b/g, '')
+
+const updateMeta = () => {
+  const el = editorRef.value
+  if (!el) return
+  count.value = textOf(el).length
+  empty.value = count.value === 0 && !el.querySelector('img, hr, table, video, audio, iframe')
+}
+
+const sync = () => {
+  const el = editorRef.value
+  if (!el) return
+  updateMeta()
+  const html = el.innerHTML
+  if (html === lastHtml) return
+  lastHtml = html
+  emit('update:modelValue', html)
+  emit('change', html)
+}
+
+const setHtml = (html: string) => {
+  const el = editorRef.value
+  if (!el) return
+  el.innerHTML = html
+  lastHtml = el.innerHTML
+  updateMeta()
+}
+
+watch(
+  () => props.modelValue,
+  (v) => {
+    const next = v ?? ''
+    const el = editorRef.value
+    if (!el || next === el.innerHTML) return
+    setHtml(next)
+  },
+)
+
+/* ---------------- 选区工具 ---------------- */
+
+const currentRange = (): Range | null => {
+  const el = editorRef.value
+  const sel = window.getSelection()
+  if (!el || !sel || !sel.rangeCount) return null
+  const range = sel.getRangeAt(0)
+  return el.contains(range.commonAncestorContainer) ? range : null
+}
+
+/** 把光标放到编辑区末尾（编辑器没聚焦 / 选区不在编辑器里时用） */
+const placeCaretAtEnd = () => {
+  const el = editorRef.value
+  const sel = window.getSelection()
+  if (!el || !sel) return
+  const range = document.createRange()
+  range.selectNodeContents(el)
+  range.collapse(false)
+  sel.removeAllRanges()
+  sel.addRange(range)
+}
+
+const ensureSelection = () => {
+  const el = editorRef.value
+  if (!el) return
+  if (!currentRange()) {
+    el.focus()
+    placeCaretAtEnd()
+  }
+}
+
+const closestBlock = (node: Node | null): HTMLElement | null => {
+  const el = editorRef.value
+  let cur: Node | null = node
+  while (cur && cur !== el) {
+    if (cur.nodeType === 1) {
+      const tag = (cur as HTMLElement).tagName
+      if (/^(H1|H2|H3|BLOCKQUOTE|PRE|P|DIV)$/.test(tag)) return cur as HTMLElement
+    }
+    cur = cur.parentNode
+  }
+  return null
+}
+
+/** 光标所在的表格单元格 */
+const closestCell = (node: Node | null): HTMLTableCellElement | null => {
+  const el = editorRef.value
+  let cur: Node | null = node
+  while (cur && cur !== el) {
+    if (cur.nodeType === 1 && /^(TD|TH)$/.test((cur as HTMLElement).tagName)) {
+      return cur as HTMLTableCellElement
+    }
+    cur = cur.parentNode
+  }
+  return null
+}
+
+/* ---------------- 命令执行 ---------------- */
+
+const exec = (cmd: string, value?: string) => {
+  if (!editable.value) return
+  ensureSelection()
+  document.execCommand(cmd, false, value)
+  sync()
+}
+
+/* ---------------- 块级格式 ----------------
+ * 不用 execCommand('formatBlock')：在已有标题里再点标题会套出 <h1><h1>…</h1></h1>，
+ * 字号一层层乘下去越变越大。这里直接改 DOM 标签，保证不嵌套。 */
+
+const BLOCK_TAGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'div', 'blockquote', 'pre', 'li']
+
+const isBlockTag = (el: Element) => BLOCK_TAGS.includes(el.tagName.toLowerCase())
+
+/** 范围内所有「叶子块」：块级元素，且内部不再有块级子元素 */
+const collectLeafBlocks = (scope: HTMLElement): HTMLElement[] => {
+  const out: HTMLElement[] = []
+  const walk = (node: HTMLElement) => {
+    for (const child of Array.from(node.children)) {
+      const childEl = child as HTMLElement
+      if (isBlockTag(childEl) && !Array.from(childEl.children).some(isBlockTag)) {
+        out.push(childEl)
+        continue
+      }
+      walk(childEl)
+    }
+  }
+  walk(scope)
+  return out
+}
+
+/** (container, offset) → 距编辑器开头的字符数，改完 DOM 再按它恢复选区 */
+const textIndexAt = (root: HTMLElement, container: Node, offset: number) => {
+  const r = document.createRange()
+  r.selectNodeContents(root)
+  r.setEnd(container, offset)
+  return r.toString().length
+}
+
+const restoreByTextIndex = (root: HTMLElement, start: number, end: number) => {
+  const sel = window.getSelection()
+  if (!sel) return
+  const locate = (index: number): { node: Node; offset: number } => {
+    let remain = index
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+    let last: Text | null = null
+    while (walker.nextNode()) {
+      const t = walker.currentNode as Text
+      if (remain <= t.length) return { node: t, offset: remain }
+      remain -= t.length
+      last = t
+    }
+    return last
+      ? { node: last, offset: last.length }
+      : { node: root, offset: root.childNodes.length }
+  }
+  const range = document.createRange()
+  const s = locate(start)
+  const e = locate(end)
+  range.setStart(s.node, s.offset)
+  range.setEnd(e.node, e.offset)
+  sel.removeAllRanges()
+  sel.addRange(range)
+}
+
+/** 换标签：只保留 style（对齐），子节点整体搬过去，不产生嵌套 */
+const retagBlock = (leaf: HTMLElement, tag: string): HTMLElement => {
+  const next = document.createElement(tag)
+  const style = leaf.getAttribute('style')
+  if (style) next.setAttribute('style', style)
+  while (leaf.firstChild) next.appendChild(leaf.firstChild)
+  return next
+}
+
+/** 叶子块换标签；列表项换标签时从列表里拆出来，列表空了就删掉 */
+const replaceLeaf = (
+  leaf: HTMLElement,
+  tag: string,
+  listAnchor: Map<Element, Element>,
+): HTMLElement => {
+  const next = retagBlock(leaf, tag)
+  const parent = leaf.parentElement
+  if (leaf.tagName === 'LI' && parent && /^(UL|OL)$/.test(parent.tagName)) {
+    if (!leaf.previousElementSibling) {
+      // 列表第一项：新块放到列表前面，保持阅读顺序
+      parent.insertAdjacentElement('beforebegin', next)
+    } else {
+      const anchor = listAnchor.get(parent) ?? parent
+      anchor.insertAdjacentElement('afterend', next)
+      listAnchor.set(parent, next)
+    }
+    leaf.remove()
+    if (!parent.children.length) parent.remove()
+    return next
+  }
+  leaf.replaceWith(next)
+  return next
+}
+
+/** 应用块级格式；同一个标签再点一次回到正文（paragraph 永远是正文） */
+const applyBlock = (tag: string) => {
+  const el = editorRef.value
+  if (!el || !editable.value) return
+  ensureSelection()
+  const sel = window.getSelection()
+  if (!sel || !sel.rangeCount) return
+  const range = sel.getRangeAt(0)
+  const startAt = textIndexAt(el, range.startContainer, range.startOffset)
+  const endAt = textIndexAt(el, range.endContainer, range.endOffset)
+
+  const cell = closestCell(range.startContainer)
+  const scope: HTMLElement = cell ?? el
+
+  let leaves = collectLeafBlocks(scope)
+  if (!leaves.length) {
+    // 空编辑器 / 单元格里只有裸文本：先包一层 <p>
+    const p = document.createElement('p')
+    while (scope.firstChild) p.appendChild(scope.firstChild)
+    scope.appendChild(p)
+    leaves = [p]
+  }
+
+  const picked = range.collapsed
+    ? leaves.filter((leaf) => leaf.contains(range.startContainer))
+    : leaves.filter((leaf) => range.intersectsNode(leaf))
+  const targets = picked.length ? picked : leaves.slice(0, 1)
+
+  const lower = tag.toLowerCase()
+  const allSame = targets.every((leaf) => leaf.tagName.toLowerCase() === lower)
+  const finalTag = lower !== 'p' && allSame ? 'p' : lower
+
+  const listAnchor = new Map<Element, Element>()
+  const replaced = targets.map((leaf) => replaceLeaf(leaf, finalTag, listAnchor))
+
+  // 回到正文时把只剩这一块的引用 / 代码块外壳也拆掉
+  if (finalTag === 'p') {
+    const wrappers = new Set<HTMLElement>()
+    for (const node of replaced) {
+      let cur = node.parentElement
+      while (cur && cur !== el) {
+        if (/^(BLOCKQUOTE|PRE)$/.test(cur.tagName) && cur.children.length === 1) wrappers.add(cur)
+        cur = cur.parentElement
+      }
+    }
+    wrappers.forEach((w) => {
+      const parent = w.parentElement
+      if (!parent) return
+      while (w.firstChild) parent.insertBefore(w.firstChild, w)
+      w.remove()
+    })
+  }
+
+  restoreByTextIndex(el, startAt, endAt)
+  sync()
+}
+
+const toggleBlock = (tag: string) => applyBlock(tag)
+
+const clearFormat = () => {
+  if (!editable.value) return
+  ensureSelection()
+  document.execCommand('removeFormat')
+  applyBlock('p')
+}
+
+/* ---------------- 工具栏激活态 ---------------- */
+
+const STATE_CMDS: Record<string, string> = {
+  bold: 'bold',
+  italic: 'italic',
+  underline: 'underline',
+  strike: 'strikeThrough',
+  ul: 'insertUnorderedList',
+  ol: 'insertOrderedList',
+  'align-left': 'justifyLeft',
+  'align-center': 'justifyCenter',
+  'align-right': 'justifyRight',
+}
+
+const refreshActive = () => {
+  const range = currentRange()
+  if (!range) return
+  const list: string[] = []
+  for (const key in STATE_CMDS) {
+    try {
+      if (document.queryCommandState(STATE_CMDS[key])) list.push(key)
+    } catch {
+      /* 某些命令在部分浏览器不支持，忽略 */
+    }
+  }
+  const block = closestBlock(range.startContainer)
+  if (block) {
+    const tag = block.tagName.toLowerCase()
+    if (tag === 'h1' || tag === 'h2' || tag === 'h3') list.push(tag)
+    else if (tag === 'blockquote') list.push('quote')
+    else if (tag === 'pre') list.push('code')
+    else list.push('paragraph')
+  }
+  inTable.value = !!closestCell(range.startContainer)
+  active.value = list
+}
+
+const onSelectionChange = () => {
+  if (!focused.value) return
+  refreshActive()
+}
+
+/* ---------------- 链接输入条 ---------------- */
+
+let savedRange: Range | null = null
+
+const escapeHtml = (s: string) =>
+  s.replace(/[&<>"']/g, (c) =>
+    c === '&' ? '&amp;' : c === '<' ? '&lt;' : c === '>' ? '&gt;' : c === '"' ? '&quot;' : '&#39;',
+  )
+
+const openLink = () => {
+  if (!editable.value) return
+  savedRange = currentRange()?.cloneRange() ?? null
+  linkUrl.value = ''
+  linkOpen.value = true
+  nextTick(() => linkInputRef.value?.focus())
+}
+
+const closeLink = () => {
+  linkOpen.value = false
+  linkUrl.value = ''
+  savedRange = null
+}
+
+const confirmLink = () => {
+  const url = linkUrl.value.trim()
+  if (!url) return closeLink()
+  const href = /^(https?:|mailto:|tel:|#|\/)/i.test(url) ? url : `https://${url}`
+  linkOpen.value = false
+  linkUrl.value = ''
+
+  const el = editorRef.value
+  const sel = window.getSelection()
+  if (!el || !sel) return
+  el.focus()
+  if (savedRange && el.contains(savedRange.commonAncestorContainer)) {
+    sel.removeAllRanges()
+    sel.addRange(savedRange)
+  } else if (!currentRange()) {
+    placeCaretAtEnd()
+  }
+  savedRange = null
+
+  const range = sel.rangeCount ? sel.getRangeAt(0) : null
+  if (!range || range.collapsed) {
+    document.execCommand(
+      'insertHTML',
+      false,
+      `<a href="${escapeHtml(href)}" target="_blank" rel="noopener">${escapeHtml(url)}</a>`,
+    )
+  } else {
+    document.execCommand('createLink', false, href)
+    // execCommand 建出来的链接没有 target / rel，补上
+    el.querySelectorAll('a').forEach((a) => {
+      if (a.getAttribute('href') === href) {
+        a.setAttribute('target', '_blank')
+        a.setAttribute('rel', 'noopener')
+      }
+    })
+  }
+  sync()
+}
+
+/* ---------------- 媒体上传 ---------------- */
+
+let pendingKind: RichTextMediaKind | null = null
+let uploadSeq = 0
+
+const MEDIA_LABEL: Record<RichTextMediaKind, string> = {
+  image: '图片',
+  video: '视频',
+  audio: '音频',
+}
+
+const kindOfFile = (file: File): RichTextMediaKind | null => {
+  if (file.type.startsWith('image/')) return 'image'
+  if (file.type.startsWith('video/')) return 'video'
+  if (file.type.startsWith('audio/')) return 'audio'
+  return null
+}
+
+const acceptOf = (kind: RichTextMediaKind) =>
+  kind === 'image'
+    ? props.imageAccept
+    : kind === 'video'
+      ? props.videoAccept
+      : props.audioAccept
+
+/** 上传中把媒体按钮置灰，避免连点 */
+const isBusy = (tool: string) =>
+  !!uploading.value && (tool === 'image' || tool === 'video' || tool === 'audio')
+
+const readAsDataUrl = (file: File) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result ?? ''))
+    reader.onerror = () => reject(reader.error ?? new Error('文件读取失败'))
+    reader.readAsDataURL(file)
+  })
+
+const resolveMediaUrl = async (file: File, kind: RichTextMediaKind) => {
+  if (props.upload) return await props.upload(file, kind)
+  return await readAsDataUrl(file)
+}
+
+const mediaHtml = (kind: RichTextMediaKind, url: string, name: string) => {
+  const src = escapeHtml(url)
+  if (kind === 'image') return `<img src="${src}" alt="${escapeHtml(name)}">`
+  if (kind === 'video') return `<video src="${src}" controls></video>`
+  return `<audio src="${src}" controls></audio>`
+}
+
+/** 在指定选区（没有就在光标处 / 末尾）插入 HTML */
+const insertHtmlAtRange = (range: Range | null, html: string) => {
+  const el = editorRef.value
+  const sel = window.getSelection()
+  if (!el || !sel) return
+  el.focus()
+  if (range && el.contains(range.commonAncestorContainer)) {
+    sel.removeAllRanges()
+    sel.addRange(range)
+  } else if (!currentRange()) {
+    placeCaretAtEnd()
+  }
+  document.execCommand('insertHTML', false, html)
+  sync()
+}
+
+const insertHtml = (html: string) => {
+  const range = savedRange
+  savedRange = null
+  insertHtmlAtRange(range, html)
+}
+
+const insertImage = (url: string, alt = '') => insertHtml(mediaHtml('image', url, alt))
+
+const insertMedia = (kind: RichTextMediaKind, url: string, name = '') =>
+  insertHtml(mediaHtml(kind, url, name))
+
+const insertMediaFile = async (file: File, kind: RichTextMediaKind) => {
+  const el = editorRef.value
+  if (!el || !editable.value) return
+  const range = savedRange
+  savedRange = null
+  uploadSeq += 1
+  const token = `u${uploadSeq}`
+  const label = MEDIA_LABEL[kind]
+
+  // 先插一个占位，传完再换成真正的媒体标签
+  insertHtmlAtRange(
+    range,
+    `<span class="cgx-rich-text-editor__uploading" data-rte-upload="${token}" contenteditable="false">${label}上传中…</span>`,
+  )
+
+  uploading.value = kind
+  try {
+    const url = await resolveMediaUrl(file, kind)
+    const holder = el.querySelector(`[data-rte-upload="${token}"]`)
+    const html = mediaHtml(kind, url, file.name || label)
+    if (holder) {
+      holder.insertAdjacentHTML('afterend', html)
+      holder.remove()
+    } else {
+      insertHtmlAtRange(null, html)
+    }
+    sync()
+  } catch (error) {
+    el.querySelector(`[data-rte-upload="${token}"]`)?.remove()
+    sync()
+    emit('upload-error', { file, kind, error })
+  } finally {
+    uploading.value = null
+  }
+}
+
+const insertFiles = async (files: FileList | File[] | null | undefined) => {
+  const list = Array.from(files ?? [])
+    .map((file) => ({ file, kind: kindOfFile(file) }))
+    .filter((item): item is { file: File; kind: RichTextMediaKind } => !!item.kind)
+  if (!list.length) return
+  for (const item of list) {
+    savedRange = currentRange()?.cloneRange() ?? null
+    await insertMediaFile(item.file, item.kind)
+  }
+}
+
+const pickMedia = (kind: RichTextMediaKind) => {
+  if (!editable.value || uploading.value) return
+  savedRange = currentRange()?.cloneRange() ?? null
+  pendingKind = kind
+  const input = fileInputRef.value
+  if (!input) return
+  input.accept = acceptOf(kind)
+  input.value = ''
+  input.click()
+}
+
+const onFileChange = (event: Event) => {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  const kind = pendingKind
+  pendingKind = null
+  input.value = ''
+  if (file && kind) void insertMediaFile(file, kind)
+}
+
+/* ---------------- 表格 ---------------- */
+
+const focusCell = (cell: HTMLElement | null | undefined) => {
+  const el = editorRef.value
+  const sel = window.getSelection()
+  if (!el || !sel || !cell) return
+  el.focus()
+  const range = document.createRange()
+  range.selectNodeContents(cell)
+  range.collapse(true)
+  sel.removeAllRanges()
+  sel.addRange(range)
+}
+
+const insertTable = (rows = 3, cols = 3) => {
+  if (!editable.value) return
+  const r = Math.max(1, Math.min(20, Math.floor(rows) || 1))
+  const c = Math.max(1, Math.min(12, Math.floor(cols) || 1))
+  const head = `<tr>${'<th><br></th>'.repeat(c)}</tr>`
+  const body = `<tr>${'<td><br></td>'.repeat(c)}</tr>`.repeat(Math.max(0, r - 1))
+  const html = `<table><thead>${head}</thead>${body ? `<tbody>${body}</tbody>` : ''}</table><p><br></p>`
+  insertHtml(html)
+  const first = editorRef.value?.querySelector('table th, table td') as HTMLElement | null
+  if (first) focusCell(first)
+  refreshActive()
+}
+
+const pickTable = (rows: number, cols: number) => {
+  tableOpen.value = false
+  tableHover.value = null
+  insertTable(rows, cols)
+}
+
+const currentCell = (): HTMLTableCellElement | null => {
+  const range = currentRange()
+  return range ? closestCell(range.startContainer) : null
+}
+
+const tableOp = (op: 'row-add' | 'row-del' | 'col-add' | 'col-del' | 'remove') => {
+  if (!editable.value) return
+  const cell = currentCell()
+  if (!cell) return
+  const row = cell.parentElement as HTMLTableRowElement | null
+  const table = cell.closest('table')
+  if (!row || !table) return
+  const rows = Array.from(table.rows)
+  const index = cell.cellIndex
+
+  if (op === 'remove') {
+    table.remove()
+    placeCaretAtEnd()
+  } else if (op === 'row-add') {
+    const tr = document.createElement('tr')
+    for (let i = 0; i < row.cells.length; i += 1) {
+      const td = document.createElement('td')
+      td.appendChild(document.createElement('br'))
+      tr.appendChild(td)
+    }
+    row.insertAdjacentElement('afterend', tr)
+    focusCell(tr.cells[0])
+  } else if (op === 'row-del') {
+    if (rows.length <= 1) {
+      table.remove()
+      placeCaretAtEnd()
+    } else {
+      const nextRow = (row.nextElementSibling ??
+        row.previousElementSibling) as HTMLTableRowElement | null
+      row.remove()
+      focusCell(nextRow?.cells[Math.min(index, nextRow.cells.length - 1)])
+    }
+  } else if (op === 'col-add') {
+    for (const r of rows) {
+      const tag = r.parentElement?.tagName === 'THEAD' ? 'th' : 'td'
+      const cellEl = document.createElement(tag)
+      cellEl.appendChild(document.createElement('br'))
+      const ref = r.cells[index + 1] ?? null
+      if (ref) r.insertBefore(cellEl, ref)
+      else r.appendChild(cellEl)
+    }
+  } else if (op === 'col-del') {
+    const total = rows[0]?.cells.length ?? 0
+    if (total <= 1) {
+      table.remove()
+      placeCaretAtEnd()
+    } else {
+      for (const r of rows) r.cells[index]?.remove()
+      // 光标所在的格子被删了，把光标移到旁边的格子
+      const targetRow = rows.find((r) => r.isConnected) as HTMLTableRowElement | undefined
+      if (targetRow) focusCell(targetRow.cells[Math.min(index, targetRow.cells.length - 1)])
+    }
+  }
+  sync()
+  refreshActive()
+}
+
+/** 点别处关掉表格选择器 */
+const onDocMouseDown = (event: MouseEvent) => {
+  if (!tableOpen.value) return
+  const target = event.target as HTMLElement | null
+  if (target?.closest?.('[data-rte-table-picker], [data-tool="table"]')) return
+  tableOpen.value = false
+}
+
+const openTablePicker = () => {
+  tableOpen.value = true
+  tableHover.value = null
+  tableAlignRight.value = false
+  nextTick(() => {
+    const root = editorRef.value?.closest('.cgx-rich-text-editor') as HTMLElement | null
+    const picker = root?.querySelector('[data-rte-table-picker]') as HTMLElement | null
+    if (!root || !picker) return
+    if (picker.getBoundingClientRect().right > root.getBoundingClientRect().right - 2) {
+      tableAlignRight.value = true
+    }
+  })
+}
+
+/* ---------------- 工具栏点击 ---------------- */
+
+const onTool = (tool: Exclude<RichTextTool, '|'>) => {
+  if (!editable.value) return
+  switch (tool) {
+    case 'undo':
+      exec('undo')
+      break
+    case 'redo':
+      exec('redo')
+      break
+    case 'bold':
+      exec('bold')
+      break
+    case 'italic':
+      exec('italic')
+      break
+    case 'underline':
+      exec('underline')
+      break
+    case 'strike':
+      exec('strikeThrough')
+      break
+    case 'h1':
+      toggleBlock('H1')
+      break
+    case 'h2':
+      toggleBlock('H2')
+      break
+    case 'h3':
+      toggleBlock('H3')
+      break
+    case 'paragraph':
+      toggleBlock('P')
+      break
+    case 'ul':
+      exec('insertUnorderedList')
+      break
+    case 'ol':
+      exec('insertOrderedList')
+      break
+    case 'quote':
+      toggleBlock('BLOCKQUOTE')
+      break
+    case 'code':
+      toggleBlock('PRE')
+      break
+    case 'hr':
+      exec('insertHorizontalRule')
+      break
+    case 'align-left':
+      exec('justifyLeft')
+      break
+    case 'align-center':
+      exec('justifyCenter')
+      break
+    case 'align-right':
+      exec('justifyRight')
+      break
+    case 'link':
+      openLink()
+      break
+    case 'unlink':
+      exec('unlink')
+      break
+    case 'image':
+      pickMedia('image')
+      break
+    case 'video':
+      pickMedia('video')
+      break
+    case 'audio':
+      pickMedia('audio')
+      break
+    case 'table':
+      if (tableOpen.value) {
+        tableOpen.value = false
+      } else {
+        openTablePicker()
+      }
+      break
+    case 'clear':
+      clearFormat()
+      break
+  }
+  refreshActive()
+}
+
+/* ---------------- 编辑区事件 ---------------- */
+
+const onInput = () => {
+  const el = editorRef.value
+  if (!el) return
+  if (props.maxlength && textOf(el).length > props.maxlength) {
+    el.innerHTML = lastHtml
+    placeCaretAtEnd()
+    emit('limit', props.maxlength)
+    updateMeta()
+    return
+  }
+  sync()
+}
+
+/** 粘贴：默认清掉脚本 / 内联样式，保留基本结构；pasteAsPlainText 时只要文字 */
+const cleanPastedHtml = (raw: string) => {
+  const doc = new DOMParser().parseFromString(raw, 'text/html')
+  doc.querySelectorAll('script, style, meta, link, iframe, object').forEach((n) => n.remove())
+  doc.querySelectorAll('*').forEach((el) => {
+    for (const attr of Array.from(el.attributes)) {
+      const name = attr.name.toLowerCase()
+      if (name.startsWith('on') || name === 'class' || name === 'id' || name === 'style') {
+        el.removeAttribute(attr.name)
+      }
+    }
+  })
+  return doc.body.innerHTML
+}
+
+const onPaste = (event: ClipboardEvent) => {
+  if (!editable.value) {
+    event.preventDefault()
+    return
+  }
+  const data = event.clipboardData
+  if (!data) return
+  // 截图 / 复制的文件直接当媒体插进去
+  const files = Array.from(data.files ?? []).filter((f) => kindOfFile(f))
+  if (files.length) {
+    event.preventDefault()
+    void insertFiles(files)
+    return
+  }
+  if (props.pasteAsPlainText) {
+    event.preventDefault()
+    document.execCommand('insertText', false, data.getData('text/plain'))
+    sync()
+    return
+  }
+  const html = data.getData('text/html')
+  if (!html) return
+  event.preventDefault()
+  document.execCommand('insertHTML', false, cleanPastedHtml(html))
+  sync()
+}
+
+const onKeydown = (event: KeyboardEvent) => {
+  if (!editable.value && event.key !== 'Tab') event.preventDefault()
+}
+
+/** 拖文件进编辑区就插入 */
+const onDragOver = (event: DragEvent) => {
+  if (!editable.value) return
+  const types = event.dataTransfer?.types ?? []
+  if (Array.from(types).includes('Files')) event.preventDefault()
+}
+
+const onDrop = (event: DragEvent) => {
+  if (!editable.value) return
+  const files = event.dataTransfer?.files
+  if (!files || !files.length) return
+  event.preventDefault()
+  setCaretFromPoint(event.clientX, event.clientY)
+  void insertFiles(files)
+}
+
+const setCaretFromPoint = (x: number, y: number) => {
+  const el = editorRef.value
+  const sel = window.getSelection()
+  if (!el || !sel) return
+  const doc = document as Document & {
+    caretRangeFromPoint?: (x: number, y: number) => Range | null
+  }
+  const range = doc.caretRangeFromPoint?.(x, y) ?? null
+  if (range && el.contains(range.startContainer)) {
+    el.focus()
+    sel.removeAllRanges()
+    sel.addRange(range)
+  } else {
+    ensureSelection()
+  }
+}
+
+const onFocus = (event: FocusEvent) => {
+  focused.value = true
+  emit('focus', event)
+}
+
+const onBlur = (event: FocusEvent) => {
+  focused.value = false
+  inTable.value = false
+  tableOpen.value = false
+  emit('blur', event)
+}
+
+/* ---------------- 暴露方法 ---------------- */
+
+const focus = () => editorRef.value?.focus()
+
+const blur = () => editorRef.value?.blur()
+
+const clear = () => {
+  setHtml('')
+  emit('update:modelValue', '')
+  emit('change', '')
+}
+
+const getHTML = () => editorRef.value?.innerHTML ?? ''
+
+const getText = () => textOf(editorRef.value)
+
+const getEditor = () => editorRef.value
+
+onMounted(() => {
+  setHtml(props.modelValue ?? '')
+  document.addEventListener('selectionchange', onSelectionChange)
+  document.addEventListener('mousedown', onDocMouseDown)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('selectionchange', onSelectionChange)
+  document.removeEventListener('mousedown', onDocMouseDown)
+})
+
+defineExpose({
+  focus,
+  blur,
+  clear,
+  getHTML,
+  getText,
+  setHtml,
+  exec,
+  getEditor,
+  insertHtml,
+  insertImage,
+  insertMedia,
+  insertTable,
+  pickMedia,
+})
+</script>
+
+<template>
+  <div :class="classes">
+    <div v-if="tools.length" :class="e('toolbar')" role="toolbar">
+      <template v-for="(tool, index) in tools" :key="`${tool}-${index}`">
+        <span v-if="tool === '|'" :class="e('sep')" aria-hidden="true" />
+        <span v-else :class="e('tool-wrap')">
+          <button
+            type="button"
+            :class="join(e('tool'), is('active', active.includes(tool) || (tool === 'table' && tableOpen)))"
+            :data-tool="tool"
+            :title="TOOL_DEFS[tool].label"
+            :aria-label="TOOL_DEFS[tool].label"
+            :aria-pressed="active.includes(tool) || (tool === 'table' && tableOpen)"
+            :disabled="!editable || isBusy(tool)"
+            @mousedown.prevent
+            @click="onTool(tool)"
+          >
+            <svg
+              v-if="TOOL_DEFS[tool].path"
+              :class="e('icon')"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              v-html="TOOL_DEFS[tool].path"
+            />
+            <span v-else :class="e('tool-text')">{{ TOOL_DEFS[tool].text }}</span>
+          </button>
+
+          <div
+            v-if="tool === 'table' && tableOpen"
+            :class="join(e('table-picker'), is('align-right', tableAlignRight))"
+            data-rte-table-picker
+            @mousedown.prevent
+          >
+            <div :class="e('table-picker-title')">
+              {{ tableHover ? `${tableHover.rows} × ${tableHover.cols}` : '插入表格' }}
+            </div>
+            <div :class="e('table-grid')" @mouseleave="tableHover = null">
+              <button
+                v-for="cell in gridCells"
+                :key="cell.index"
+                type="button"
+                :class="
+                  join(
+                    e('table-cell'),
+                    is('on', !!tableHover && cell.rows <= tableHover.rows && cell.cols <= tableHover.cols),
+                  )
+                "
+                :aria-label="`${cell.rows} 行 ${cell.cols} 列`"
+                @mouseenter="tableHover = { rows: cell.rows, cols: cell.cols }"
+                @click="pickTable(cell.rows, cell.cols)"
+              />
+            </div>
+          </div>
+        </span>
+      </template>
+    </div>
+
+    <div v-if="linkOpen" :class="e('link-bar')">
+      <input
+        ref="linkInputRef"
+        v-model="linkUrl"
+        :class="e('link-input')"
+        type="text"
+        placeholder="https://example.com"
+        @keydown.enter.prevent="confirmLink"
+        @keydown.esc.prevent="closeLink"
+      />
+      <button type="button" :class="join(e('link-btn'), e('link-btn--primary'))" @click="confirmLink">
+        确定
+      </button>
+      <button type="button" :class="e('link-btn')" @click="closeLink">取消</button>
+    </div>
+
+    <div v-if="inTable && editable" :class="e('table-bar')">
+      <span :class="e('bar-label')">表格</span>
+      <button type="button" :class="e('link-btn')" @mousedown.prevent @click="tableOp('row-add')">
+        加行
+      </button>
+      <button type="button" :class="e('link-btn')" @mousedown.prevent @click="tableOp('row-del')">
+        删行
+      </button>
+      <button type="button" :class="e('link-btn')" @mousedown.prevent @click="tableOp('col-add')">
+        加列
+      </button>
+      <button type="button" :class="e('link-btn')" @mousedown.prevent @click="tableOp('col-del')">
+        删列
+      </button>
+      <button type="button" :class="e('link-btn')" @mousedown.prevent @click="tableOp('remove')">
+        删表格
+      </button>
+    </div>
+
+    <input
+      ref="fileInputRef"
+      :class="e('file-input')"
+      type="file"
+      tabindex="-1"
+      aria-hidden="true"
+      @change="onFileChange"
+    />
+
+    <div :class="e('body')" :style="bodyStyle">
+      <div
+        ref="editorRef"
+        :class="e('editor')"
+        :contenteditable="editable ? 'true' : 'false'"
+        :aria-disabled="!editable"
+        :aria-placeholder="placeholder"
+        role="textbox"
+        aria-multiline="true"
+        spellcheck="false"
+        @input="onInput"
+        @paste="onPaste"
+        @keydown="onKeydown"
+        @dragover="onDragOver"
+        @drop="onDrop"
+        @focus="onFocus"
+        @blur="onBlur"
+      />
+      <span v-if="empty && placeholder" :class="e('placeholder')" aria-hidden="true">
+        {{ placeholder }}
+      </span>
+    </div>
+
+    <div v-if="showCount" :class="e('footer')">
+      <span :class="join(e('count'), is('over', overLimit))">{{ countText }}</span>
+    </div>
+  </div>
+</template>
+
+<style>
+.cgx-rich-text-editor {
+  --cgx-rte-bg: var(--cgx-color-surface);
+  --cgx-rte-border: var(--cgx-color-border);
+  --cgx-rte-border-hover: var(--cgx-color-border-strong);
+  --cgx-rte-ring: var(--cgx-color-primary-soft);
+
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--cgx-color-text);
+  background: var(--cgx-rte-bg);
+  border: 1px solid var(--cgx-rte-border);
+  border-radius: var(--cgx-radius-md);
+  transition: border-color var(--cgx-duration-fast) var(--cgx-ease),
+    box-shadow var(--cgx-duration-fast) var(--cgx-ease),
+    background-color var(--cgx-duration-fast) var(--cgx-ease);
+}
+
+.cgx-rich-text-editor:hover:not(.cgx-is-disabled) {
+  border-color: var(--cgx-rte-border-hover);
+}
+
+.cgx-rich-text-editor.cgx-is-focused {
+  border-color: var(--cgx-color-primary);
+  box-shadow: 0 0 0 var(--cgx-focus-ring-width) var(--cgx-rte-ring);
+}
+
+.cgx-rich-text-editor.cgx-is-disabled {
+  background: var(--cgx-color-surface-2);
+  opacity: 0.68;
+}
+
+.cgx-rich-text-editor--status-error {
+  --cgx-rte-border: color-mix(in srgb, var(--cgx-color-danger) 60%, var(--cgx-color-border));
+  --cgx-rte-border-hover: var(--cgx-color-danger);
+  --cgx-rte-ring: var(--cgx-color-danger-soft);
+}
+
+/* ---------- 工具栏 ---------- */
+
+.cgx-rich-text-editor__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px;
+  background: var(--cgx-color-surface-2);
+  border-bottom: 1px solid var(--cgx-color-border);
+}
+
+.cgx-rich-text-editor__sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--cgx-color-border);
+}
+
+.cgx-rich-text-editor__tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  font-family: var(--cgx-font-body);
+  font-size: var(--cgx-font-size-sm);
+  color: var(--cgx-color-text-2);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--cgx-radius-sm);
+  cursor: pointer;
+  transition: color var(--cgx-duration-fast) var(--cgx-ease),
+    background-color var(--cgx-duration-fast) var(--cgx-ease),
+    border-color var(--cgx-duration-fast) var(--cgx-ease);
+}
+
+.cgx-rich-text-editor__tool:hover:not(:disabled) {
+  color: var(--cgx-color-text);
+  background: var(--cgx-color-fill-1, var(--cgx-color-surface));
+}
+
+.cgx-rich-text-editor__tool.cgx-is-active {
+  color: var(--cgx-color-primary);
+  background: var(--cgx-color-primary-soft, var(--cgx-color-surface));
+  border-color: color-mix(in srgb, var(--cgx-color-primary) 30%, transparent);
+}
+
+.cgx-rich-text-editor__tool:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.cgx-rich-text-editor__tool:focus-visible {
+  outline: 2px solid var(--cgx-color-primary);
+  outline-offset: 1px;
+}
+
+.cgx-rich-text-editor__icon {
+  width: 16px;
+  height: 16px;
+  overflow: visible;
+}
+
+.cgx-rich-text-editor__tool-text {
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+
+.cgx-rich-text-editor__tool[data-tool='bold'] .cgx-rich-text-editor__tool-text {
+  font-weight: 700;
+}
+
+.cgx-rich-text-editor__tool[data-tool='italic'] .cgx-rich-text-editor__tool-text {
+  font-style: italic;
+}
+
+.cgx-rich-text-editor__tool[data-tool='underline'] .cgx-rich-text-editor__tool-text {
+  text-decoration: underline;
+}
+
+.cgx-rich-text-editor__tool[data-tool='strike'] .cgx-rich-text-editor__tool-text {
+  text-decoration: line-through;
+}
+
+.cgx-rich-text-editor__tool[data-tool='h1'] .cgx-rich-text-editor__tool-text,
+.cgx-rich-text-editor__tool[data-tool='h2'] .cgx-rich-text-editor__tool-text,
+.cgx-rich-text-editor__tool[data-tool='h3'] .cgx-rich-text-editor__tool-text {
+  font-size: var(--cgx-font-size-xs);
+  font-weight: 600;
+}
+
+/* 工具栏按钮外壳（表格选择器需要定位到按钮下面） */
+.cgx-rich-text-editor__tool-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+/* ---------- 表格选择器 ---------- */
+
+.cgx-rich-text-editor__table-picker {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 10;
+  padding: 6px;
+  background: var(--cgx-color-surface);
+  border: 1px solid var(--cgx-color-border);
+  border-radius: var(--cgx-radius-md);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.12);
+}
+
+.cgx-rich-text-editor__table-picker.cgx-is-align-right {
+  right: 0;
+  left: auto;
+}
+
+.cgx-rich-text-editor__table-picker-title {
+  padding: 0 2px 5px;
+  font-family: var(--cgx-font-body);
+  font-size: var(--cgx-font-size-xs);
+  color: var(--cgx-color-text-3);
+  white-space: nowrap;
+}
+
+.cgx-rich-text-editor__table-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 16px);
+  gap: 3px;
+}
+
+.cgx-rich-text-editor__table-cell {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  background: var(--cgx-color-surface-2);
+  border: 1px solid var(--cgx-color-border);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: background-color var(--cgx-duration-fast) var(--cgx-ease),
+    border-color var(--cgx-duration-fast) var(--cgx-ease);
+}
+
+.cgx-rich-text-editor__table-cell.cgx-is-on {
+  background: var(--cgx-color-primary-soft, var(--cgx-color-surface-2));
+  border-color: var(--cgx-color-primary);
+}
+
+/* ---------- 表格编辑条 ---------- */
+
+.cgx-rich-text-editor__table-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  background: var(--cgx-color-surface-2);
+  border-bottom: 1px solid var(--cgx-color-border);
+}
+
+.cgx-rich-text-editor__bar-label {
+  font-family: var(--cgx-font-body);
+  font-size: var(--cgx-font-size-xs);
+  color: var(--cgx-color-text-3);
+}
+
+.cgx-rich-text-editor__file-input {
+  display: none;
+}
+
+/* ---------- 链接输入条 ---------- */
+
+.cgx-rich-text-editor__link-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  background: var(--cgx-color-surface-2);
+  border-bottom: 1px solid var(--cgx-color-border);
+}
+
+.cgx-rich-text-editor__link-input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  font-family: var(--cgx-font-body);
+  font-size: var(--cgx-font-size-sm);
+  color: var(--cgx-color-text);
+  background: var(--cgx-color-surface);
+  border: 1px solid var(--cgx-color-border);
+  border-radius: var(--cgx-radius-sm);
+  outline: none;
+}
+
+.cgx-rich-text-editor__link-input:focus {
+  border-color: var(--cgx-color-primary);
+}
+
+.cgx-rich-text-editor__link-btn {
+  height: 28px;
+  padding: 0 10px;
+  font-family: var(--cgx-font-body);
+  font-size: var(--cgx-font-size-xs);
+  color: var(--cgx-color-text-2);
+  background: var(--cgx-color-surface);
+  border: 1px solid var(--cgx-color-border);
+  border-radius: var(--cgx-radius-sm);
+  cursor: pointer;
+  transition: color var(--cgx-duration-fast) var(--cgx-ease),
+    border-color var(--cgx-duration-fast) var(--cgx-ease);
+}
+
+.cgx-rich-text-editor__link-btn:hover {
+  color: var(--cgx-color-primary);
+  border-color: var(--cgx-color-primary);
+}
+
+.cgx-rich-text-editor__link-btn--primary {
+  color: var(--cgx-color-primary);
+  border-color: color-mix(in srgb, var(--cgx-color-primary) 40%, var(--cgx-color-border));
+}
+
+/* ---------- 编辑区 ---------- */
+
+.cgx-rich-text-editor__body {
+  position: relative;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.cgx-rich-text-editor__editor {
+  --cgx-rte-font: var(--cgx-font-size-md);
+
+  padding: 10px 12px;
+  font-family: var(--cgx-font-body);
+  font-size: var(--cgx-rte-font);
+  line-height: 1.7;
+  color: var(--cgx-color-text);
+  outline: none;
+  word-break: break-word;
+}
+
+.cgx-rich-text-editor__editor:empty::after {
+  content: '';
+  display: inline-block;
+}
+
+.cgx-rich-text-editor--sm .cgx-rich-text-editor__editor {
+  --cgx-rte-font: var(--cgx-font-size-sm);
+
+  padding: 8px 10px;
+}
+
+.cgx-rich-text-editor--lg .cgx-rich-text-editor__editor {
+  --cgx-rte-font: var(--cgx-font-size-lg);
+
+  padding: 14px 16px;
+}
+
+.cgx-rich-text-editor.cgx-is-disabled .cgx-rich-text-editor__editor,
+.cgx-rich-text-editor.cgx-is-readonly .cgx-rich-text-editor__editor {
+  cursor: default;
+}
+
+.cgx-rich-text-editor__placeholder {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  font-family: var(--cgx-font-body);
+  font-size: var(--cgx-font-size-md);
+  line-height: 1.7;
+  color: var(--cgx-color-text-3);
+  pointer-events: none;
+  user-select: none;
+}
+
+.cgx-rich-text-editor--sm .cgx-rich-text-editor__placeholder {
+  top: 8px;
+  left: 10px;
+  font-size: var(--cgx-font-size-sm);
+}
+
+.cgx-rich-text-editor--lg .cgx-rich-text-editor__placeholder {
+  top: 14px;
+  left: 16px;
+  font-size: var(--cgx-font-size-lg);
+}
+
+/* 编辑区内部内容样式（内容由用户输入，不在组件作用域内） */
+.cgx-rich-text-editor__editor > *:first-child {
+  margin-top: 0;
+}
+
+.cgx-rich-text-editor__editor > *:last-child {
+  margin-bottom: 0;
+}
+
+.cgx-rich-text-editor__editor p {
+  margin: 0 0 8px;
+}
+
+.cgx-rich-text-editor__editor h1,
+.cgx-rich-text-editor__editor h2,
+.cgx-rich-text-editor__editor h3 {
+  margin: 12px 0 6px;
+  font-family: var(--cgx-font-display);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+/* 标题字号用固定基准算，不用 em：就算真被嵌套了也不会越乘越大 */
+.cgx-rich-text-editor__editor h1 {
+  font-size: calc(var(--cgx-rte-font) * 1.7);
+}
+
+.cgx-rich-text-editor__editor h2 {
+  font-size: calc(var(--cgx-rte-font) * 1.35);
+}
+
+.cgx-rich-text-editor__editor h3 {
+  font-size: calc(var(--cgx-rte-font) * 1.15);
+}
+
+.cgx-rich-text-editor__editor ul,
+.cgx-rich-text-editor__editor ol {
+  margin: 6px 0;
+  padding-left: 1.5em;
+}
+
+.cgx-rich-text-editor__editor li {
+  margin: 2px 0;
+}
+
+.cgx-rich-text-editor__editor blockquote {
+  margin: 8px 0;
+  padding: 2px 12px;
+  color: var(--cgx-color-text-2);
+  border-left: 3px solid var(--cgx-color-border-strong);
+}
+
+.cgx-rich-text-editor__editor pre {
+  margin: 8px 0;
+  padding: 8px 10px;
+  overflow: auto;
+  font-family: var(--cgx-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: calc(var(--cgx-rte-font) * 0.9);
+  line-height: 1.6;
+  background: var(--cgx-color-fill-1, var(--cgx-color-surface-2));
+  border-radius: var(--cgx-radius-sm);
+}
+
+.cgx-rich-text-editor__editor a {
+  color: var(--cgx-color-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.cgx-rich-text-editor__editor hr {
+  margin: 12px 0;
+  border: 0;
+  border-top: 1px solid var(--cgx-color-border);
+}
+
+.cgx-rich-text-editor__editor img,
+.cgx-rich-text-editor__editor video {
+  display: block;
+  max-width: 100%;
+  margin: 8px 0;
+  border-radius: var(--cgx-radius-sm);
+}
+
+.cgx-rich-text-editor__editor audio {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  margin: 8px 0;
+}
+
+/* ---------- 表格 ---------- */
+
+.cgx-rich-text-editor__editor table {
+  width: 100%;
+  margin: 10px 0;
+  font-size: calc(var(--cgx-rte-font) * 0.95);
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.cgx-rich-text-editor__editor th,
+.cgx-rich-text-editor__editor td {
+  min-width: 40px;
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: top;
+  border: 1px solid var(--cgx-color-border);
+}
+
+.cgx-rich-text-editor__editor th {
+  font-weight: 600;
+  background: var(--cgx-color-surface-2);
+}
+
+.cgx-rich-text-editor__editor th:focus,
+.cgx-rich-text-editor__editor td:focus {
+  outline: none;
+}
+
+/* ---------- 上传占位 ---------- */
+
+.cgx-rich-text-editor__uploading {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  margin: 0 2px;
+  font-size: var(--cgx-font-size-xs);
+  color: var(--cgx-color-text-2);
+  background: var(--cgx-color-surface-2);
+  border: 1px dashed var(--cgx-color-border-strong);
+  border-radius: var(--cgx-radius-sm);
+  user-select: none;
+}
+
+/* ---------- 字数统计 ---------- */
+
+.cgx-rich-text-editor__footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 10px 6px;
+  font-family: var(--cgx-font-body);
+  font-size: var(--cgx-font-size-xs);
+  color: var(--cgx-color-text-3);
+  border-top: 1px solid var(--cgx-color-border);
+}
+
+.cgx-rich-text-editor__count.cgx-is-over {
+  color: var(--cgx-color-danger);
+}
+</style>

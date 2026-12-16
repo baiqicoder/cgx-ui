@@ -3,7 +3,7 @@
 一套为「**逝去的美好**」而作的 Vue 3 组件库。
 
 旧相册的泛黄、暮色里的灰蓝、深夜台灯下的暖黄 —— 三个主题，一套组件。
-慢一点的动效、暖一点的配色，但性能上一点也不含糊：**零第三方运行时依赖，127 个组件，全量构建 JS 150 KB gzip / CSS 34.7 KB gzip（按需引入按组件算，见下表）**。
+慢一点的动效、暖一点的配色，但性能上一点也不含糊：**零第三方运行时依赖，128 个组件，全量构建 JS 150 KB gzip / CSS 34.7 KB gzip（按需引入按组件算，见下表）**。
 
 ```bash
 npm install cgx-ui
@@ -43,7 +43,7 @@ import 'cgx-ui/components/table.css'
 懒一点也可以继续整包引：
 
 ```ts
-import 'cgx-ui/style.css'   // 248 KB，含全部 99 份组件样式的合包
+import 'cgx-ui/style.css'   // 248 KB，含全部 100 份组件样式的合包
 ```
 
 ---
@@ -94,7 +94,7 @@ setTheme('lamp', someElement) // 只影响这个元素内部
 
 **基础**：Icon（50+ 内置线性图标）、Button、Space、Flex（弹性布局：direction / justify / align / gap / wrap）、Divider、Tag（自定义颜色 / 可选中 / 可关闭）、Badge、Avatar、Card、Empty、Alert（三种视觉风格）、Result（含 404 / 403 / 500）
 
-**表单**：Input（textarea / autosize / 密码可见 / 字数统计）、InputNumber（长按连续加减 / 精度）、Switch、Checkbox / CheckboxGroup、Radio / RadioGroup（含按钮组）、Select（多选 / 搜索 / 分组 / 虚拟滚动）、Autocomplete（本地 + 远程防抖联想）、DatePicker、TimePicker（时分秒 / 步长 / 范围限制 / 可直接键盘输入）、ColorPicker（HSV 面板 / 预设 / 色调阶 / 吸管取色）、Cascader（多列级联 / 搜索 / 任意层级提交）、Transfer（穿梭框 / 搜索 / 虚拟滚动）、Slider（单值 / 区间 / 竖向 / 刻度 / 气泡）、Rate（半星 / 分档文字）、Segmented、Upload（拖拽 / 进度 / 重试）、Form / FormItem（规则校验）
+**表单**：Input（textarea / autosize / 密码可见 / 字数统计）、InputNumber（长按连续加减 / 精度）、Switch、Checkbox / CheckboxGroup、Radio / RadioGroup（含按钮组）、Select（多选 / 搜索 / 分组 / 虚拟滚动）、Autocomplete（本地 + 远程防抖联想）、DatePicker、TimePicker（时分秒 / 步长 / 范围限制 / 可直接键盘输入）、ColorPicker（HSV 面板 / 预设 / 色调阶 / 吸管取色）、Cascader（多列级联 / 搜索 / 任意层级提交）、Transfer（穿梭框 / 搜索 / 虚拟滚动）、Slider（单值 / 区间 / 竖向 / 刻度 / 气泡）、Rate（半星 / 分档文字）、Segmented、Upload（拖拽 / 进度 / 重试）、Form / FormItem（规则校验）、RichTextEditor（contenteditable 富文本：工具栏 / 标题列表 / 引用代码块 / 链接 / 图片音视频上传 / 表格 / 字数统计）
 
 **数据展示**：Table（虚拟滚动 / 排序 / 自定义单元格 / 固定列 / 拖拽列宽）、Tree（勾选联动 / 半选 / 虚拟滚动 / 懒加载）、VirtualList（定高虚拟列表 + 无限加载）、Pagination、Progress（线型 / 环形 / 不确定态 / 条纹动画）、Skeleton、Spin（四种指示器 / 包裹遮罩 / 全屏）、Timeline / TimelineItem、Statistic（数字滚动动画）、CountTo（数字滚动：逐位滚动 / 补间 / 翻牌，多种缓动）、Countdown（目标时间 / 剩余时长）、Calendar、Carousel / CarouselItem（slide / fade）、Image（缩放 / 旋转 / 多图预览）、Descriptions / DescriptionsItem、Watermark（canvas 生成，纯 CSS 平铺）
 

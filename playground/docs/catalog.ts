@@ -105,6 +105,7 @@ export const GROUPS: DocGroup[] = [
       { id: 'mentions', title: 'Mentions 提及', name: 'CgxMentions', desc: '@ 提及输入。' },
       { id: 'tag-input', title: 'TagInput 标签输入', name: 'CgxTagInput', desc: '回车成标签的输入框。' },
       { id: 'pin-input', title: 'PinInput 验证码输入', name: 'CgxPinInput', desc: '分段输入，自动跳格、粘贴分发。' },
+      { id: 'rich-text-editor', title: 'RichTextEditor 富文本编辑器', name: 'CgxRichTextEditor', desc: '零依赖 contenteditable：工具栏 / 标题列表 / 引用代码块 / 链接 / 图片音视频上传 / 表格 / 字数统计。' },
     ],
   },
   {

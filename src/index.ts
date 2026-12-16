@@ -137,6 +137,7 @@ import CgxMarquee from './components/marquee/Marquee.vue'
 import CgxBarrage from './components/barrage/Barrage.vue'
 import CgxKbd from './components/kbd/Kbd.vue'
 import CgxCodeBlock from './components/code-block/CodeBlock.vue'
+import CgxRichTextEditor from './components/rich-text-editor/RichTextEditor.vue'
 import CgxTimeRangePicker from './components/time-range-picker/TimeRangePicker.vue'
 import CgxQRCode from './components/qrcode/QRCode.vue'
 import CgxBarcode from './components/barcode/Barcode.vue'
@@ -293,6 +294,7 @@ export {
   CgxFunnelChart,
   CgxKbd,
   CgxCodeBlock,
+  CgxRichTextEditor,
 }
 
 /* ---------- 命令式 API ---------- */
@@ -355,6 +357,8 @@ export type { AnchorItem } from './components/anchor/types'
 export type { AutocompleteItem } from './components/autocomplete/types'
 export type { UploadFile, UploadStatus, UploadRequestFn, UploadRequestOptions } from './components/upload/types'
 export type { MentionOption } from './components/mentions/types'
+export { DEFAULT_TOOLS } from './components/rich-text-editor/types'
+export type { RichTextTool, RichTextToolDef } from './components/rich-text-editor/types'
 export type { ColSize } from './components/grid/types'
 export type { IconName } from './components/icon/icons'
 export type { BarrageItem, BarrageSource } from './components/barrage/types'
@@ -564,6 +568,7 @@ const components = {
   CgxFunnelChart,
   CgxKbd,
   CgxCodeBlock,
+  CgxRichTextEditor,
 }
 
 const CgxUI: Plugin = {

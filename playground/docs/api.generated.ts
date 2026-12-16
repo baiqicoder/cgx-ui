@@ -8006,6 +8006,172 @@ export const API: Record<string, ComponentApi> = {
     ],
     "methods": []
   },
+  "rich-text-editor": {
+    "name": "CgxRichTextEditor",
+    "file": "src/components/rich-text-editor/RichTextEditor.vue",
+    "props": [
+      {
+        "name": "modelValue",
+        "type": "string",
+        "required": false,
+        "default": "''",
+        "description": ""
+      },
+      {
+        "name": "placeholder",
+        "type": "string",
+        "required": false,
+        "default": "''",
+        "description": ""
+      },
+      {
+        "name": "size",
+        "type": "'sm' | 'md' | 'lg'",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "disabled",
+        "type": "boolean",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "readonly",
+        "type": "boolean",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "minHeight",
+        "type": "number | string",
+        "required": false,
+        "default": "160",
+        "description": ""
+      },
+      {
+        "name": "maxHeight",
+        "type": "number | string",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "toolbar",
+        "type": "RichTextTool[] | false",
+        "required": false,
+        "default": "() => DEFAULT_TOOLS",
+        "description": ""
+      },
+      {
+        "name": "showCount",
+        "type": "boolean",
+        "required": false,
+        "default": "false",
+        "description": ""
+      },
+      {
+        "name": "maxlength",
+        "type": "number",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "pasteAsPlainText",
+        "type": "boolean",
+        "required": false,
+        "default": "false",
+        "description": ""
+      },
+      {
+        "name": "status",
+        "type": "'default' | 'error'",
+        "required": false,
+        "default": "'default'",
+        "description": ""
+      },
+      {
+        "name": "upload",
+        "type": "(file: File, kind: RichTextMediaKind) => Promise<string> | string",
+        "required": false,
+        "default": "",
+        "description": ""
+      },
+      {
+        "name": "imageAccept",
+        "type": "string",
+        "required": false,
+        "default": "'image/*'",
+        "description": ""
+      },
+      {
+        "name": "videoAccept",
+        "type": "string",
+        "required": false,
+        "default": "'video/*'",
+        "description": ""
+      },
+      {
+        "name": "audioAccept",
+        "type": "string",
+        "required": false,
+        "default": "'audio/*'",
+        "description": ""
+      }
+    ],
+    "events": [
+      {
+        "name": "update:modelValue",
+        "params": "value: string",
+        "description": ""
+      },
+      {
+        "name": "change",
+        "params": "value: string",
+        "description": ""
+      },
+      {
+        "name": "focus",
+        "params": "event: FocusEvent",
+        "description": ""
+      },
+      {
+        "name": "blur",
+        "params": "event: FocusEvent",
+        "description": ""
+      },
+      {
+        "name": "limit",
+        "params": "max: number",
+        "description": ""
+      },
+      {
+        "name": "upload-error",
+        "params": "payload: { file: File; kind: RichTextMediaKind; error: unknown }",
+        "description": ""
+      }
+    ],
+    "slots": [],
+    "methods": [
+      "focus",
+      "blur",
+      "clear",
+      "getHTML",
+      "getText",
+      "setHtml",
+      "exec",
+      "getEditor",
+      "insertHtml",
+      "insertImage",
+      "insertMedia",
+      "insertTable",
+      "pickMedia"
+    ]
+  },
   "ring-clock": {
     "name": "CgxRingClock",
     "file": "src/components/ring-clock/RingClock.vue",
