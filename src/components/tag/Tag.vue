@@ -242,7 +242,20 @@ const toggle = (event: MouseEvent | KeyboardEvent) => {
 
 .cgx-tag__text {
   display: inline-block;
-  transform: translateY(0.5px);
+  /* 关键：line-height:1 的行盒（12px）比字体自然字高（微软雅黑 16px）小，半行距为负，
+     字形整体被压到行盒下方 → 固定高度的标签里文字看着偏低。
+     这里用字体自身的「大写字母高度 ~ 基线」把上下多余留白裁掉，
+     剩下的盒高恰好包住文字主体，再交给 .cgx-tag 的 align-items:center 居中。 */
+  text-box-trim: trim-both;
+  text-box-edge: cap alphabetic;
+}
+
+/* 老内核（不支持 text-box-trim）兜底：撤掉原来的 +0.5px 补丁，
+   改为按字号向上补偿约 0.06em，避免文字明显偏下 */
+@supports not (text-box-trim: trim-both) {
+  .cgx-tag__text {
+    transform: translateY(-0.06em);
+  }
 }
 
 .cgx-tag__close {

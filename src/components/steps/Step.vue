@@ -148,7 +148,16 @@ const onClick = () => {
 
 .cgx-step__number {
   line-height: 1;
-  transform: translateY(0.5px);
+  /* 同上（Tag）：line-height:1 的行盒比字体自然字高小，数字会坐得偏低，
+     用字体自身的「大写字母高度 ~ 基线」裁掉多余留白，序号才能真的居中在圆点里 */
+  text-box-trim: trim-both;
+  text-box-edge: cap alphabetic;
+}
+
+@supports not (text-box-trim: trim-both) {
+  .cgx-step__number {
+    transform: translateY(-0.06em);
+  }
 }
 
 .cgx-step__tail {
