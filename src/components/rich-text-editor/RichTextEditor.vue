@@ -5,6 +5,18 @@ import { useMergedDisabled, useMergedSize } from '../config-provider/context'
 import { addUnit } from '../../utils'
 import { DEFAULT_TOOLS, TOOL_DEFS } from './types'
 import type { RichTextMediaKind, RichTextTool } from './types'
+import {
+  CODE_ATTR,
+  IGNORE_ATTR,
+  closestCodeWidget,
+  codeOf,
+  createCodeWidget,
+  isCodeInput,
+  isCodeLangSelect,
+  isCodeWidget,
+  renderCodeWidget,
+  serializeCodeWidget,
+} from './code-widget'
 
 defineOptions({ name: 'CgxRichTextEditor' })
 
@@ -95,6 +107,9 @@ const gridCells = Array.from({ length: TABLE_GRID * TABLE_GRID }, (_, i) => ({
 /** 光标处实际的字体颜色 / 行高（激活态与色带用） */
 const activeColor = ref('')
 const activeLineHeight = ref('')
+/** 自选颜色：原生取色器当前值 + 手输的 hex */
+const customColor = ref('#e03131')
+const customHex = ref('')
 /** 表格浮动操作条：贴在当前表格右上角 */
 const tableActions = ref({ visible: false, top: 0, left: 0 })
 
@@ -114,8 +129,8 @@ const COLORS = [
   '#d6336c',
 ]
 
-/** 行高预设 */
-const LINE_HEIGHTS = [1.2, 1.5, 1.75, 2, 2.5]
+/** 行高预设（基准就是 1 倍行高：编辑器默认 line-height 也是 1） */
+const LINE_HEIGHTS = [1, 1.2, 1.5, 1.75, 2, 2.5]
 
 /** 上一次同步出去的 HTML，用来判断是否需要 emit / 回退 */
 let lastHtml = ''
@@ -158,31 +173,101 @@ const overLimit = computed(() => !!props.maxlength && count.value > props.maxlen
 
 /* ---------------- 内容同步 ---------------- */
 
-const textOf = (el: HTMLElement | null) => (el?.textContent ?? '').replace(/\u200b/g, '')
+const textOf = (el: HTMLElement | null) => {
+  if (!el) return ''
+  let out = ''
+  const walk = (node: Node) => {
+    if (node.nodeType === 3) {
+      out += node.nodeValue ?? ''
+      return
+    }
+    if (node.nodeType !== 1) return
+    const h = node as HTMLElement
+    // 代码控件里生成的行号 / 高亮层不算字数（真值在隐藏的 <code> 里，会算进去）
+    if (h.getAttribute(IGNORE_ATTR) === '1' || h.tagName === 'TEXTAREA') return
+    for (const child of Array.from(h.childNodes)) walk(child)
+  }
+  walk(el)
+  return out.replace(/\u200b/g, '')
+}
 
 const updateMeta = () => {
   const el = editorRef.value
   if (!el) return
   count.value = textOf(el).length
-  empty.value = count.value === 0 && !el.querySelector('img, hr, table, video, audio, iframe')
+  empty.value =
+    count.value === 0 && !el.querySelector('img, hr, table, video, audio, iframe, pre[data-rte-code]')
 }
 
 const sync = () => {
   const el = editorRef.value
   if (!el) return
   updateMeta()
-  const html = el.innerHTML
+  const html = serialize()
   if (html === lastHtml) return
   lastHtml = html
   emit('update:modelValue', html)
   emit('change', html)
 }
 
+/** 导出 HTML：代码控件还原成干净的 <pre><code>…</code></pre> */
+const serialize = () => {
+  const el = editorRef.value
+  if (!el) return ''
+  const clone = el.cloneNode(true) as HTMLElement
+  clone.querySelectorAll(`pre[${CODE_ATTR}]`).forEach((pre) => {
+    pre.replaceWith(serializeCodeWidget(pre as HTMLElement))
+  })
+  return clone.innerHTML
+}
+
+/** 表头里只能有一行：多出来的行（以前加行加进了 thead）搬到 tbody，th 换成 td */
+const normalizeTables = (scope: HTMLElement) => {
+  scope.querySelectorAll('table').forEach((table) => {
+    const thead = (table as HTMLTableElement).tHead
+    if (!thead || thead.rows.length <= 1) return
+    const extra = Array.from(thead.rows).slice(1)
+    let tbody = (table as HTMLTableElement).tBodies[0]
+    if (!tbody) {
+      tbody = document.createElement('tbody')
+      table.appendChild(tbody)
+    }
+    extra.forEach((tr, i) => {
+      Array.from(tr.cells).forEach((cell) => {
+        if (cell.tagName !== 'TH') return
+        const td = document.createElement('td')
+        while (cell.firstChild) td.appendChild(cell.firstChild)
+        cell.replaceWith(td)
+      })
+      tbody.insertBefore(tr, tbody.children[i] ?? null)
+    })
+  })
+}
+
+/** 把普通 <pre> 升级成代码控件（模型值 / 粘贴进来的老格式都走这里） */
+const upgradeCodeBlocks = (scope: HTMLElement) => {
+  const pres = Array.from(scope.querySelectorAll('pre')).filter(
+    (pre) => !isCodeWidget(pre) && !pre.closest(`[${CODE_ATTR}]`),
+  )
+  for (const pre of pres) {
+    // 老的 <pre>a<br>b</pre> 也认：<br> 当换行
+    const clone = pre.cloneNode(true) as HTMLElement
+    clone.querySelectorAll('br').forEach((br) => br.replaceWith('\n'))
+    const code = (clone.textContent ?? '').replace(/\u200b/g, '').replace(/\n$/, '')
+    const widget = createCodeWidget(b(), code, pre.getAttribute('data-lang') ?? undefined)
+    pre.replaceWith(widget)
+    // 挂进文档后再量一次高度（创建时还不在布局里）
+    renderCodeWidget(widget, b())
+  }
+}
+
 const setHtml = (html: string) => {
   const el = editorRef.value
   if (!el) return
   el.innerHTML = html
-  lastHtml = el.innerHTML
+  normalizeTables(el)
+  upgradeCodeBlocks(el)
+  lastHtml = serialize()
   updateMeta()
 }
 
@@ -191,7 +276,7 @@ watch(
   (v) => {
     const next = v ?? ''
     const el = editorRef.value
-    if (!el || next === el.innerHTML) return
+    if (!el || next === serialize()) return
     setHtml(next)
   },
 )
@@ -225,6 +310,27 @@ const ensureSelection = () => {
     el.focus()
     placeCaretAtEnd()
   }
+}
+
+/** 打开浮层时记下的选区：点浮层里的输入框后 DOM 选区不在编辑区了，靠它找回来 */
+let popRange: Range | null = null
+
+const restorePopRange = (): Range | null => {
+  const el = editorRef.value
+  if (!popRange || !el || !el.contains(popRange.commonAncestorContainer)) return null
+  el.focus()
+  const sel = window.getSelection()
+  sel?.removeAllRanges()
+  sel?.addRange(popRange)
+  return currentRange()
+}
+
+/** 浮层操作取选区：先用编辑区里现有的选区，丢了就用打开浮层时记下的那份，都没才兜底到末尾 */
+const popSelection = (): Range | null => {
+  const existing = currentRange() ?? restorePopRange()
+  if (existing) return existing
+  ensureSelection()
+  return currentRange()
 }
 
 const closestBlock = (node: Node | null): HTMLElement | null => {
@@ -276,6 +382,8 @@ const collectLeafBlocks = (scope: HTMLElement): HTMLElement[] => {
   const walk = (node: HTMLElement) => {
     for (const child of Array.from(node.children)) {
       const childEl = child as HTMLElement
+      // 代码控件是原子块：换标签 / 调行高都不能碰它
+      if (isCodeWidget(childEl)) continue
       if (isBlockTag(childEl) && !Array.from(childEl.children).some(isBlockTag)) {
         out.push(childEl)
         continue
@@ -495,8 +603,8 @@ const styleTextNode = (node: Text, prop: string, value: string) => {
 const applyColor = (color: string) => {
   const el = editorRef.value
   if (!el || !editable.value) return
-  ensureSelection()
-  const range = currentRange()
+  // 点浮层里的取色器 / hex 输入框时选区会丢，得先把打开浮层时记下的选区找回来
+  const range = popSelection()
   if (!range) return
   const sel = window.getSelection()
   pop.value = ''
@@ -526,15 +634,52 @@ const applyColor = (color: string) => {
   refreshActive()
 }
 
+/* ---------------- 自选颜色 ---------------- */
+
+/** 把颜色归一化成 rgb()，预设色板和当前颜色才能对得上（inline style 拿到的是 rgb） */
+const normalizeColor = (input: string): string => {
+  if (!input) return ''
+  const probe = document.createElement('span')
+  probe.style.color = input
+  if (!probe.style.color) return ''
+  document.body.appendChild(probe)
+  const computed = getComputedStyle(probe).color
+  probe.remove()
+  return computed
+}
+
+/** 手输的 hex：支持 #abc / abc / #aabbcc */
+const normalizeHex = (input: string): string => {
+  const raw = input.trim().replace(/^#/, '')
+  if (/^[0-9a-fA-F]{3}$/.test(raw)) return `#${raw.split('').map((c) => c + c).join('')}`
+  if (/^[0-9a-fA-F]{6}$/.test(raw)) return `#${raw.toLowerCase()}`
+  return ''
+}
+
+/** 原生取色器选完就上色 */
+const onNativeColor = (event: Event) => {
+  const value = (event.target as HTMLInputElement).value
+  customColor.value = value
+  customHex.value = value
+  applyColor(value)
+}
+
+/** hex 输入框 / 「应用」按钮 */
+const applyCustomColor = () => {
+  const hex = normalizeHex(customHex.value) || normalizeHex(customColor.value)
+  if (!hex) return
+  customColor.value = hex
+  customHex.value = hex
+  applyColor(hex)
+}
+
 /* ---------------- 行高 ---------------- */
 
 const applyLineHeight = (value: number | null) => {
   const el = editorRef.value
   if (!el || !editable.value) return
-  ensureSelection()
-  const sel = window.getSelection()
-  if (!sel || !sel.rangeCount) return
-  const range = sel.getRangeAt(0)
+  const range = popSelection()
+  if (!range) return
   const startAt = textIndexAt(el, range.startContainer, range.startOffset)
   const endAt = textIndexAt(el, range.endContainer, range.endOffset)
 
@@ -614,6 +759,182 @@ const toggleInlineCode = () => {
   refreshActive()
 }
 
+/* ---------------- 代码块（行号 / 高亮 / 缩进的代码控件） ---------------- */
+
+/** 把光标放到代码块后面（没有段落就补一个） */
+const caretAfter = (widget: HTMLElement) => {
+  const el = editorRef.value
+  const sel = window.getSelection()
+  if (!el || !sel) return
+  let after = widget.nextElementSibling as HTMLElement | null
+  if (!after || isCodeWidget(after)) {
+    after = document.createElement('p')
+    after.appendChild(document.createElement('br'))
+    widget.after(after)
+  }
+  const range = document.createRange()
+  range.setStart(after, 0)
+  range.collapse(true)
+  el.focus()
+  sel.removeAllRanges()
+  sel.addRange(range)
+}
+
+const focusCodeInput = (widget: HTMLElement, atEnd = true) => {
+  const input = widget.querySelector('textarea') as HTMLTextAreaElement | null
+  if (!input) return
+  input.focus()
+  const pos = atEnd ? input.value.length : 0
+  input.setSelectionRange(pos, pos)
+  refreshActive()
+}
+
+/** 在光标处插入代码块；选中的文字 / 当前段落有字就一起搬进代码块 */
+const insertCodeBlock = (code = '') => {
+  const el = editorRef.value
+  if (!el || !editable.value) return
+  ensureSelection()
+  const range = currentRange()
+  if (!range) return
+
+  let source = code
+  const block = closestBlock(rangeStartNode(range))
+  /** 代码是从当前段落 / 选中文字里搬过来的（搬完这段就没了） */
+  let tookFromBlock = false
+  if (!source) {
+    source = (range.collapsed ? '' : range.toString()).replace(/\u200b/g, '')
+    if (!source && range.collapsed) {
+      source = (block?.textContent ?? '').replace(/\u200b/g, '')
+      tookFromBlock = !!source
+    }
+  }
+
+  // 代码控件是块级原子元素：先插一个占位段落定位，插完再删掉占位
+  const marker = document.createElement('p')
+  marker.appendChild(document.createElement('br'))
+  const blockHasText = !!(block?.textContent ?? '').replace(/\u200b/g, '').trim()
+  if (block && (tookFromBlock || (!blockHasText && /^(P|H1|H2|H3|DIV)$/.test(block.tagName)))) {
+    block.replaceWith(marker)
+  } else if (block && /^(P|H1|H2|H3|DIV|BLOCKQUOTE)$/.test(block.tagName)) {
+    // 传入的代码不该把当前段落顶掉：插到它后面
+    block.insertAdjacentElement('afterend', marker)
+  } else {
+    if (!range.collapsed) range.deleteContents()
+    range.insertNode(marker)
+  }
+
+  const widget = createCodeWidget(b(), source)
+  marker.before(widget)
+  const after = document.createElement('p')
+  after.appendChild(document.createElement('br'))
+  widget.after(after)
+  marker.remove()
+  renderCodeWidget(widget, b())
+
+  sync()
+  focusCodeInput(widget, true)
+}
+
+/** 工具栏「代码块」：不在代码块里就插入；在代码块里且没内容就去掉，有内容就把光标挪出去 */
+const toggleCodeBlock = () => {
+  const el = editorRef.value
+  if (!el || !editable.value) return
+  const widget = closestCodeWidget(document.activeElement, el)
+  if (!widget) {
+    insertCodeBlock()
+    return
+  }
+  if (!codeOf(widget).trim()) {
+    // 空的就直接去掉；后面已经有段落就复用，别多塞一个空行
+    let after = widget.nextElementSibling as HTMLElement | null
+    if (!after || after.tagName !== 'P') {
+      after = document.createElement('p')
+      after.appendChild(document.createElement('br'))
+      widget.after(after)
+    }
+    widget.remove()
+    const sel = window.getSelection()
+    const range = document.createRange()
+    range.setStart(after, 0)
+    range.collapse(true)
+    el.focus()
+    sel?.removeAllRanges()
+    sel?.addRange(range)
+    sync()
+  } else {
+    caretAfter(widget)
+  }
+  refreshActive()
+}
+
+/** 代码控件里的键盘：Tab 缩进、Shift+Tab 反缩进、Enter 自动缩进、Esc 退出 */
+const onCodeKeydown = (event: KeyboardEvent, input: HTMLTextAreaElement) => {
+  const widget = closestCodeWidget(input, editorRef.value)
+  if (!widget) return
+  const value = input.value
+  const start = input.selectionStart
+  const end = input.selectionEnd
+  const lineStartOf = (pos: number) => value.lastIndexOf('\n', pos - 1) + 1
+  const lineEndOf = (pos: number) => {
+    const i = value.indexOf('\n', pos)
+    return i === -1 ? value.length : i
+  }
+  const redraw = () => {
+    renderCodeWidget(widget, b())
+    sync()
+  }
+
+  if (event.key === 'Tab') {
+    event.preventDefault()
+    const from = lineStartOf(start)
+    const to = lineEndOf(end)
+    const chunk = value.slice(from, to)
+    if (!event.shiftKey) {
+      if (chunk.includes('\n')) {
+        const next = chunk
+          .split('\n')
+          .map((line) => `  ${line}`)
+          .join('\n')
+        input.setRangeText(next, from, to, 'select')
+        input.setSelectionRange(from, from + next.length)
+      } else {
+        input.setRangeText('  ', start, end, 'end')
+      }
+    } else {
+      const next = chunk
+        .split('\n')
+        .map((line) => line.replace(/^ {1,2}/, ''))
+        .join('\n')
+      input.setRangeText(next, from, to, 'select')
+      input.setSelectionRange(from, from + next.length)
+    }
+    redraw()
+    return
+  }
+
+  if (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
+    event.preventDefault()
+    const before = value.slice(lineStartOf(start), start)
+    const indent = /^[ \t]*/.exec(before)?.[0] ?? ''
+    const extra = /[{[(:]\s*$/.test(before) ? '  ' : ''
+    input.setRangeText(`\n${indent}${extra}`, start, end, 'end')
+    redraw()
+    return
+  }
+
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    caretAfter(widget)
+    refreshActive()
+    return
+  }
+
+  if (event.key === 'Backspace' && !value && start === 0) {
+    event.preventDefault()
+    toggleCodeBlock()
+  }
+}
+
 /* ---------------- 工具栏激活态 ---------------- */
 
 const STATE_CMDS: Record<string, string> = {
@@ -628,10 +949,31 @@ const STATE_CMDS: Record<string, string> = {
   'align-right': 'justifyRight',
 }
 
-/** 选区起点真正落到的节点：起点是元素时往内部落一层，
- *  否则（比如整段选中）拿不到包在里面的 span / code */
+/** 编辑区里 from 之后的下一个非空文本节点 */
+const nextTextNode = (from: Text): Text | null => {
+  const el = editorRef.value
+  if (!el) return null
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+  walker.currentNode = from
+  let next = walker.nextNode() as Text | null
+  while (next && !next.length) next = walker.nextNode() as Text | null
+  return next
+}
+
+/** 选区起点真正落到的节点：
+ *  - 起点是元素时往内部落一层；
+ *  - 起点正好在文本末尾（上一段结尾）时往后挪一个字符节点；
+ *  否则整段选中时拿不到包在里面的 span / code，颜色 / 行内代码的激活态会不准 */
 const rangeStartNode = (range: Range): Node => {
   let node: Node = range.startContainer
+  if (node.nodeType === 3) {
+    const text = node as Text
+    if (range.startOffset >= text.length) {
+      const next = nextTextNode(text)
+      if (next && closestBlock(next) === closestBlock(text)) return next
+    }
+    return node
+  }
   if (node.nodeType === 1) {
     node = node.childNodes[Math.min(range.startOffset, node.childNodes.length - 1)] ?? node
     while (node.nodeType === 1 && (node as HTMLElement).firstChild) {
@@ -656,6 +998,15 @@ const styleValueAt = (range: Range, prop: 'color' | 'lineHeight'): string => {
 }
 
 const refreshActive = () => {
+  const el = editorRef.value
+  // 光标在代码控件里（textarea / 语言选择）时 DOM 选区不在编辑区，直接点亮「代码块」
+  if (el && closestCodeWidget(document.activeElement, el)) {
+    active.value = ['code']
+    activeColor.value = ''
+    activeLineHeight.value = ''
+    tableActions.value.visible = false
+    return
+  }
   const range = currentRange()
   if (!range) return
   const list: string[] = []
@@ -1013,13 +1364,24 @@ const tableOp = (op: TableOp) => {
     table.remove()
     placeCaretAtEnd()
   } else if (op === 'row-add') {
+    const isHead = row.parentElement?.tagName === 'THEAD'
     const tr = document.createElement('tr')
     for (let i = 0; i < row.cells.length; i += 1) {
       const td = document.createElement('td')
       td.appendChild(document.createElement('br'))
       tr.appendChild(td)
     }
-    row.insertAdjacentElement('afterend', tr)
+    if (isHead) {
+      // 表头下面加行要落到 tbody：塞进 thead 的行之后加列会跟着变成 th，整列带上背景
+      let tbody = table.tBodies[0]
+      if (!tbody) {
+        tbody = document.createElement('tbody')
+        table.appendChild(tbody)
+      }
+      tbody.insertBefore(tr, tbody.firstChild ?? null)
+    } else {
+      row.insertAdjacentElement('afterend', tr)
+    }
     focusCell(tr.cells[0])
   } else if (op === 'row-del') {
     if (rows.length <= 1) {
@@ -1077,6 +1439,7 @@ const togglePop = (key: RichTextPopover) => {
   }
   pop.value = key
   popAlignRight.value = false
+  popRange = currentRange()?.cloneRange() ?? null
   nextTick(() => {
     const root = rootRef.value
     const el = root?.querySelector('[data-rte-pop]') as HTMLElement | null
@@ -1134,7 +1497,7 @@ const onTool = (tool: Exclude<RichTextTool, '|'>) => {
       toggleBlock('BLOCKQUOTE')
       break
     case 'code':
-      toggleBlock('PRE')
+      toggleCodeBlock()
       break
     case 'inline-code':
       toggleInlineCode()
@@ -1184,11 +1547,36 @@ const onTool = (tool: Exclude<RichTextTool, '|'>) => {
 
 /* ---------------- 编辑区事件 ---------------- */
 
-const onInput = () => {
+const onInput = (event?: Event) => {
   const el = editorRef.value
   if (!el) return
+  // 代码控件里打字：重画行号 / 高亮层，再把 textarea 撑高
+  const target = event?.target as HTMLElement | null
+  if (isCodeInput(target)) {
+    const widget = closestCodeWidget(target, el)
+    if (!widget) return
+    if (props.maxlength) {
+      // 先按新值估一遍字数：超了就把 textarea 退回上一次的值（src 此时还是旧代码）
+      const prev = codeOf(widget)
+      const next = target.value
+      if (textOf(el).length - prev.length + next.length > props.maxlength) {
+        target.value = prev
+        renderCodeWidget(widget, b())
+        target.setSelectionRange(prev.length, prev.length)
+        emit('limit', props.maxlength)
+        updateMeta()
+        return
+      }
+    }
+    renderCodeWidget(widget, b())
+    sync()
+    refreshActive()
+    return
+  }
   if (props.maxlength && textOf(el).length > props.maxlength) {
     el.innerHTML = lastHtml
+    normalizeTables(el)
+    upgradeCodeBlocks(el)
     placeCaretAtEnd()
     emit('limit', props.maxlength)
     updateMeta()
@@ -1217,6 +1605,8 @@ const onPaste = (event: ClipboardEvent) => {
     event.preventDefault()
     return
   }
+  // 代码控件里走 textarea 自己的纯文本粘贴
+  if (isCodeInput(event.target)) return
   const data = event.clipboardData
   if (!data) return
   // 截图 / 复制的文件直接当媒体插进去
@@ -1242,6 +1632,11 @@ const onPaste = (event: ClipboardEvent) => {
 const onKeydown = (event: KeyboardEvent) => {
   if (!editable.value && event.key !== 'Tab') event.preventDefault()
   if (!editable.value) return
+  // 代码控件里的按键自己处理
+  if (isCodeInput(event.target)) {
+    onCodeKeydown(event, event.target)
+    return
+  }
   // 代码块里回车换行，不把 <pre> 拆成两段
   if (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
     const range = currentRange()
@@ -1293,10 +1688,29 @@ const onFocus = (event: FocusEvent) => {
 }
 
 const onBlur = (event: FocusEvent) => {
+  // 焦点只是在组件内部转移（点开自选颜色输入框、进代码控件）就不算失焦
+  const next = event.relatedTarget as HTMLElement | null
+  if (next && rootRef.value?.contains(next)) return
   focused.value = false
   pop.value = ''
   tableActions.value.visible = false
   emit('blur', event)
+}
+
+/** 代码控件的语言切换 */
+const onEditorChange = (event: Event) => {
+  const target = event.target
+  if (!isCodeLangSelect(target)) return
+  const widget = closestCodeWidget(target, editorRef.value)
+  if (!widget) return
+  widget.setAttribute('data-lang', target.value)
+  renderCodeWidget(widget, b())
+  sync()
+}
+
+/** 点进代码控件（textarea）时编辑器会先 blur，这里保持聚焦态 */
+const onEditorMouseDown = () => {
+  if (editable.value) focused.value = true
 }
 
 /* ---------------- 暴露方法 ---------------- */
@@ -1311,7 +1725,7 @@ const clear = () => {
   emit('change', '')
 }
 
-const getHTML = () => editorRef.value?.innerHTML ?? ''
+const getHTML = () => serialize()
 
 const getText = () => textOf(editorRef.value)
 
@@ -1343,6 +1757,7 @@ defineExpose({
   insertImage,
   insertMedia,
   insertTable,
+  insertCodeBlock,
   pickMedia,
   setColor: applyColor,
   setLineHeight: applyLineHeight,
@@ -1424,12 +1839,36 @@ defineExpose({
                 v-for="c in COLORS"
                 :key="c"
                 type="button"
-                :class="join(e('color-cell'), is('on', activeColor === c))"
+                :class="join(e('color-cell'), is('on', normalizeColor(activeColor) === normalizeColor(c)))"
                 :style="{ background: c }"
                 :title="c"
                 :aria-label="c"
                 @click="applyColor(c)"
               />
+            </div>
+            <!-- 自选颜色：原生取色器 + hex 输入（@mousedown.stop 才能把焦点给到输入框） -->
+            <div :class="e('color-custom')" @mousedown.stop>
+              <label :class="e('color-pick')" title="自选颜色">
+                <input
+                  type="color"
+                  :class="e('color-native')"
+                  :value="customColor"
+                  aria-label="自选颜色"
+                  @change="onNativeColor"
+                />
+                <span>自选</span>
+              </label>
+              <input
+                v-model="customHex"
+                :class="e('color-hex')"
+                type="text"
+                placeholder="#e03131"
+                maxlength="7"
+                spellcheck="false"
+                aria-label="颜色值"
+                @keydown.enter.prevent="applyCustomColor"
+              />
+              <button type="button" :class="e('color-apply')" @click="applyCustomColor">应用</button>
             </div>
             <button type="button" :class="e('pop-reset')" @click="applyColor('')">恢复默认</button>
           </div>
@@ -1444,17 +1883,16 @@ defineExpose({
               v-for="lh in LINE_HEIGHTS"
               :key="lh"
               type="button"
-              :class="join(e('line-item'), is('on', activeLineHeight === String(lh)))"
+              :class="
+                join(
+                  e('line-item'),
+                  is('on', activeLineHeight ? Number(activeLineHeight) === lh : lh === 1),
+                )
+              "
+              :title="`${lh} 倍行高`"
               @click="applyLineHeight(lh)"
             >
               {{ lh }}
-            </button>
-            <button
-              type="button"
-              :class="join(e('line-item'), is('on', !activeLineHeight))"
-              @click="applyLineHeight(null)"
-            >
-              默认
             </button>
           </div>
         </span>
@@ -1497,8 +1935,10 @@ defineExpose({
         aria-multiline="true"
         spellcheck="false"
         @input="onInput"
+        @change="onEditorChange"
         @paste="onPaste"
         @keydown="onKeydown"
+        @mousedown="onEditorMouseDown"
         @dragover="onDragOver"
         @drop="onDrop"
         @focus="onFocus"
@@ -1784,6 +2224,77 @@ defineExpose({
   box-shadow: 0 0 0 2px var(--cgx-color-primary-soft, transparent);
 }
 
+.cgx-rich-text-editor__color-custom {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--cgx-color-border);
+}
+
+.cgx-rich-text-editor__color-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 6px;
+  font-family: var(--cgx-font-body);
+  font-size: var(--cgx-font-size-xs);
+  color: var(--cgx-color-text-2);
+  background: var(--cgx-color-surface-2);
+  border: 1px solid var(--cgx-color-border);
+  border-radius: var(--cgx-radius-sm);
+  cursor: pointer;
+}
+
+.cgx-rich-text-editor__color-pick:hover {
+  color: var(--cgx-color-primary);
+  border-color: var(--cgx-color-primary);
+}
+
+.cgx-rich-text-editor__color-native {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.cgx-rich-text-editor__color-hex {
+  width: 66px;
+  height: 24px;
+  padding: 0 6px;
+  font-family: var(--cgx-font-mono, ui-monospace, monospace);
+  font-size: var(--cgx-font-size-xs);
+  color: var(--cgx-color-text);
+  background: var(--cgx-color-surface);
+  border: 1px solid var(--cgx-color-border);
+  border-radius: var(--cgx-radius-sm);
+  outline: none;
+}
+
+.cgx-rich-text-editor__color-hex:focus {
+  border-color: var(--cgx-color-primary);
+}
+
+.cgx-rich-text-editor__color-apply {
+  height: 24px;
+  padding: 0 8px;
+  font-family: var(--cgx-font-body);
+  font-size: var(--cgx-font-size-xs);
+  color: var(--cgx-color-primary);
+  background: var(--cgx-color-surface-2);
+  border: 1px solid var(--cgx-color-border);
+  border-radius: var(--cgx-radius-sm);
+  cursor: pointer;
+}
+
+.cgx-rich-text-editor__color-apply:hover {
+  border-color: var(--cgx-color-primary);
+}
+
 .cgx-rich-text-editor__pop-reset {
   width: 100%;
   height: 24px;
@@ -1956,7 +2467,8 @@ defineExpose({
   padding: 10px 12px;
   font-family: var(--cgx-font-body);
   font-size: var(--cgx-rte-font);
-  line-height: 1.7;
+  /* 基准就是 1 倍行高：行高预设里的 1 与「默认」一致 */
+  line-height: 1;
   color: var(--cgx-color-text);
   outline: none;
   word-break: break-word;
@@ -1990,7 +2502,7 @@ defineExpose({
   left: 12px;
   font-family: var(--cgx-font-body);
   font-size: var(--cgx-font-size-md);
-  line-height: 1.7;
+  line-height: 1;
   color: var(--cgx-color-text-3);
   pointer-events: none;
   user-select: none;
@@ -2116,6 +2628,167 @@ defineExpose({
   margin: 8px 0;
 }
 
+/* ---------- 代码控件（行号 + 高亮 + 缩进） ---------- */
+
+.cgx-rich-text-editor__editor pre.cgx-rich-text-editor__code {
+  --cgx-rte-code-comment: var(--cgx-color-text-3);
+  --cgx-rte-code-string: #2f7d4f;
+  --cgx-rte-code-number: #1f6fb2;
+  --cgx-rte-code-keyword: #8a5bb5;
+  --cgx-rte-code-punct: var(--cgx-color-text-2);
+  --cgx-rte-code-tag: #9a3b2e;
+  --cgx-rte-code-attr: #1f6fb2;
+
+  margin: 8px 0;
+  padding: 0;
+  overflow: hidden;
+  font-size: calc(var(--cgx-rte-font) * 0.9);
+  line-height: 1.6;
+  white-space: normal;
+  word-break: normal;
+  background: var(--cgx-color-fill-1, var(--cgx-color-surface-2));
+  border: 1px solid var(--cgx-color-border);
+  border-radius: var(--cgx-radius-sm);
+}
+
+.cgx-rich-text-editor__code-src {
+  display: none;
+}
+
+.cgx-rich-text-editor__code-head {
+  display: flex;
+  align-items: center;
+  padding: 2px 6px;
+  font-family: var(--cgx-font-body);
+  font-size: var(--cgx-font-size-xs);
+  border-bottom: 1px solid var(--cgx-color-border);
+}
+
+.cgx-rich-text-editor__code-lang {
+  height: 20px;
+  padding: 0 2px;
+  font-family: var(--cgx-font-body);
+  font-size: var(--cgx-font-size-xs);
+  color: var(--cgx-color-text-3);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--cgx-radius-sm);
+  cursor: pointer;
+}
+
+.cgx-rich-text-editor__code-lang:hover {
+  color: var(--cgx-color-text);
+  border-color: var(--cgx-color-border);
+}
+
+.cgx-rich-text-editor__code-body {
+  display: flex;
+  align-items: stretch;
+}
+
+.cgx-rich-text-editor__code-gutter {
+  flex: none;
+  padding: 8px 0;
+  font-family: var(--cgx-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: inherit;
+  line-height: inherit;
+  color: var(--cgx-color-text-3);
+  text-align: right;
+  user-select: none;
+  opacity: 0.7;
+}
+
+.cgx-rich-text-editor__code-ln {
+  display: block;
+  min-width: 2.2em;
+  padding: 0 8px 0 6px;
+}
+
+.cgx-rich-text-editor__code-area {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.cgx-rich-text-editor__editor .cgx-rich-text-editor__code-hl,
+.cgx-rich-text-editor__editor .cgx-rich-text-editor__code-input {
+  margin: 0;
+  padding: 8px 10px 8px 0;
+  font-family: var(--cgx-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: inherit;
+  line-height: inherit;
+  white-space: pre;
+  word-break: normal;
+  tab-size: 2;
+  border: 0;
+}
+
+/* 高亮层在下（只看颜色），透明文字的 textarea 在上（负责光标与选区） */
+.cgx-rich-text-editor__editor .cgx-rich-text-editor__code-hl {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  overflow: hidden;
+  color: var(--cgx-color-text);
+  background: transparent;
+  pointer-events: none;
+}
+
+.cgx-rich-text-editor__editor .cgx-rich-text-editor__code-hl code {
+  display: block;
+  min-width: max-content;
+  padding: 0;
+  font: inherit;
+  background: transparent;
+}
+
+.cgx-rich-text-editor__editor .cgx-rich-text-editor__code-input {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  color: transparent;
+  caret-color: var(--cgx-color-text);
+  background: transparent;
+  resize: none;
+  outline: none;
+}
+
+.cgx-rich-text-editor__code-input::selection {
+  background: color-mix(in srgb, var(--cgx-color-primary) 28%, transparent);
+}
+
+.cgx-rich-text-editor__t-comment {
+  color: var(--cgx-rte-code-comment);
+}
+
+.cgx-rich-text-editor__t-string {
+  color: var(--cgx-rte-code-string);
+}
+
+.cgx-rich-text-editor__t-number {
+  color: var(--cgx-rte-code-number);
+}
+
+.cgx-rich-text-editor__t-keyword {
+  color: var(--cgx-rte-code-keyword);
+}
+
+.cgx-rich-text-editor__t-punct {
+  color: var(--cgx-rte-code-punct);
+}
+
+.cgx-rich-text-editor__t-tag {
+  color: var(--cgx-rte-code-tag);
+}
+
+.cgx-rich-text-editor__t-attr {
+  color: var(--cgx-rte-code-attr);
+}
+
 /* ---------- 表格 ---------- */
 
 .cgx-rich-text-editor__editor table {
@@ -2137,6 +2810,10 @@ defineExpose({
 
 .cgx-rich-text-editor__editor th {
   font-weight: 600;
+}
+
+/* 底色只给表头行：新加的行 / 列不会跟着带上背景 */
+.cgx-rich-text-editor__editor thead th {
   background: var(--cgx-color-surface-2);
 }
 

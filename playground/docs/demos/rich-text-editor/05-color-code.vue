@@ -1,8 +1,9 @@
-<!-- 字体颜色 / 行高 / 代码 -->
-<!-- 颜色和行高都是工具栏上的浮层：选中文字点色板改颜色（「恢复默认」清掉），行高作用在光标所在的段落。行内代码用不带框的尖括号按钮，代码块用带框的图标，代码块里回车是换行、不会拆成两段。 -->
+<!-- 字体颜色 / 行高 / 代码块 -->
+<!-- 颜色浮层：12 色色板 + 自选（原生取色器或直接输入 hex，支持 #abc / #aabbcc）；行高以 1 倍为基准（默认就是 1 倍）；代码块是有行号、语法高亮、Tab / Shift+Tab 缩进、Enter 自动缩进的代码控件，导出成 <pre data-lang><code>…</code></pre>。 -->
 <template>
   <div style="max-width: 640px">
     <CgxRichTextEditor v-model="html" placeholder="试试颜色、行高和代码" />
+    <pre :style="outStyle">{{ html }}</pre>
   </div>
 </template>
 
@@ -10,8 +11,11 @@
 import { ref } from 'vue'
 
 const html = ref(
-  '<p style="line-height: 2">那句<span style="color: #e03131">「晚点再说」</span>，后来真的没有再说。</p>' +
+  '<p style="line-height: 1.5">那句<span style="color: #e03131">「晚点再说」</span>，后来真的没有再说。</p>' +
     '<p>执行 <code>npm run build</code> 打包，日志里会打出组件数量。</p>' +
-    '<pre>const list = [1, 2, 3]\nconsole.log(list.length)</pre>',
+    '<pre data-lang="js"><code>const list = [1, 2, 3]\nconsole.log(list.length)</code></pre>',
 )
+
+const outStyle =
+  'margin-top: 10px; padding: 8px 10px; font-size: 12px; line-height: 1.6; white-space: pre-wrap; word-break: break-all; color: var(--cgx-color-text-3); border: 1px solid var(--cgx-color-border); border-radius: 8px'
 </script>

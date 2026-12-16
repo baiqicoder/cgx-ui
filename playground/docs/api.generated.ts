@@ -8169,6 +8169,7 @@ export const API: Record<string, ComponentApi> = {
       "insertImage",
       "insertMedia",
       "insertTable",
+      "insertCodeBlock",
       "pickMedia",
       "setColor",
       "setLineHeight"
