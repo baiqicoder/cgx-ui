@@ -1,5 +1,5 @@
 <!-- 字体颜色 / 行高 / 代码块 -->
-<!-- 颜色浮层：12 色色板 + 自选（原生取色器或直接输入 hex，支持 #abc / #aabbcc）；行高以 1 倍为基准（默认就是 1 倍）；代码块是有行号、语法高亮、Tab / Shift+Tab 缩进、Enter 自动缩进的代码控件，导出成 <pre data-lang><code>…</code></pre>。 -->
+<!-- 颜色浮层：12 色色板 + 「自定义颜色」→ 自绘 HSV 面板（SV 方块 + 色相滑条 + hex 输入，与 CgxColorPicker 同款）；行高以 1 倍为基准（默认就是 1 倍）；代码块是有行号、语法高亮、Tab / Shift+Tab 缩进、Enter 自动缩进的代码控件，头部右侧有语言选择 / 复制代码 / 删除代码块，导出成 <pre data-lang><code>…</code></pre>。 -->
 <template>
   <div style="max-width: 640px">
     <CgxRichTextEditor v-model="html" placeholder="试试颜色、行高和代码" />

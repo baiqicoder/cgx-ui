@@ -14,6 +14,13 @@ export const CODE_ATTR = 'data-rte-code'
 /** 生成出来的装饰节点（行号 / 高亮层）打这个标记，字数统计与选区逻辑会跳过 */
 export const IGNORE_ATTR = 'data-rte-ignore'
 
+/** 头部两个图标按钮的 svg（类名要带 BEM 前缀，所以做成工厂函数） */
+const iconCopy = (p: string) =>
+  `<svg class="${p}__code-ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 5.5A1.5 1.5 0 0 0 13.5 4h-8A1.5 1.5 0 0 0 4 5.5v8A1.5 1.5 0 0 0 5.5 15"/></svg>`
+const iconCheck = (p: string) =>
+  `<svg class="${p}__code-ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 13 4 4 10-10"/></svg>`
+const ICON_TRASH = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 12.5h9L17.5 7"/></svg>`
+
 const escapeHtml = (s: string) =>
   s.replace(/[&<>"']/g, (c) =>
     c === '&' ? '&amp;' : c === '<' ? '&lt;' : c === '>' ? '&gt;' : c === '"' ? '&quot;' : '&#39;',
@@ -150,6 +157,80 @@ export const createCodeWidget = (prefix: string, code = '', lang?: string): HTML
   }
   select.value = language
   head.appendChild(select)
+
+  const actBtn = (cls: string, title: string, svg: string) => {
+    const btn = document.createElement('button')
+    btn.type = 'button'
+    btn.className = `${prefix}__code-act ${prefix}__code-act--${cls}`
+    btn.title = title
+    btn.setAttribute('aria-label', title)
+    btn.innerHTML = svg
+    head.appendChild(btn)
+    return btn
+  }
+
+  // 复制代码
+  const copyBtn = actBtn('copy', '复制代码', iconCopy(prefix) + iconCheck(prefix))
+  copyBtn.addEventListener('click', (event) => {
+    event.preventDefault()
+    const text = codeOf(pre)
+    // 反馈先给（clipboard 在部分宿主里会一直 pending，不能等它）
+    const flash = () => {
+      copyBtn.setAttribute('data-copied', '1')
+      copyBtn.title = '已复制'
+      setTimeout(() => {
+        copyBtn.removeAttribute('data-copied')
+        copyBtn.title = '复制代码'
+      }, 1200)
+    }
+    const fallback = () => {
+      const ta = document.createElement('textarea')
+      ta.value = text
+      ta.style.position = 'fixed'
+      ta.style.opacity = '0'
+      document.body.appendChild(ta)
+      ta.select()
+      try {
+        document.execCommand('copy')
+      } catch {
+        // 复制不了就算了，不报错
+      }
+      ta.remove()
+      flash()
+    }
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text).catch(fallback)
+    } else {
+      fallback()
+    }
+    flash()
+  })
+
+  // 删除整个代码块（自己拔掉节点后通知编辑器重新同步）
+  const removeBtn = actBtn('remove', '删除代码块', ICON_TRASH)
+  removeBtn.addEventListener('click', (event) => {
+    event.preventDefault()
+    const host = pre.parentElement
+    const prev = pre.previousElementSibling
+    const next = pre.nextElementSibling
+    pre.remove()
+    host?.focus?.()
+    const sel = window.getSelection()
+    const anchor = prev ?? next
+    if (anchor && sel) {
+      const range = document.createRange()
+      if (prev) {
+        range.selectNodeContents(prev)
+        range.collapse(false)
+      } else {
+        range.setStart(anchor, 0)
+        range.collapse(true)
+      }
+      sel.removeAllRanges()
+      sel.addRange(range)
+    }
+    host?.dispatchEvent(new Event('input', { bubbles: true }))
+  })
 
   const body = document.createElement('div')
   body.className = `${prefix}__code-body`

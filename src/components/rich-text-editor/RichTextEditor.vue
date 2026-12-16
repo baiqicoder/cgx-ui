@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
 import { useMergedDisabled, useMergedSize } from '../config-provider/context'
 import { addUnit } from '../../utils'
+import { hexToHsv, hsvToHex, isLightColor } from '../color-picker/color-utils'
 import { DEFAULT_TOOLS, TOOL_DEFS } from './types'
 import type { RichTextMediaKind, RichTextTool } from './types'
 import {
@@ -97,8 +98,8 @@ type RichTextPopover = 'table' | 'color' | 'line-height'
 const pop = ref<RichTextPopover | ''>('')
 const TABLE_GRID = 6
 const tableHover = ref<{ rows: number; cols: number } | null>(null)
-/** 选择器靠右超出容器时改成右对齐，避免被 overflow: hidden 裁掉 */
-const popAlignRight = ref(false)
+/** 浮层用 fixed 定位（root 有 overflow: hidden，绝对定位会被裁掉） */
+const popStyle = ref<Record<string, string>>({})
 const gridCells = Array.from({ length: TABLE_GRID * TABLE_GRID }, (_, i) => ({
   index: i,
   rows: Math.floor(i / TABLE_GRID) + 1,
@@ -107,9 +108,15 @@ const gridCells = Array.from({ length: TABLE_GRID * TABLE_GRID }, (_, i) => ({
 /** 光标处实际的字体颜色 / 行高（激活态与色带用） */
 const activeColor = ref('')
 const activeLineHeight = ref('')
-/** 自选颜色：原生取色器当前值 + 手输的 hex */
-const customColor = ref('#e03131')
-const customHex = ref('')
+/** 颜色浮层：预设色板 / 自选取色两屏 */
+const colorView = ref<'preset' | 'custom'>('preset')
+/** 自选取色：HSV（色相 0-360，饱和 / 明度 0-1） */
+const pickHue = ref(0)
+const pickSat = ref(0.78)
+const pickVal = ref(0.88)
+const customHex = ref('#e03131')
+/** 正在拖的 SV 面板（window 上监听的 move / up 靠它算坐标） */
+let svEl: HTMLElement | null = null
 /** 表格浮动操作条：贴在当前表格右上角 */
 const tableActions = ref({ visible: false, top: 0, left: 0 })
 
@@ -600,18 +607,29 @@ const styleTextNode = (node: Text, prop: string, value: string) => {
   span.appendChild(node)
 }
 
-const applyColor = (color: string) => {
+const applyColor = (color: string, keepOpen = false) => {
   const el = editorRef.value
   if (!el || !editable.value) return
   // 点浮层里的取色器 / hex 输入框时选区会丢，得先把打开浮层时记下的选区找回来
   const range = popSelection()
   if (!range) return
   const sel = window.getSelection()
-  pop.value = ''
+  if (!keepOpen) pop.value = ''
 
   if (range.collapsed) {
     if (!color) return
     // 没有选区：插一个零宽占位，后面的输入就直接带上颜色
+    // 已经在占位里（拖取色器连续上色）就只改颜色，别叠一层 span
+    const holder =
+      range.startContainer.nodeType === 1
+        ? (range.startContainer as HTMLElement)
+        : range.startContainer.parentElement
+    if (holder?.tagName === 'SPAN' && holder.textContent === '\u200b') {
+      holder.style.color = color
+      sync()
+      refreshActive()
+      return
+    }
     const span = document.createElement('span')
     span.style.color = color
     span.textContent = '\u200b'
@@ -656,20 +674,88 @@ const normalizeHex = (input: string): string => {
   return ''
 }
 
-/** 原生取色器选完就上色 */
-const onNativeColor = (event: Event) => {
-  const value = (event.target as HTMLInputElement).value
-  customColor.value = value
-  customHex.value = value
-  applyColor(value)
+/** 任意颜色写法 → #rrggbb（走浏览器计算，rgb() / hsl() / 预设色都能转） */
+const toHex = (color: string): string => {
+  const m = normalizeColor(color).match(/(\d+),\s*(\d+),\s*(\d+)/)
+  if (!m) return ''
+  return `#${[m[1], m[2], m[3]].map((n) => Number(n).toString(16).padStart(2, '0')).join('')}`
 }
 
-/** hex 输入框 / 「应用」按钮 */
-const applyCustomColor = () => {
-  const hex = normalizeHex(customHex.value) || normalizeHex(customColor.value)
-  if (!hex) return
-  customColor.value = hex
+/** 取色面板当前颜色（色值换算直接用 ColorPicker 那套工具） */
+const pickHex = computed(() => hsvToHex({ h: pickHue.value, s: pickSat.value, v: pickVal.value }))
+/** SV 面板底色：白→透明（饱和度）+ 黑→透明（明度），底下的纯色相跟着色相走 */
+const svStyle = computed(() => ({
+  background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, ${hsvToHex(
+    { h: pickHue.value, s: 1, v: 1 },
+  )})`,
+}))
+const svKnobStyle = computed(() => ({
+  left: `${pickSat.value * 100}%`,
+  top: `${(1 - pickVal.value) * 100}%`,
+  background: pickHex.value,
+  borderColor: isLightColor(pickHex.value) ? 'rgba(0, 0, 0, 0.45)' : 'rgba(255, 255, 255, 0.85)',
+}))
+
+/** 用某个颜色把取色面板同步过去（打开浮层 / hex 输入 / 选预设都会用到） */
+const syncPickerFrom = (color: string) => {
+  const hex = normalizeHex(color) || toHex(color)
+  const hsv = hexToHsv(hex)
+  if (!hsv) return
+  pickHue.value = hsv.h
+  pickSat.value = hsv.s
+  pickVal.value = hsv.v
   customHex.value = hex
+}
+
+/** hex 输入框里打字时同步取色面板（不回写输入框，免得打断输入） */
+const onHexInput = () => {
+  const hsv = hexToHsv(normalizeHex(customHex.value))
+  if (!hsv) return
+  pickHue.value = hsv.h
+  pickSat.value = hsv.s
+  pickVal.value = hsv.v
+}
+
+/** 色相滑条（原生 range，和 CgxColorPicker 一致） */
+const onHueInput = (event: Event) => {
+  pickHue.value = Number((event.target as HTMLInputElement).value)
+  customHex.value = pickHex.value
+}
+
+/* SV 面板：按下就跟着指针改饱和度 / 明度，松手上色（浮层不关，方便接着微调） */
+const pickAtSv = (box: HTMLElement | null, event: PointerEvent) => {
+  if (!box) return
+  const rect = box.getBoundingClientRect()
+  const ratio = (v: number, total: number) => (total ? Math.min(1, Math.max(0, v / total)) : 0)
+  pickSat.value = ratio(event.clientX - rect.left, rect.width)
+  pickVal.value = 1 - ratio(event.clientY - rect.top, rect.height)
+  customHex.value = pickHex.value
+}
+
+const onSvMove = (event: PointerEvent) => pickAtSv(svEl, event)
+
+const onSvUp = () => {
+  window.removeEventListener('pointermove', onSvMove)
+  window.removeEventListener('pointerup', onSvUp)
+  svEl = null
+  applyColor(pickHex.value, true)
+}
+
+const onSvDown = (event: PointerEvent) => {
+  if (event.pointerType === 'mouse' && event.button !== 0) return
+  event.preventDefault()
+  event.stopPropagation()
+  svEl = event.currentTarget as HTMLElement | null
+  pickAtSv(svEl, event)
+  window.addEventListener('pointermove', onSvMove)
+  window.addEventListener('pointerup', onSvUp)
+}
+
+/** hex 输入框回车 / 「应用」按钮 */
+const applyCustomColor = () => {
+  const hex = normalizeHex(customHex.value) || pickHex.value
+  if (!hex) return
+  syncPickerFrom(hex)
   applyColor(hex)
 }
 
@@ -1350,6 +1436,12 @@ const updateTableActions = () => {
   tableActions.value = { visible: true, top, left }
 }
 
+/** 窗口缩放 / 任意容器滚动：表格操作条与工具栏浮层都要重新摆位 */
+const onViewportChange = () => {
+  updateTableActions()
+  if (pop.value) placePop()
+}
+
 const tableOp = (op: TableOp) => {
   if (!editable.value) return
   const cell = currentCell()
@@ -1431,24 +1523,44 @@ const openTablePicker = () => {
   togglePop('table')
 }
 
-/** 打开工具栏浮层；靠右超出容器时自动改成右对齐，避免被 overflow: hidden 裁掉 */
+/** 把浮层定位到触发按钮下方（不够放就翻到上方，并夹在视口内） */
+const placePop = () => {
+  const root = rootRef.value
+  const el = root?.querySelector('[data-rte-pop]') as HTMLElement | null
+  const anchor = el?.parentElement?.getBoundingClientRect()
+  if (!el || !anchor) return
+  const rect = el.getBoundingClientRect()
+  const gap = 4
+  const pad = 8
+  let left = anchor.left
+  if (left + rect.width > window.innerWidth - pad) left = Math.max(pad, anchor.right - rect.width)
+  let top = anchor.bottom + gap
+  if (top + rect.height > window.innerHeight - pad) {
+    const above = anchor.top - gap - rect.height
+    top = above >= pad ? above : Math.max(pad, window.innerHeight - pad - rect.height)
+  }
+  popStyle.value = { position: 'fixed', top: `${Math.round(top)}px`, left: `${Math.round(left)}px` }
+}
+
+/** 打开工具栏浮层 */
 const togglePop = (key: RichTextPopover) => {
   if (pop.value === key) {
     pop.value = ''
     return
   }
   pop.value = key
-  popAlignRight.value = false
+  if (key === 'color') {
+    // 每次打开都回到预设色板，取色面板按光标处实际颜色初始化
+    colorView.value = 'preset'
+    if (activeColor.value) syncPickerFrom(activeColor.value)
+  }
   popRange = currentRange()?.cloneRange() ?? null
-  nextTick(() => {
-    const root = rootRef.value
-    const el = root?.querySelector('[data-rte-pop]') as HTMLElement | null
-    if (!root || !el) return
-    if (el.getBoundingClientRect().right > root.getBoundingClientRect().right - 2) {
-      popAlignRight.value = true
-    }
-  })
 }
+
+/** 浮层内容尺寸变了（预设 ↔ 自选）或窗口滚动时重新摆位 */
+watch([pop, colorView], () => {
+  if (pop.value) nextTick(placePop)
+})
 
 /* ---------------- 工具栏点击 ---------------- */
 
@@ -1735,13 +1847,15 @@ onMounted(() => {
   setHtml(props.modelValue ?? '')
   document.addEventListener('selectionchange', onSelectionChange)
   document.addEventListener('mousedown', onDocMouseDown)
-  window.addEventListener('resize', updateTableActions)
+  window.addEventListener('resize', onViewportChange)
+  window.addEventListener('scroll', onViewportChange, true)
 })
 
 onBeforeUnmount(() => {
   document.removeEventListener('selectionchange', onSelectionChange)
   document.removeEventListener('mousedown', onDocMouseDown)
-  window.removeEventListener('resize', updateTableActions)
+  window.removeEventListener('resize', onViewportChange)
+  window.removeEventListener('scroll', onViewportChange, true)
 })
 
 defineExpose({
@@ -1803,7 +1917,8 @@ defineExpose({
 
           <div
             v-if="tool === 'table' && pop === 'table'"
-            :class="join(e('popover'), e('table-picker'), is('align-right', popAlignRight))"
+            :class="join(e('popover'), e('table-picker'))"
+            :style="popStyle"
             data-rte-pop="table"
             @mousedown.prevent
           >
@@ -1830,52 +1945,107 @@ defineExpose({
 
           <div
             v-if="tool === 'color' && pop === 'color'"
-            :class="join(e('popover'), e('color-pop'), is('align-right', popAlignRight))"
+            :class="join(e('popover'), e('color-pop'))"
+            :style="popStyle"
             data-rte-pop="color"
             @mousedown.prevent
           >
-            <div :class="e('color-grid')">
-              <button
-                v-for="c in COLORS"
-                :key="c"
-                type="button"
-                :class="join(e('color-cell'), is('on', normalizeColor(activeColor) === normalizeColor(c)))"
-                :style="{ background: c }"
-                :title="c"
-                :aria-label="c"
-                @click="applyColor(c)"
-              />
-            </div>
-            <!-- 自选颜色：原生取色器 + hex 输入（@mousedown.stop 才能把焦点给到输入框） -->
-            <div :class="e('color-custom')" @mousedown.stop>
-              <label :class="e('color-pick')" title="自选颜色">
-                <input
-                  type="color"
-                  :class="e('color-native')"
-                  :value="customColor"
-                  aria-label="自选颜色"
-                  @change="onNativeColor"
+            <!-- 预设色板 -->
+            <template v-if="colorView === 'preset'">
+              <div :class="e('color-grid')">
+                <button
+                  v-for="c in COLORS"
+                  :key="c"
+                  type="button"
+                  :class="join(e('color-cell'), is('on', normalizeColor(activeColor) === normalizeColor(c)))"
+                  :style="{ background: c }"
+                  :title="c"
+                  :aria-label="c"
+                  @click="applyColor(c)"
                 />
-                <span>自选</span>
-              </label>
+              </div>
+              <button type="button" :class="e('color-more')" @click="colorView = 'custom'">
+                <span :class="e('color-more-chip')" aria-hidden="true" />
+                <span :class="e('color-more-text')">自定义颜色</span>
+                <svg :class="e('color-more-arrow')" viewBox="0 0 16 16" aria-hidden="true">
+                  <path
+                    d="M6.2 3.6 10.6 8l-4.4 4.4"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+            </template>
+
+            <!-- 自选取色面板：SV 方块 + 色相条 + hex（@mousedown.stop 才能把焦点给到输入框） -->
+            <div v-else :class="e('picker')" @mousedown.stop>
+              <div :class="e('picker-head')">
+                <button
+                  type="button"
+                  :class="e('picker-back')"
+                  title="返回预设色板"
+                  aria-label="返回预设色板"
+                  @click="colorView = 'preset'"
+                >
+                  <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <path
+                      d="M9.8 3.6 5.4 8l4.4 4.4"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                </button>
+                <span :class="e('picker-title')">自定义颜色</span>
+                <span :class="e('picker-preview')" :style="{ background: pickHex }" aria-hidden="true" />
+              </div>
+              <div
+                :class="e('picker-sv')"
+                :style="svStyle"
+                role="slider"
+                aria-label="饱和度与明度"
+                @pointerdown="onSvDown"
+              >
+                <span :class="e('picker-knob')" :style="svKnobStyle" />
+              </div>
               <input
-                v-model="customHex"
-                :class="e('color-hex')"
-                type="text"
-                placeholder="#e03131"
-                maxlength="7"
-                spellcheck="false"
-                aria-label="颜色值"
-                @keydown.enter.prevent="applyCustomColor"
+                type="range"
+                min="0"
+                max="359"
+                step="1"
+                :value="Math.round(pickHue)"
+                :class="e('picker-hue')"
+                aria-label="色相"
+                @input="onHueInput"
               />
-              <button type="button" :class="e('color-apply')" @click="applyCustomColor">应用</button>
+              <div :class="e('picker-row')">
+                <input
+                  v-model="customHex"
+                  :class="e('color-hex')"
+                  type="text"
+                  placeholder="#e03131"
+                  maxlength="7"
+                  spellcheck="false"
+                  aria-label="颜色值"
+                  @input="onHexInput"
+                  @keydown.enter.prevent="applyCustomColor"
+                />
+                <button type="button" :class="e('color-apply')" @click="applyCustomColor">应用</button>
+              </div>
             </div>
+
             <button type="button" :class="e('pop-reset')" @click="applyColor('')">恢复默认</button>
           </div>
 
           <div
             v-if="tool === 'line-height' && pop === 'line-height'"
-            :class="join(e('popover'), e('line-pop'), is('align-right', popAlignRight))"
+            :class="join(e('popover'), e('line-pop'))"
+            :style="popStyle"
             data-rte-pop="line-height"
             @mousedown.prevent
           >
@@ -2135,21 +2305,19 @@ defineExpose({
 
 /* ---------- 浮层（表格选择器 / 颜色 / 行高） ---------- */
 
+/* 位置由 placePop() 以内联 fixed 坐标算出来（这里只是默认值） */
 .cgx-rich-text-editor__popover {
-  position: absolute;
-  top: calc(100% + 4px);
+  position: fixed;
+  top: 0;
   left: 0;
   z-index: 10;
+  max-height: calc(100vh - 16px);
   padding: 6px;
+  overflow-y: auto;
   background: var(--cgx-color-surface);
   border: 1px solid var(--cgx-color-border);
   border-radius: var(--cgx-radius-md);
   box-shadow: 0 6px 18px rgb(0 0 0 / 0.12);
-}
-
-.cgx-rich-text-editor__popover.cgx-is-align-right {
-  right: 0;
-  left: auto;
 }
 
 .cgx-rich-text-editor__table-picker-title {
@@ -2195,18 +2363,17 @@ defineExpose({
 }
 
 .cgx-rich-text-editor__color-pop {
-  width: max-content;
+  width: 204px;
 }
 
 .cgx-rich-text-editor__color-grid {
   display: grid;
-  grid-template-columns: repeat(6, 18px);
-  gap: 4px;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px;
 }
 
 .cgx-rich-text-editor__color-cell {
-  width: 18px;
-  height: 18px;
+  height: 22px;
   padding: 0;
   border: 1px solid var(--cgx-color-border);
   border-radius: var(--cgx-radius-sm);
@@ -2224,20 +2391,14 @@ defineExpose({
   box-shadow: 0 0 0 2px var(--cgx-color-primary-soft, transparent);
 }
 
-.cgx-rich-text-editor__color-custom {
+/* 自定义颜色入口（预设屏底部一行） */
+.cgx-rich-text-editor__color-more {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
+  width: 100%;
+  height: 26px;
   margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px solid var(--cgx-color-border);
-}
-
-.cgx-rich-text-editor__color-pick {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 24px;
   padding: 0 6px;
   font-family: var(--cgx-font-body);
   font-size: var(--cgx-font-size-xs);
@@ -2246,25 +2407,172 @@ defineExpose({
   border: 1px solid var(--cgx-color-border);
   border-radius: var(--cgx-radius-sm);
   cursor: pointer;
+  transition: color var(--cgx-duration-fast) var(--cgx-ease),
+    border-color var(--cgx-duration-fast) var(--cgx-ease);
 }
 
-.cgx-rich-text-editor__color-pick:hover {
+.cgx-rich-text-editor__color-more:hover {
   color: var(--cgx-color-primary);
   border-color: var(--cgx-color-primary);
 }
 
-.cgx-rich-text-editor__color-native {
-  width: 16px;
-  height: 16px;
+.cgx-rich-text-editor__color-more-chip {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--cgx-color-border);
+  border-radius: 3px;
+  /* 彩虹渐变：表示“可以自选任意颜色” */
+  background-image: linear-gradient(
+    135deg,
+    #f00,
+    #ff0 30%,
+    #0f0 55%,
+    #0ff 70%,
+    #00f 85%,
+    #f0f
+  );
+}
+
+.cgx-rich-text-editor__color-more-text {
+  flex: 1;
+  text-align: left;
+}
+
+.cgx-rich-text-editor__color-more-arrow {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  opacity: 0.6;
+}
+
+/* ---------- 自选取色面板 ---------- */
+
+.cgx-rich-text-editor__picker {
+  width: 100%;
+}
+
+.cgx-rich-text-editor__picker-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  margin-bottom: 6px;
+}
+
+.cgx-rich-text-editor__picker-back {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
   padding: 0;
+  color: var(--cgx-color-text-2);
   background: transparent;
   border: 0;
+  border-radius: var(--cgx-radius-sm);
+  cursor: pointer;
+  transition: color var(--cgx-duration-fast) var(--cgx-ease),
+    background-color var(--cgx-duration-fast) var(--cgx-ease);
+}
+
+.cgx-rich-text-editor__picker-back:hover {
+  color: var(--cgx-color-primary);
+  background: var(--cgx-color-surface-2);
+}
+
+.cgx-rich-text-editor__picker-back svg {
+  width: 14px;
+  height: 14px;
+}
+
+.cgx-rich-text-editor__picker-title {
+  flex: 1;
+  font-family: var(--cgx-font-body);
+  font-size: var(--cgx-font-size-xs);
+  color: var(--cgx-color-text-2);
+}
+
+.cgx-rich-text-editor__picker-preview {
+  flex: none;
+  width: 20px;
+  height: 14px;
+  border: 1px solid var(--cgx-color-border);
+  border-radius: 3px;
+}
+
+/* 饱和度（横）/ 明度（纵）面板：渐变底色由内联 svStyle 给（与 CgxColorPicker 一致） */
+.cgx-rich-text-editor__picker-sv {
+  position: relative;
+  height: 96px;
+  border-radius: var(--cgx-radius-sm);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+/* 色相滑条：原生 range，样式对齐 CgxColorPicker */
+.cgx-rich-text-editor__picker-hue {
+  width: 100%;
+  height: 10px;
+  margin: 10px 0 0;
+  padding: 0;
+  appearance: none;
+  background: linear-gradient(
+    to right,
+    #f00 0%,
+    #ff0 17%,
+    #0f0 33%,
+    #0ff 50%,
+    #00f 67%,
+    #f0f 83%,
+    #f00 100%
+  );
+  border-radius: var(--cgx-radius-full);
+  outline: none;
   cursor: pointer;
 }
 
+.cgx-rich-text-editor__picker-hue::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  background: var(--cgx-color-surface);
+  border: 2px solid var(--cgx-color-text-2);
+  border-radius: 50%;
+  box-shadow: var(--cgx-shadow-xs);
+}
+
+.cgx-rich-text-editor__picker-hue::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  background: var(--cgx-color-surface);
+  border: 2px solid var(--cgx-color-text-2);
+  border-radius: 50%;
+}
+
+.cgx-rich-text-editor__picker-knob {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.25), 0 1px 3px rgb(0 0 0 / 0.3);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.cgx-rich-text-editor__picker-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+}
+
 .cgx-rich-text-editor__color-hex {
-  width: 66px;
-  height: 24px;
+  flex: 1;
+  min-width: 0;
+  height: 26px;
   padding: 0 6px;
   font-family: var(--cgx-font-mono, ui-monospace, monospace);
   font-size: var(--cgx-font-size-xs);
@@ -2280,7 +2588,8 @@ defineExpose({
 }
 
 .cgx-rich-text-editor__color-apply {
-  height: 24px;
+  flex: none;
+  height: 26px;
   padding: 0 8px;
   font-family: var(--cgx-font-body);
   font-size: var(--cgx-font-size-xs);
@@ -2658,6 +2967,8 @@ defineExpose({
 .cgx-rich-text-editor__code-head {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
   padding: 2px 6px;
   font-family: var(--cgx-font-body);
   font-size: var(--cgx-font-size-xs);
@@ -2665,6 +2976,8 @@ defineExpose({
 }
 
 .cgx-rich-text-editor__code-lang {
+  min-width: 0;
+  max-width: 100%;
   height: 20px;
   padding: 0 2px;
   font-family: var(--cgx-font-body);
@@ -2679,6 +2992,54 @@ defineExpose({
 .cgx-rich-text-editor__code-lang:hover {
   color: var(--cgx-color-text);
   border-color: var(--cgx-color-border);
+}
+
+/* 头部右侧的复制 / 删除图标按钮 */
+.cgx-rich-text-editor__code-act {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 20px;
+  padding: 0;
+  color: var(--cgx-color-text-3);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--cgx-radius-sm);
+  cursor: pointer;
+  transition: color var(--cgx-duration-fast) var(--cgx-ease),
+    background-color var(--cgx-duration-fast) var(--cgx-ease),
+    border-color var(--cgx-duration-fast) var(--cgx-ease);
+}
+
+.cgx-rich-text-editor__code-act:hover {
+  color: var(--cgx-color-text);
+  background: var(--cgx-color-surface-2);
+  border-color: var(--cgx-color-border);
+}
+
+.cgx-rich-text-editor__code-act svg {
+  width: 13px;
+  height: 13px;
+}
+
+.cgx-rich-text-editor__code-ico-check {
+  display: none;
+}
+
+.cgx-rich-text-editor__code-act[data-copied] .cgx-rich-text-editor__code-ico-copy {
+  display: none;
+}
+
+.cgx-rich-text-editor__code-act[data-copied] .cgx-rich-text-editor__code-ico-check {
+  display: block;
+  color: var(--cgx-color-success, #2f9e44);
+}
+
+.cgx-rich-text-editor__code-act--remove:hover {
+  color: var(--cgx-color-danger, #e03131);
+  border-color: color-mix(in srgb, var(--cgx-color-danger, #e03131) 45%, var(--cgx-color-border));
 }
 
 .cgx-rich-text-editor__code-body {
