@@ -18,6 +18,11 @@ on:
       - 'v*'
   # 允许在 Actions 页面手动跑一次（版本取自 package.json，见「检查 tag 与版本」步骤）
   workflow_dispatch:
+    inputs:
+      unpublish:
+        description: '只删除 npm 上的某个版本（例如 0.0.0-stage）；留空 = 正常发布'
+        required: false
+        default: ''
 
 permissions:
   # gh release create 需要写权限
@@ -29,8 +34,31 @@ env:
   NODE_VERSION: '22'
 
 jobs:
+  # 手动触发时如果填了 unpublish，就只删 npm 上那个版本，不构建也不发布
+  unpublish:
+    name: 删除 npm 版本
+    if: github.event_name == 'workflow_dispatch' && inputs.unpublish != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: 删除 npm 上的指定版本
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          VERSION: ${{ inputs.unpublish }}
+        run: |
+          set -euo pipefail
+          TOKEN="$(printf '%s' "${NPM_TOKEN:-}" | tr -d '[:space:]' | sed -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//")"
+          echo "//registry.npmjs.org/:_authToken=${TOKEN}" > "$HOME/.npmrc"
+          echo "npm whoami => $(npm whoami 2>&1 || echo '失败：token 无效或没有权限')"
+          echo "要删除的版本：cgx-ui@${VERSION}"
+          npm unpublish "cgx-ui@${VERSION}" --force
+          echo "已删除 cgx-ui@${VERSION}"
+
   release:
     name: 打包发布
+    # 手动触发时若填了 unpublish，只删版本、不发布
+    if: github.event_name != 'workflow_dispatch' || inputs.unpublish == ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
 

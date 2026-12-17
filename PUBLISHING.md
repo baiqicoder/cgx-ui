@@ -118,6 +118,47 @@ npm stage approve <stage-id>            # 批准（会要 2FA）
 
 > 批过一次之后，建议把凭据换成方式 B（Trusted Publishing / OIDC），就不用再跟 token 和 2FA 绕过斗了。
 
+### 占位版本 `0.0.0-stage` 怎么删
+
+`0.0.0-stage` 是 staged 发布时 npm 自动放的占位版本，批准后**不会**自动消失，但不影响正常安装
+（`latest` 已指向正式版本）。想清掉它，在本地登录后执行：
+
+```powershell
+npm login
+npm unpublish cgx-ui@0.0.0-stage --force
+```
+
+也可以让工作流来删（不用本地登录）：GitHub → Actions → Release → **Run workflow**，
+在 `unpublish` 输入框填 `0.0.0-stage` 即可（见「六、手动触发一次发布」）。
+
+### 中文 commit message 变成乱码（`å…` / `潞贸脫脙`）
+
+Windows 上 PowerShell 5.1 的 `[Console]::OutputEncoding` 是 GBK（gb2312），
+`git commit -m "中文…"` 这种**把中文写在命令行参数里**的提交会被按 GBK 字节写进 git 对象，
+GitHub 上就显示成 `ci(release): publish å…` 这种乱码。
+
+避免方式（任选其一）：
+
+```powershell
+# 1) 把 message 写成 UTF-8 文件，用 -F 读（最稳）
+#    用编辑器/工具把 msg.txt 存为 UTF-8
+git commit -F msg.txt
+
+# 2) 把 PowerShell 的输出编码切成 UTF-8 再提交
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+git commit -m "ci(release): 中文说明"
+
+# 3) 用 pwsh 7（默认 UTF-8）
+```
+
+已经推上 GitHub 的乱码提交，可以用 `git commit --amend -F msg.txt` / `git rebase` 重写后再强推：
+
+```powershell
+git push github main --force-with-lease
+git tag -f v0.1.0 <新 HEAD>
+git push github v0.1.0 --force
+```
+
 ## 五、注意事项
 
 - `--provenance` 要求**仓库和包都是 public**；若仓库是私有的，把 `release.yml` 里该参数删掉。
