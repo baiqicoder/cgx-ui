@@ -12,7 +12,11 @@
 ### 方式 A：NPM_TOKEN（首次发布必须用这个）
 
 1. 登录 <https://www.npmjs.com> → 头像 → **Access Tokens** → **Generate New Token**
-   - 选 **Automation**（CI 用，绕过 2FA）；或选 **Granular Token**，包选 `cgx-ui`、权限给 Read and write。
+   - 选 **Classic → Automation**（CI 用，天然绕过 2FA，最省事）；或
+   - 选 **Granular Token**，以下三项必须都满足，否则会失败：
+     - Packages and scopes：**All packages**（首次发布时 `cgx-ui` 还不存在，选不了 Only select packages）
+     - Permissions：**Read and write**
+     - **勾选 Bypass two-factor authentication**（不勾 → publish 报 `EOTP`）
 2. GitHub 仓库 → **Settings → Secrets and variables → Actions → New repository secret**
    - Name：`NPM_TOKEN`
    - Secret：粘贴上一步生成的 token
@@ -80,7 +84,11 @@ npm view cgx-ui dist.tarball
 
 ### 报 `EOTP` / `requires a one-time password`
 
-Granular Token 没勾 **Bypass two-factor authentication**，重新建一个并勾上，或直接改用 Classic **Automation** token。
+Granular Token 没勾 **Bypass two-factor authentication**。此时 `npm whoami` 是**成功**的（token 有效），
+只有真正 publish 那一刻才会要 OTP —— 因为 token 有读权限、但没有免 2FA 的写权限。
+
+修法：npmjs → Access Tokens → 该 token → 编辑并勾上 **Bypass two-factor authentication**；
+改不了就删掉重建（勾上该项），再把新值覆盖到 GitHub Secret `NPM_TOKEN`，然后重跑发布。
 
 ### 报 `E403` `You do not have permission to publish "cgx-ui"`
 

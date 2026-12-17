@@ -94,11 +94,17 @@ jobs:
           fi
 
       - name: 发布到 npm
+        id: publish
         if: steps.npm_check.outputs.published == 'false'
         env:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           set -euo pipefail
+          # npm 10.x（Node 22 自带）没有 `stage` 子命令，而 npm 已限制 2FA-bypass token
+          # 直接 publish（只能暂存发布），所以这里统一把 npm 升到最新
+          npm install -g npm@latest >/dev/null 2>&1
+          echo "npm 版本：$(npm -v)"
+
           if [ -n "${NPM_TOKEN:-}" ]; then
             echo "认证方式：NPM_TOKEN"
             # 从网页复制 token 时常带上首尾空格、换行或引号，先清干净再写进 npmrc，
@@ -111,12 +117,50 @@ jobs:
           else
             echo "认证方式：npm Trusted Publishing（OIDC，无需 token）"
             echo "::warning::secrets.NPM_TOKEN 是空的。若 npm 上还没有这个包（首次发布），走 OIDC 一定失败并报 ENEEDAUTH —— 请到 Settings → Secrets and variables → Actions 的 Repository secrets 里新建 NPM_TOKEN（不能建在 Environment secrets 或 Variables 里）"
-            npm install -g npm@latest >/dev/null 2>&1
-            npm -v
           fi
+
           # --ignore-scripts：prepublishOnly 会再构建一遍，本 job 上面已经 build 过
           # --provenance：生成供应链来源证明；仓库若为私有请删掉这个参数
-          npm publish --access public --provenance --ignore-scripts
+          ARGS="--access public --provenance --ignore-scripts"
+
+          set +e
+          npm publish $ARGS 2>&1 | tee /tmp/npm-publish.log
+          CODE=${PIPESTATUS[0]}
+          set -e
+
+          if [ "$CODE" -eq 0 ]; then
+            echo "已直接发布到 npm"
+            echo "staged=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # 2FA-bypass token 现在只能「暂存」发布：先 stage，再由人带 2FA 批准
+          if grep -q 'E_STAGE_REQUIRED' /tmp/npm-publish.log; then
+            echo "::warning::该 token 只能暂存发布（npm 已限制 2FA-bypass token 直接 publish），改用 npm stage publish"
+            npm stage publish $ARGS 2>&1 | tee /tmp/npm-stage.log
+            echo "staged=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "## ⚠️ 还需要你批准这次发布"
+              echo ""
+              echo "包已经进了 npm 的 staging 区，但**还没真正上 npm**。用 2FA-bypass token 只能走到这一步。"
+              echo ""
+              echo "1. 打开 <https://www.npmjs.com>（或包页面 <https://www.npmjs.com/package/cgx-ui>）"
+              echo "2. 找到待批准的 staged package，点 **Approve** 并输入 2FA 验证码"
+              echo "3. 批准后重跑本工作流（Actions → Release → Run workflow），会跳过 publish、只补建 GitHub Release"
+              echo ""
+              echo "批准后建议改用 Trusted Publishing（OIDC）彻底摆脱 token：npmjs 包设置里把"
+              echo "Trusted Publisher 配成 GitHub Actions + \`baiqicoder/cgx-ui\` + \`release.yml\`，"
+              echo "然后删掉仓库里的 \`NPM_TOKEN\` secret。"
+              echo ""
+              echo '```'
+              cat /tmp/npm-stage.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          echo "::error::发布失败，原因见上面的 npm error 输出"
+          exit 1
 
       # 优先 zip（Windows 上双击能解压），没有 zip 就退回 tar.gz。
       # ubuntu-latest 自带 zip，兜底只是保险。
@@ -136,6 +180,8 @@ jobs:
           ls -lh cgx-ui-dist.*
 
       - name: 创建或更新 Release
+        # 只是暂存（staged）时还没真正上 npm，先不建 Release；批准后重跑会自动补上
+        if: steps.publish.outputs.staged != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.version.outputs.tag }}
