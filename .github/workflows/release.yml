@@ -1,8 +1,14 @@
-# 打 tag（形如 v0.1.0）时自动构建，并把 dist 打包挂到 GitHub Release。
+# 打 tag（形如 v0.1.0）时自动构建 → 发布到 npmjs → 把 dist 打包挂到 GitHub Release。
 #
-# 没有做 npm publish：那需要一个 NPM_TOKEN secret。
-# 等你准备发 npm 时，在仓库 Settings → Secrets 里加 NPM_TOKEN，
-# 再在下面追加一步 `npm publish` 即可（package.json 的 files 已经只有 dist）。
+# 发布到 npm 需要以下二选一：
+#   A) 仓库 Settings → Secrets and variables → Actions 新建 secret：NPM_TOKEN
+#      （npmjs.com → Access Tokens → Generate New Token → Automation，或带 publish 权限的 Granular Token）
+#   B) 不配 secret，走 npm Trusted Publishing（OIDC）：
+#      在 npmjs.com 的包设置里把本仓库配成 Trusted Publisher（GitHub Actions），
+#      首次发布需先用 A 发一次把包建出来，之后就能免 token。
+# 两种都支持，工作流里按有没有 NPM_TOKEN 自动选。
+#
+# 注意：--provenance 需要仓库和包都是 public；若仓库是私有的，把该参数删掉。
 
 name: Release
 
@@ -14,6 +20,8 @@ on:
 permissions:
   # gh release create 需要写权限
   contents: write
+  # npm provenance / Trusted Publishing（OIDC）需要
+  id-token: write
 
 env:
   NODE_VERSION: '22'
@@ -50,6 +58,48 @@ jobs:
             echo "::error::tag 与 package.json 的 version 不一致（$TAG ≠ $PKG）"
             exit 1
           fi
+
+      # 发布前先确认 dist 真的生成了东西（gen-styles 读不到目录会安静地输出 0 个文件），
+      # 再列一遍 npm 包的最终文件清单，出问题在 publish 之前就能看到
+      - name: 校验发布内容
+        run: |
+          set -euo pipefail
+          for f in dist/cgx-ui.js dist/cgx-ui.umd.cjs dist/cgx-ui.css dist/index.d.ts; do
+            [ -s "$f" ] || { echo "::error::缺少构建产物 $f"; exit 1; }
+          done
+          echo "dist 关键产物齐全"
+          npm pack --dry-run 2>&1 | tail -40
+
+      # 同一版本重复发布 npm 会直接报错，这里先查一次，让重跑 tag 时变成「跳过」而不是「失败」
+      - name: 检查 npm 上是否已有该版本
+        id: npm_check
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if npm view "cgx-ui@$VERSION" version >/dev/null 2>&1; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+            echo "npm 上已存在 cgx-ui@$VERSION，跳过发布"
+          else
+            echo "published=false" >> "$GITHUB_OUTPUT"
+            echo "npm 上还没有 cgx-ui@$VERSION，可以发布"
+          fi
+
+      - name: 发布到 npm
+        if: steps.npm_check.outputs.published == 'false'
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -n "${NPM_TOKEN:-}" ]; then
+            echo "认证方式：NPM_TOKEN"
+            echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" > "$HOME/.npmrc"
+          else
+            echo "认证方式：npm Trusted Publishing（OIDC，无需 token）"
+            npm install -g npm@latest >/dev/null 2>&1
+            npm -v
+          fi
+          # --ignore-scripts：prepublishOnly 会再构建一遍，本 job 上面已经 build 过
+          # --provenance：生成供应链来源证明；仓库若为私有请删掉这个参数
+          npm publish --access public --provenance --ignore-scripts
 
       # 优先 zip（Windows 上双击能解压），没有 zip 就退回 tar.gz。
       # ubuntu-latest 自带 zip，兜底只是保险。
