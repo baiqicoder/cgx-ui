@@ -60,7 +60,8 @@ npm view cgx-ui dist.tarball
 2. 校验 tag 与 `package.json` 的 `version` 一致
 3. 校验 `dist/cgx-ui.js` / `cgx-ui.umd.cjs` / `cgx-ui.css` / `index.d.ts` 非空，并 `npm pack --dry-run` 打印包内清单
 4. `npm view` 查该版本是否已发布 —— 已发布就跳过（重跑 tag 不会失败）
-5. `npm publish --access public --provenance --ignore-scripts`
+5. `npm publish --access public --provenance --ignore-scripts`，随后用 `npm view` 复核版本是否真的上线
+   （没上线 = 只是进了 staging，见下面「staged 发布」）
 6. 把 `dist` 打成 `cgx-ui-dist.zip` 挂到 GitHub Release
 
 ## 四、排错
@@ -94,6 +95,28 @@ Granular Token 没勾 **Bypass two-factor authentication**。此时 `npm whoami`
 
 Granular Token 的 Packages and scopes 选了 **Only select packages**，而 `cgx-ui` 在 npm 上还不存在、选不上。
 改成 **All packages**，或改用 Classic **Automation** token。
+
+### 报 `E_STAGE_REQUIRED`，或者工作流显示成功但 `npm view cgx-ui@X.Y.Z` 查不到
+
+npm 已限制「绕过 2FA 的 token」直接 publish：这类 token 只能把包**暂存**到 staging，
+必须由维护者带 2FA 批准才会真正上线。首次发布时 npm 会先放一个占位版本 `0.0.0-stage`
+（描述是 Temporary package placeholder for staged publishing），这是正常的。
+
+批准步骤：
+
+1. 打开 <https://www.npmjs.com> → 头像 → **Staged Packages**
+2. 找到 `cgx-ui@X.Y.Z`，确认内容后点 **Approve**，按提示输入 2FA 验证码
+3. 批准后版本才会上 npm；再跑一次工作流会跳过 publish、只补建 GitHub Release
+
+命令行也可以（需要 npm CLI ≥ 11.15.0、Node ≥ 22.14.0）：
+
+```powershell
+npm stage list                          # 看 stage-id
+npm stage view <stage-id>               # 看详情
+npm stage approve <stage-id>            # 批准（会要 2FA）
+```
+
+> 批过一次之后，建议把凭据换成方式 B（Trusted Publishing / OIDC），就不用再跟 token 和 2FA 绕过斗了。
 
 ## 五、注意事项
 

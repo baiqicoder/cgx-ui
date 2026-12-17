@@ -122,6 +122,7 @@ jobs:
           # --ignore-scripts：prepublishOnly 会再构建一遍，本 job 上面已经 build 过
           # --provenance：生成供应链来源证明；仓库若为私有请删掉这个参数
           ARGS="--access public --provenance --ignore-scripts"
+          VERSION=$(node -p "require('./package.json').version")
 
           set +e
           npm publish $ARGS 2>&1 | tee /tmp/npm-publish.log
@@ -129,8 +130,29 @@ jobs:
           set -e
 
           if [ "$CODE" -eq 0 ]; then
-            echo "已直接发布到 npm"
-            echo "staged=false" >> "$GITHUB_OUTPUT"
+            # npm 对 2FA-bypass token 可能「返回成功但其实只是进了 staging」，
+            # 所以必须回查 registry：版本真的能查到才算发布成功
+            if npm view "cgx-ui@$VERSION" version >/dev/null 2>&1; then
+              echo "已直接发布到 npm：cgx-ui@$VERSION"
+              echo "staged=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "::warning::npm publish 返回成功，但 npm 上查不到 cgx-ui@$VERSION —— 判定为已暂存（staging），等待 2FA 批准"
+            echo "staged=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "## ⚠️ 还需要你批准这次发布"
+              echo ""
+              echo "包已经进了 npm 的 staging 区，**还没真正上 npm**。2FA-bypass token 只能走到这一步。"
+              echo ""
+              echo "1. 打开 <https://www.npmjs.com> → 头像 → **Staged Packages**"
+              echo "2. 找到 \`cgx-ui@$VERSION\`，确认内容后点 **Approve**，按提示输入 2FA 验证码"
+              echo "   （命令行也行：\`npm stage list\` 查 stage-id，\`npm stage approve <stage-id>\`）"
+              echo "3. 批准后版本才会上 npm；重跑本工作流会跳过 publish、只补建 GitHub Release"
+              echo ""
+              echo "批准后建议改用 Trusted Publishing（OIDC）彻底摆脱 token：npmjs 包设置里把"
+              echo "Trusted Publisher 配成 GitHub Actions + \`baiqicoder/cgx-ui\` + \`release.yml\`，"
+              echo "然后删掉仓库里的 \`NPM_TOKEN\` secret。"
+            } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
 
@@ -144,8 +166,8 @@ jobs:
               echo ""
               echo "包已经进了 npm 的 staging 区，但**还没真正上 npm**。用 2FA-bypass token 只能走到这一步。"
               echo ""
-              echo "1. 打开 <https://www.npmjs.com>（或包页面 <https://www.npmjs.com/package/cgx-ui>）"
-              echo "2. 找到待批准的 staged package，点 **Approve** 并输入 2FA 验证码"
+              echo "1. 打开 <https://www.npmjs.com> → 头像 → **Staged Packages**"
+              echo "2. 找到 \`cgx-ui@$VERSION\`，点 **Approve** 并输入 2FA 验证码"
               echo "3. 批准后重跑本工作流（Actions → Release → Run workflow），会跳过 publish、只补建 GitHub Release"
               echo ""
               echo "批准后建议改用 Trusted Publishing（OIDC）彻底摆脱 token：npmjs 包设置里把"
