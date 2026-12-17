@@ -120,28 +120,39 @@ npm stage approve <stage-id>            # 批准（会要 2FA）
 
 ### 占位版本 `0.0.0-stage` 怎么删
 
-`0.0.0-stage` 是 staged 发布时 npm 自动放的占位版本，批准后**不会**自动消失，但不影响正常安装
-（`latest` 已指向正式版本）。想清掉它，在本地登录后执行：
+`0.0.0-stage` 是 staged 发布时 npm 自动放的占位版本，批准后**不会**自动消失，
+但也不影响使用（`latest` 已指向正式版本，`npm i cgx-ui` 装到的是正式版）。
+
+想清掉它**只能由人在本地带 2FA 执行，工作流删不了**：
+
+> 仓库里的 `NPM_TOKEN` 是「绕过 2FA 的 Granular token」，npm 明确禁止这类 token 做 unpublish，
+> 在 CI 里跑必然报
+> `403 ... Granular access tokens that bypass two-factor authentication may not perform this action`。
+> 所以 `release.yml` 里没有、也不该有 unpublish job。
 
 ```powershell
-npm login
-npm unpublish cgx-ui@0.0.0-stage --force
+npm login                                      # 浏览器登录
+npm unpublish cgx-ui@0.0.0-stage --otp=123456  # 123456 换成认证器里的 6 位验证码
+npm logout
 ```
 
-也可以让工作流来删（不用本地登录），两种方式等价：
+- 必须在**发布后 72 小时内**，超了 npm 的 unpublish 政策会拒绝（要走支持工单）。
+- 删单个版本不需要 `--force`（`--force` 是删整个包才要）。
+- 不想删也行：一个 0 下载的占位版本没有实际危害，npm 也不会自动清理。
+- 网页端只能「整包删除」，删单个版本必须用 CLI。
 
-- **推 tag**（最省事，不用点网页）：
+### 报 `E403 ... bypass two-factor authentication may not perform this action`
 
-  ```powershell
-  git tag unpublish-0.0.0-stage
-  git push github unpublish-0.0.0-stage
-  ```
+这是 npm 对「绕过 2FA 的 Granular token」的限制，受影响的不止 publish：
 
-  推上去后 Release 工作流只会跑「删除 npm 版本」这一个 job，`release` job 被 `if` 跳过。
-  删完把本地 tag 清掉即可：`git tag -d unpublish-0.0.0-stage`。
+| 操作 | 2FA-bypass Granular token 能否执行 |
+|---|---|
+| `npm publish`（直接发布） | ❌ 只能转成 `npm stage publish` 暂存 |
+| `npm stage publish` | ✅ |
+| `npm unpublish` / `npm deprecate` / `npm owner` / `npm dist-tag` 等写操作 | ❌ 必须人工带 2FA |
 
-- **手动触发**：GitHub → Actions → Release → **Run workflow**，`unpublish` 输入框填 `0.0.0-stage`
-  （见「六、手动触发一次发布」）。
+要做这些操作只有两条路：本地 `npm login` + OTP（见上一节），
+或者把凭据换成 Trusted Publishing（OIDC，只能 publish）。
 
 ### 中文 commit message 变成乱码（`å…` / `潞贸脫脙`）
 
@@ -186,5 +197,5 @@ git push github v0.1.0 --force
 `release.yml` 支持 `workflow_dispatch`：GitHub → Actions → **Release** → **Run workflow**（分支选 `main`）。
 版本号取自 `package.json`，不要求先打 tag，适合补发 / 重试；npm 上已有该版本时会自动跳过 publish。
 
-`unpublish` 输入框留空 = 正常发布；填一个版本号（例如 `0.0.0-stage`）= **只删** npm 上那个版本（用仓库的 `NPM_TOKEN`），
-不构建也不发布。等价的免点击方式：推一个 `unpublish-<版本>` 的 tag（例如 `git push github unpublish-0.0.0-stage`）。
+手动触发只走「构建 → 发布 → 建 Release」这一条路，没有删除版本的选项
+（删版本必须本地带 2FA，见「占位版本 `0.0.0-stage` 怎么删」）。
