@@ -128,8 +128,20 @@ npm login
 npm unpublish cgx-ui@0.0.0-stage --force
 ```
 
-也可以让工作流来删（不用本地登录）：GitHub → Actions → Release → **Run workflow**，
-在 `unpublish` 输入框填 `0.0.0-stage` 即可（见「六、手动触发一次发布」）。
+也可以让工作流来删（不用本地登录），两种方式等价：
+
+- **推 tag**（最省事，不用点网页）：
+
+  ```powershell
+  git tag unpublish-0.0.0-stage
+  git push github unpublish-0.0.0-stage
+  ```
+
+  推上去后 Release 工作流只会跑「删除 npm 版本」这一个 job，`release` job 被 `if` 跳过。
+  删完把本地 tag 清掉即可：`git tag -d unpublish-0.0.0-stage`。
+
+- **手动触发**：GitHub → Actions → Release → **Run workflow**，`unpublish` 输入框填 `0.0.0-stage`
+  （见「六、手动触发一次发布」）。
 
 ### 中文 commit message 变成乱码（`å…` / `潞贸脫脙`）
 
@@ -173,3 +185,6 @@ git push github v0.1.0 --force
 
 `release.yml` 支持 `workflow_dispatch`：GitHub → Actions → **Release** → **Run workflow**（分支选 `main`）。
 版本号取自 `package.json`，不要求先打 tag，适合补发 / 重试；npm 上已有该版本时会自动跳过 publish。
+
+`unpublish` 输入框留空 = 正常发布；填一个版本号（例如 `0.0.0-stage`）= **只删** npm 上那个版本（用仓库的 `NPM_TOKEN`），
+不构建也不发布。等价的免点击方式：推一个 `unpublish-<版本>` 的 tag（例如 `git push github unpublish-0.0.0-stage`）。
