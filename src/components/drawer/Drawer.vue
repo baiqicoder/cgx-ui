@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import {
   useScrollLock,
   useEscapeKey,
@@ -49,6 +50,7 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, m, is, join } = useNamespace('drawer')
+const { locale } = useLocale()
 
 const open = computed(() => !!props.modelValue)
 
@@ -113,7 +115,7 @@ const classes = computed(() => join(b(), m(props.placement)))
               v-if="closable"
               type="button"
               :class="e('close')"
-              aria-label="关闭"
+              :aria-label="locale.close"
               @click="close"
             >
               <CgxIcon name="close" :size="16" :stroke-width="1.8" />

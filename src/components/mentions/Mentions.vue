@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { useFloating } from '../../composables/use-floating'
 import { useClickOutside } from '../../composables/use-click-outside'
 import { useEscapeKey } from '../../composables/use-overlay'
@@ -35,11 +36,11 @@ const props = withDefaults(
   {
     options: () => [],
     prefix: '@',
-    placeholder: '输入 @ 提及某人',
+    placeholder: undefined,
     rows: 3,
     limit: 8,
     debounce: 240,
-    emptyText: '没有找到相关的人',
+    emptyText: undefined,
     status: 'default',
   },
 )
@@ -54,6 +55,10 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, m, is, join } = useNamespace('mentions')
+const { locale } = useLocale()
+/** 占位符 / 空态文案没传时用文案包里的 */
+const placeholder = computed(() => props.placeholder ?? locale.value.mentionPlaceholder)
+const emptyText = computed(() => props.emptyText ?? locale.value.mentionEmpty)
 
 const rootRef = ref<HTMLElement | null>(null)
 const textareaRef = ref<HTMLTextAreaElement | null>(null)
@@ -282,7 +287,7 @@ defineExpose({
       >
         <div v-if="loading" :class="b('loading')">
           <span :class="b('spinner')" aria-hidden="true" />
-          正在查找…
+          {{ locale.searching }}
         </div>
 
         <template v-else>

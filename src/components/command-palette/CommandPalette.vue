@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { useScrollLock, useEscapeKey } from '../../composables/use-overlay'
 import { useVirtualList } from '../../composables/use-virtual-list'
 import CgxIcon from '../icon/Icon.vue'
@@ -28,8 +29,8 @@ const props = withDefaults(
   }>(),
   {
     modelValue: false,
-    placeholder: '输入命令或搜索…',
-    emptyText: '没有匹配的命令',
+    placeholder: undefined,
+    emptyText: undefined,
     limit: 200,
     listHeight: 320,
     itemHeight: 46,
@@ -45,6 +46,10 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, is, join } = useNamespace('command-palette')
+const { locale, t } = useLocale()
+/** 占位符 / 空态文案没传时用文案包里的 */
+const placeholder = computed(() => props.placeholder ?? locale.value.commandPlaceholder)
+const emptyText = computed(() => props.emptyText ?? locale.value.commandEmpty)
 
 const keyword = ref('')
 const highlight = ref(0)
@@ -208,7 +213,7 @@ const classes = computed(() => join(b(), is('virtual', useVirtual.value)))
     </transition>
 
     <transition name="cgx-rise">
-      <div v-if="open" :class="classes" role="dialog" aria-modal="true" aria-label="命令面板">
+      <div v-if="open" :class="classes" role="dialog" aria-modal="true" :aria-label="locale.commandLabel">
         <div :class="e('dialog')">
           <div :class="e('search')">
             <CgxIcon name="search" :size="16" :class="e('search-icon')" />
@@ -219,7 +224,7 @@ const classes = computed(() => join(b(), is('virtual', useVirtual.value)))
               :placeholder="placeholder"
               autocomplete="off"
               spellcheck="false"
-              aria-label="搜索命令"
+              :aria-label="locale.commandSearch"
               @input="keyword = ($event.target as HTMLInputElement).value"
               @keydown="onKeydown"
             />
@@ -272,9 +277,9 @@ const classes = computed(() => join(b(), is('virtual', useVirtual.value)))
           </div>
 
           <footer :class="e('footer')">
-            <span :class="e('hint')"><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
-            <span :class="e('hint')"><kbd>↵</kbd> 执行</span>
-            <span :class="e('count')">{{ flat.length }} 项</span>
+            <span :class="e('hint')"><kbd>↑</kbd><kbd>↓</kbd> {{ locale.commandSelect }}</span>
+            <span :class="e('hint')"><kbd>↵</kbd> {{ locale.commandRun }}</span>
+            <span :class="e('count')">{{ t(locale.commandCount, { count: flat.length }) }}</span>
           </footer>
         </div>
       </div>

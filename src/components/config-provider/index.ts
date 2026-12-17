@@ -2,6 +2,8 @@ export { default as CgxConfigProvider } from './ConfigProvider.vue'
 export {
   CONFIG_PROVIDER_KEY,
   applyGlobalConfig,
+  currentLocale,
+  getCurrentLocale,
   normalizeConfig,
   provideGlobalConfig,
   useGlobalConfig,
@@ -9,5 +11,5 @@ export {
   useMergedSize,
 } from './context'
 export type { ComponentSize, ConfigProviderOptions, GlobalConfig } from './context'
-export { zhCN, enUS, LOCALES } from './locales'
+export { zhCN, enUS, LOCALES, getLocale } from './locales'
 export type { CgxLocale } from './locales'

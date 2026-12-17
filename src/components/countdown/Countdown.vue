@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 
 defineOptions({ name: 'CgxCountdown' })
 
@@ -34,6 +35,19 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, m, is, join } = useNamespace('countdown')
+const { locale } = useLocale()
+/** 各单位的文案：年 / 月 / 天 / 时 / 分 / 秒 */
+const unitLabel = computed<Record<string, string>>(() => {
+  const L = locale.value
+  return {
+    YYYY: L.unitYear,
+    MM: L.unitMonth,
+    DD: L.unitDay,
+    HH: L.unitHour,
+    mm: L.unitMinute,
+    ss: L.unitSecond,
+  }
+})
 
 const remain = ref(0)
 const running = ref(false)
@@ -172,21 +186,7 @@ const classes = computed(() =>
         <span :class="e('segment')">
           <span :class="e('value')">{{ seg.value }}</span>
           <span v-if="variant !== 'simple'" :class="e('label')">
-            {{
-              seg.key === 'YYYY'
-                ? '年'
-                : seg.key === 'MM'
-                  ? '月'
-                  : seg.key === 'DD'
-                    ? '天'
-                    : seg.key === 'HH'
-                      ? '时'
-                      : seg.key === 'mm'
-                        ? '分'
-                        : seg.key === 'ss'
-                          ? '秒'
-                          : ''
-            }}
+            {{ unitLabel[seg.key] ?? '' }}
           </span>
         </span>
         <span

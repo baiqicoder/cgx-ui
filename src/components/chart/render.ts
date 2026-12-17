@@ -4,6 +4,8 @@
  * tooltip 命中检测和图例点击都靠这份几何，不用二次遍历数据。
  */
 
+import { chartLabels, seriesName } from './labels'
+
 import type {
   ChartAxis,
   ChartBarSeries,
@@ -395,7 +397,7 @@ function drawLegend(
 
   const names = legend.data?.length
     ? legend.data
-    : allSeries.map((s, i) => s.name || `系列 ${i + 1}`)
+    : allSeries.map((s, i) => s.name || seriesName(i))
   const icon = legend.icon ?? 'circle'
   const iconSize = 8
   const gapX = 16
@@ -1345,7 +1347,7 @@ function renderRadar(
 
       polygons.push({
         seriesIndex: i,
-        name: item.name ?? series.name ?? `系列 ${i + 1}`,
+        name: item.name ?? series.name ?? seriesName(i),
         points: pts,
       })
     }
@@ -1762,10 +1764,10 @@ export function hitTest(
     return {
       x,
       y,
-      title: g.name || '当前值',
+      title: g.name || chartLabels().current,
       rows: [
         {
-          name: g.name || '数值',
+          name: g.name || chartLabels().value,
           value: tooltip?.valueFormatter?.(g.value, g.name) ?? String(g.value),
           color: res.seriesColors[0] ?? '',
         },
@@ -1866,7 +1868,7 @@ export function hitTest(
     const p = points[bestIdx]
     if (!p || p.value === null) return
     rows.push({
-      name: s.name || `系列 ${i + 1}`,
+      name: s.name || seriesName(i),
       value: tooltip?.valueFormatter?.(p.value, s.name ?? '') ?? String(p.value),
       color: res.seriesColors[i] ?? '',
     })

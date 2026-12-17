@@ -12,6 +12,7 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { addUnit } from '../../utils'
 
 defineOptions({ name: 'CgxRingClock' })
@@ -41,8 +42,8 @@ const props = withDefaults(
 )
 
 const { b, is, join } = useNamespace('ring-clock')
+const { locale, t } = useLocale()
 
-const WEEK = ['日', '一', '二', '三', '四', '五', '六']
 const pad = (n: number) => String(n).padStart(2, '0')
 const toDate = (v?: Date | number) => (v === undefined ? new Date() : new Date(v))
 
@@ -127,15 +128,24 @@ const ss = computed(() => pad(now.value.getSeconds()))
 
 const dateText = computed(() => {
   const d = now.value
-  return `${d.getMonth() + 1} 月 ${d.getDate()} 日 星期${WEEK[d.getDay()]}`
+  const L = locale.value
+  return t(L.ringClockDate, {
+    month: L.months[d.getMonth()],
+    day: d.getDate(),
+    week: L.weekdayNames[d.getDay()],
+  })
 })
 
 const ariaLabel = computed(() => {
   const d = now.value
-  const parts = [`${d.getHours()} 点 ${d.getMinutes()} 分`]
-  if (props.showSecond) parts[0] += ` ${d.getSeconds()} 秒`
+  const L = locale.value
+  const parts = [
+    props.showSecond
+      ? t(L.timeLabelSecond, { hour: d.getHours(), minute: d.getMinutes(), second: d.getSeconds() })
+      : t(L.timeLabel, { hour: d.getHours(), minute: d.getMinutes() }),
+  ]
   if (props.showDate) parts.push(dateText.value)
-  return parts.join('，')
+  return parts.join(L.listSeparator)
 })
 
 /* ---------------- 走时 ---------------- */

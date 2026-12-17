@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { addUnit } from '../../utils'
 
 defineOptions({ name: 'CgxEmpty' })
@@ -14,10 +15,13 @@ const props = withDefaults(
     /** 用简笔线稿代替默认插图 */
     variant?: 'frame' | 'box' | 'simple'
   }>(),
-  { description: '这里空空的，像很多年前的那个下午', size: 'md', variant: 'frame' },
+  { size: 'md', variant: 'frame' },
 )
 
 const { b, m, e, join } = useNamespace('empty')
+const { locale } = useLocale()
+/** 没传 description 时用文案包里的默认描述 */
+const mergedDescription = computed(() => props.description ?? locale.value.emptyDescription)
 
 const style = computed(() => ({ '--cgx-empty-image': addUnit(props.imageSize ?? 96) }))
 </script>
@@ -72,8 +76,8 @@ const style = computed(() => ({ '--cgx-empty-image': addUnit(props.imageSize ?? 
         </svg>
       </slot>
     </div>
-    <p v-if="description || $slots.description" :class="e('description')">
-      <slot name="description">{{ description }}</slot>
+    <p v-if="mergedDescription || $slots.description" :class="e('description')">
+      <slot name="description">{{ mergedDescription }}</slot>
     </p>
     <div v-if="$slots.default" :class="e('footer')">
       <slot />

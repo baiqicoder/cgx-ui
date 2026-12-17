@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 
 defineOptions({ name: 'CgxWatermark' })
 
@@ -27,7 +28,7 @@ const props = withDefaults(
     absolute?: boolean
   }>(),
   {
-    content: '逝去的美好',
+    content: undefined,
     fontSize: 14,
     color: 'rgba(58, 51, 44, 0.16)',
     opacity: 1,
@@ -40,12 +41,15 @@ const props = withDefaults(
 )
 
 const { b } = useNamespace('watermark')
+const { locale } = useLocale()
+/** 没传 content 时用文案包里的默认水印 */
+const content = computed(() => props.content ?? locale.value.watermarkDefault)
 
 const dataUrl = ref('')
 
 const build = () => {
   if (typeof document === 'undefined') return
-  const lines = Array.isArray(props.content) ? props.content : [props.content]
+  const lines = Array.isArray(content.value) ? content.value : [content.value]
   const [gapX, gapY] = props.gap
   const fontSize = props.fontSize
   const lineHeight = fontSize * 1.5

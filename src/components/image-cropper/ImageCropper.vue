@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { addUnit, clamp } from '../../utils'
 
 defineOptions({ name: 'CgxImageCropper' })
@@ -58,7 +59,7 @@ const props = withDefaults(
     showToolbar: true,
     grid: true,
     crossorigin: 'anonymous',
-    alt: '待裁剪图片',
+    alt: undefined,
     preview: false,
     wheelZoom: 'auto',
     disabled: false,
@@ -72,6 +73,9 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, m, is, join } = useNamespace('image-cropper')
+const { locale } = useLocale()
+/** alt 没传时用文案包里的 */
+const alt = computed(() => props.alt ?? locale.value.cropperAlt)
 
 const MIN_SIZE = 24
 
@@ -750,7 +754,7 @@ defineExpose({ crop, reset, zoomIn, zoomOut, setZoom })
         :style="boxStyle"
         role="group"
         tabindex="0"
-        aria-label="裁剪框：方向键移动，Alt + 方向键改大小，加减号缩放，0 重置，回车裁剪"
+        :aria-label="locale.cropperAria"
         @pointerdown.stop="onBoxPointerDown"
         @keydown="onBoxKeydown"
       >
@@ -784,8 +788,8 @@ defineExpose({ crop, reset, zoomIn, zoomOut, setZoom })
         />
       </div>
 
-      <div v-if="!loaded && !errored" :class="e('placeholder')">图片加载中…</div>
-      <div v-if="errored" :class="e('placeholder')">图片加载失败</div>
+      <div v-if="!loaded && !errored" :class="e('placeholder')">{{ locale.cropperLoading }}</div>
+      <div v-if="errored" :class="e('placeholder')">{{ locale.cropperFailed }}</div>
     </div>
 
     <div v-if="showToolbar" :class="e('toolbar')">
@@ -793,7 +797,7 @@ defineExpose({ crop, reset, zoomIn, zoomOut, setZoom })
         type="button"
         :class="e('action')"
         :disabled="!loaded || disabled"
-        aria-label="缩小"
+        :aria-label="locale.imageZoomOut"
         @click="zoomOut"
       >
         －
@@ -806,14 +810,14 @@ defineExpose({ crop, reset, zoomIn, zoomOut, setZoom })
         step="0.01"
         :value="zoom"
         :disabled="!loaded || disabled"
-        aria-label="缩放"
+        :aria-label="locale.cropperZoom"
         @input="setZoom(Number(($event.target as HTMLInputElement).value))"
       />
       <button
         type="button"
         :class="e('action')"
         :disabled="!loaded || disabled"
-        aria-label="放大"
+        :aria-label="locale.imageZoomIn"
         @click="zoomIn"
       >
         ＋
@@ -823,10 +827,10 @@ defineExpose({ crop, reset, zoomIn, zoomOut, setZoom })
         type="button"
         :class="e('action')"
         :disabled="!loaded || disabled"
-        title="拖遮罩移动图片 · 滚轮缩放（聚焦后或按住 Ctrl）"
+        :title="locale.cropperHint"
         @click="reset"
       >
-        重置
+        {{ locale.reset }}
       </button>
       <button
         type="button"
@@ -834,7 +838,7 @@ defineExpose({ crop, reset, zoomIn, zoomOut, setZoom })
         :disabled="!loaded || disabled"
         @click="crop"
       >
-        裁剪
+        {{ locale.cropperApply }}
       </button>
     </div>
   </div>

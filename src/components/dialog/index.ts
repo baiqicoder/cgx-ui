@@ -1,6 +1,7 @@
 import { createApp, h, reactive, type VNode } from 'vue'
 import CgxModal from '../modal/Modal.vue'
 import type { DialogOptions } from './types'
+import { getCurrentLocale } from '../config-provider/context'
 
 type DialogMode = 'alert' | 'confirm' | 'prompt'
 
@@ -9,10 +10,10 @@ interface DialogResult {
   value: string | null
 }
 
-const DEFAULT_TITLE: Record<DialogMode, string> = {
-  alert: '提示',
-  confirm: '请确认',
-  prompt: '请输入',
+/** 默认标题：按调用那一刻的全局语言取 */
+const defaultTitle = (mode: DialogMode): string => {
+  const L = getCurrentLocale()
+  return mode === 'alert' ? L.dialogAlert : mode === 'confirm' ? L.dialogConfirm : L.dialogPrompt
 }
 
 const BTN = 'cgx-modal__btn'
@@ -69,7 +70,7 @@ function mount(options: DialogOptions, mode: DialogMode): Promise<DialogResult> 
         return false
       }
       if (result === false) {
-        state.error = '输入内容不合法'
+        state.error = getCurrentLocale().dialogInvalid
         return false
       }
       state.error = ''
@@ -129,7 +130,7 @@ function mount(options: DialogOptions, mode: DialogMode): Promise<DialogResult> 
         const footerChildren: VNode[] = []
         if (options.showCancel !== false) {
           footerChildren.push(
-            h('button', { type: 'button', class: BTN, onClick: () => settle(false) }, options.cancelText ?? '取消'),
+            h('button', { type: 'button', class: BTN, onClick: () => settle(false) }, options.cancelText ?? getCurrentLocale().cancel),
           )
         }
         footerChildren.push(
@@ -141,7 +142,7 @@ function mount(options: DialogOptions, mode: DialogMode): Promise<DialogResult> 
               disabled: state.loading,
               onClick: () => void onConfirm(),
             },
-            options.confirmText ?? '确定',
+            options.confirmText ?? getCurrentLocale().confirm,
           ),
         )
 
@@ -149,7 +150,7 @@ function mount(options: DialogOptions, mode: DialogMode): Promise<DialogResult> 
           CgxModal,
           {
             modelValue: state.visible,
-            title: options.title ?? DEFAULT_TITLE[mode],
+            title: options.title ?? defaultTitle(mode),
             width: options.width ?? 420,
             centered: options.centered ?? true,
             maskClosable: options.maskClosable ?? false,

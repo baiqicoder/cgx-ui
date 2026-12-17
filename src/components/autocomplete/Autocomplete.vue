@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { useFloating } from '../../composables/use-floating'
 import { useClickOutside } from '../../composables/use-click-outside'
 import { useEscapeKey } from '../../composables/use-overlay'
@@ -31,11 +32,11 @@ const props = withDefaults(
   }>(),
   {
     options: () => [],
-    placeholder: '输入以搜索',
+    placeholder: undefined,
     size: 'md',
     clearable: true,
     debounce: 260,
-    emptyText: '没有匹配项',
+    emptyText: undefined,
     limit: 8,
     status: 'default',
   },
@@ -50,6 +51,10 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, m, is, join } = useNamespace('autocomplete')
+const { locale } = useLocale()
+/** 占位符 / 空态文案没传时用文案包里的 */
+const placeholder = computed(() => props.placeholder ?? locale.value.autoPlaceholder)
+const emptyText = computed(() => props.emptyText ?? locale.value.autoEmpty)
 
 const rootRef = ref<HTMLElement | null>(null)
 const inputRef = ref<HTMLInputElement | null>(null)
@@ -229,7 +234,7 @@ defineExpose({ focus: () => inputRef.value?.focus(), blur: () => inputRef.value?
       v-if="clearable && keyword"
       type="button"
       :class="e('clear')"
-      aria-label="清空"
+      :aria-label="locale.clear"
       tabindex="-1"
       @mousedown.prevent
       @click="clear"
@@ -249,7 +254,7 @@ defineExpose({ focus: () => inputRef.value?.focus(), blur: () => inputRef.value?
       >
         <div v-if="loading" :class="b('loading')">
           <span :class="b('spinner')" aria-hidden="true" />
-          正在查找…
+          {{ locale.searching }}
         </div>
 
         <div v-else-if="!items.length" :class="b('empty')">{{ emptyText }}</div>

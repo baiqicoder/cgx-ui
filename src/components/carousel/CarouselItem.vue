@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { CAROUSEL_CONTEXT_KEY, nextCarouselUid } from './context'
 
 defineOptions({ name: 'CgxCarouselItem' })
@@ -16,6 +17,7 @@ const props = withDefaults(
 const emit = defineEmits<{ (e: 'click', event: MouseEvent): void }>()
 
 const { b, is, join } = useNamespace('carousel-item')
+const { locale, t } = useLocale()
 const carousel = inject(CAROUSEL_CONTEXT_KEY, null)
 
 const uid = nextCarouselUid()
@@ -36,7 +38,7 @@ const classes = computed(() => join(b(), is('active', active.value)))
 const label = computed(() => {
   const total = carousel?.count.value ?? 0
   if (index.value < 0 || !total) return undefined
-  return `第 ${index.value + 1} 张，共 ${total} 张`
+  return t(locale.value.carouselStatus, { index: index.value + 1, total: total })
 })
 </script>
 

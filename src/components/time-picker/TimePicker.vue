@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { useFloating } from '../../composables/use-floating'
 import { useClickOutside } from '../../composables/use-click-outside'
 import { useEscapeKey } from '../../composables/use-overlay'
@@ -32,7 +33,7 @@ const props = withDefaults(
   }>(),
   {
     format: 'HH:mm:ss',
-    placeholder: '选择时间',
+    placeholder: undefined,
     size: 'md',
     clearable: true,
     hourStep: 1,
@@ -50,6 +51,9 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, m, is, join } = useNamespace('time-picker')
+const { locale } = useLocale()
+/** 占位符没传时用文案包里的 */
+const placeholder = computed(() => props.placeholder ?? locale.value.timePlaceholder)
 
 const triggerRef = ref<HTMLElement | null>(null)
 const panelRef = ref<HTMLElement | null>(null)
@@ -310,7 +314,7 @@ defineExpose({ open: () => setOpen(true), close: () => setOpen(false) })
       v-if="clearable && modelValue && !disabled"
       type="button"
       :class="e('clear')"
-      aria-label="清空"
+      :aria-label="locale.clear"
       tabindex="-1"
       @mousedown.prevent
       @click="clear"
@@ -366,9 +370,9 @@ defineExpose({ open: () => setOpen(true), close: () => setOpen(false) })
         </div>
 
         <footer :class="b('footer')">
-          <button type="button" :class="b('link')" @click="now">此刻</button>
+          <button type="button" :class="b('link')" @click="now">{{ locale.now }}</button>
           <span :class="b('preview')">{{ toText(draft) }}</span>
-          <button type="button" :class="join(b('confirm'))" @click="confirm">确定</button>
+          <button type="button" :class="join(b('confirm'))" @click="confirm">{{ locale.confirm }}</button>
         </footer>
       </div>
     </transition>

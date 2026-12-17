@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { useVirtualList } from '../../composables/use-virtual-list'
 import { addUnit } from '../../utils'
 import CgxIcon from '../icon/Icon.vue'
@@ -59,6 +60,7 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, m, is, join } = useNamespace('json-viewer')
+const { locale, t } = useLocale()
 
 /* ---------------- 解析 ---------------- */
 
@@ -198,9 +200,13 @@ const stats = computed(() => {
 })
 
 const metaText = computed(() => {
-  if (!parsed.value.ok) return 'JSON 解析失败'
+  if (!parsed.value.ok) return locale.value.jsonParseError
   const size = stats.value.bytes >= 1024 ? `${(stats.value.bytes / 1024).toFixed(1)} KB` : `${stats.value.bytes} B`
-  return `${stats.value.nodes} 个节点 · ${stats.value.maxDepth + 1} 层 · ${size}`
+  return t(locale.value.jsonSummary, {
+      nodes: stats.value.nodes,
+      depth: stats.value.maxDepth + 1,
+      size,
+    })
 })
 
 /* ---------------- 交互 ---------------- */
@@ -365,17 +371,17 @@ const bottomPad = computed(() => {
     <div v-if="showToolbar" :class="e('toolbar')">
       <span :class="e('meta')">{{ metaText }}</span>
       <span :class="e('actions')">
-        <button type="button" :class="e('action')" title="全部展开" @click="expandAll">展开</button>
-        <button type="button" :class="e('action')" title="全部折叠" @click="collapseAll">折叠</button>
-        <button v-if="copyable" type="button" :class="e('action')" title="复制完整 JSON" @click="copyAll">
-          复制
+        <button type="button" :class="e('action')" :title="locale.jsonExpandAll" @click="expandAll">{{ locale.expand }}</button>
+        <button type="button" :class="e('action')" :title="locale.jsonCollapseAll" @click="collapseAll">{{ locale.collapse }}</button>
+        <button v-if="copyable" type="button" :class="e('action')" :title="locale.jsonCopyAll" @click="copyAll">
+          {{ locale.copy }}
         </button>
       </span>
     </div>
 
     <div v-if="!parsed.ok" :class="e('error')">
       <CgxIcon name="error" :size="14" />
-      <span>JSON 解析失败：{{ (parsed.error as Error)?.message ?? '格式不正确' }}</span>
+      <span>{{ t(locale.jsonParseFailed, { message: (parsed.error as Error)?.message ?? locale.jsonInvalid }) }}</span>
     </div>
 
     <div
@@ -406,7 +412,7 @@ const bottomPad = computed(() => {
           :class="[e('caret'), is('hidden', !row.expandable)]"
           role="button"
           :tabindex="row.expandable ? 0 : -1"
-          :aria-label="row.expanded ? '折叠' : '展开'"
+          :aria-label="row.expanded ? locale.collapse : locale.expand"
           @click.stop="toggle(row)"
           @keydown.enter.prevent="toggle(row)"
           @keydown.space.prevent="toggle(row)"
@@ -416,7 +422,7 @@ const bottomPad = computed(() => {
 
         <span
           :class="[e('key'), is('copyable', copyable && row.depth > 0)]"
-          :title="copyable ? `点击复制路径：${row.path}` : row.path"
+          :title="copyable ? t(locale.jsonCopyPath, { path: row.path }) : row.path"
           @click.stop="copyPath(row)"
         >
           <template v-for="(seg, i) in segments(row.key)" :key="i">
@@ -434,7 +440,7 @@ const bottomPad = computed(() => {
             </span>
             {{ row.type === 'array' ? ']' : '}' }}
           </span>
-          <span :class="e('count')">{{ row.count }} 项</span>
+          <span :class="e('count')">{{ t(locale.jsonItemCount, { count: row.count }) }}</span>
         </template>
 
         <span v-else :class="[e('value'), e(`v-${row.type}`)]">

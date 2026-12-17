@@ -1,4 +1,5 @@
 import { onBeforeUnmount, ref } from 'vue'
+import { getCurrentLocale } from '../components/config-provider/context'
 
 export interface UseClipboardOptions {
   /** 复制成功后多少毫秒复位 copied 标记 */
@@ -49,7 +50,7 @@ export function useClipboard(options: UseClipboardOptions = {}) {
     }
 
     if (!ok) {
-      error.value = '复制失败，请手动选择文本'
+      error.value = getCurrentLocale().copyFailed
       copied.value = false
       return false
     }

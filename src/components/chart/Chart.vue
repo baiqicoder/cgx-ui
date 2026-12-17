@@ -4,8 +4,10 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { addUnit } from '../../utils'
 import { hitTest, renderChart, type RenderResult } from './render'
+import { setChartLabels } from './labels'
 import { readTheme, type ChartTheme } from './theme'
 import type { ChartFunnelSeries, ChartHit, ChartOption, ChartPieSeries } from './types'
 
@@ -40,6 +42,7 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, is, join } = useNamespace('chart')
+const { locale } = useLocale()
 
 const rootRef = ref<HTMLElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
@@ -93,6 +96,21 @@ const draw = () => {
   })
   empty.value = geometry === null
 }
+
+/** 语言变了：把内置文案写给 render.ts / scale.ts，然后重绘 */
+watch(
+  () => locale.value,
+  (L) => {
+    setChartLabels({
+      series: L.chartSeries,
+      current: L.chartCurrent,
+      value: L.chartValue,
+      units: L.chartUnits,
+    })
+    draw()
+  },
+  { immediate: true },
+)
 
 const measure = () => {
   const el = rootRef.value
@@ -305,7 +323,7 @@ defineExpose({
       </div>
     </div>
 
-    <div v-if="empty" :class="e('empty')">暂无数据</div>
+    <div v-if="empty" :class="e('empty')">{{ locale.empty }}</div>
   </div>
 </template>
 

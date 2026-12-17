@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
 import { useMergedDisabled, useMergedSize } from '../config-provider/context'
+import { useLocale } from '../../composables/use-locale'
 import CgxIcon from '../icon/Icon.vue'
 import CgxSelect from '../select/Select.vue'
 import type { SelectOption, SelectValue } from '../select/types'
@@ -46,6 +47,9 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, m, is, join } = useNamespace('pagination')
+const { locale, t } = useLocale()
+/** 总数文案按 {total} 拆成前后两段，中间塞加粗的数字 */
+const totalParts = computed(() => locale.value.paginationTotal.split('{total}'))
 
 const pageCount = computed(() => Math.max(1, Math.ceil(props.total / props.pageSize)))
 
@@ -71,7 +75,10 @@ const onJump = () => {
 
 /** 每页条数下拉的选项（交给 CgxSelect 渲染，不用浏览器原生 select） */
 const sizeOptions = computed<SelectOption[]>(() =>
-  props.pageSizeOptions.map((opt) => ({ label: `${opt} 条/页`, value: opt })),
+  props.pageSizeOptions.map((opt) => ({
+    label: t(locale.value.paginationPageSize, { size: opt }),
+    value: opt,
+  })),
 )
 
 const onPageSizeSelect = (value: SelectValue | SelectValue[] | null) => {
@@ -134,16 +141,16 @@ const classes = computed(() =>
 </script>
 
 <template>
-  <nav :class="classes" role="navigation" aria-label="分页">
+  <nav :class="classes" role="navigation" :aria-label="locale.paginationLabel">
     <span v-if="showTotal && !simple" :class="e('total')">
-      共 <b>{{ total }}</b> 条
+      {{ totalParts[0] }}<b>{{ total }}</b>{{ totalParts[1] }}
     </span>
 
     <button
       type="button"
       :class="e('btn')"
       :disabled="disabled || current <= 1"
-      aria-label="上一页"
+      :aria-label="locale.paginationPrev"
       @click="go(current - 1)"
     >
       <CgxIcon name="chevron-left" :size="14" :stroke-width="2" />
@@ -156,7 +163,7 @@ const classes = computed(() =>
           :class="e('jump-input')"
           :value="current"
           inputmode="numeric"
-          aria-label="当前页"
+          :aria-label="locale.paginationCurrent"
           @change="
             (ev) => {
               const n = parseInt((ev.target as HTMLInputElement).value, 10)
@@ -189,7 +196,7 @@ const classes = computed(() =>
       type="button"
       :class="e('btn')"
       :disabled="disabled || current >= pageCount"
-      aria-label="下一页"
+      :aria-label="locale.paginationNext"
       @click="go(current + 1)"
     >
       <span v-if="nextText" :class="e('btn-text')">{{ nextText }}</span>
@@ -204,22 +211,22 @@ const classes = computed(() =>
       :size="size"
       :disabled="disabled"
       :dropdown-min-width="96"
-      aria-label="每页条数"
+      :aria-label="locale.paginationPageSizeLabel"
       @update:model-value="onPageSizeSelect"
     />
 
     <span v-if="showJumper" :class="e('jumper')">
-      跳至
+      {{ locale.paginationJumpPrefix }}
       <input
         :class="e('jump-input')"
         :value="jumpValue"
         inputmode="numeric"
-        aria-label="跳转页码"
+        :aria-label="locale.paginationJumpLabel"
         @input="jumpValue = ($event.target as HTMLInputElement).value"
         @keydown.enter="onJump"
         @blur="onJump"
       />
-      页
+      {{ locale.paginationJumpSuffix }}
     </span>
   </nav>
 </template>

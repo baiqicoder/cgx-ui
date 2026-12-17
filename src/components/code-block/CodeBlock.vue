@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { useClipboard } from '../../composables/use-clipboard'
 import { addUnit } from '../../utils'
 import { highlightLines } from './tokenize'
@@ -35,6 +36,7 @@ const props = withDefaults(
 )
 
 const { b, e, is, join } = useNamespace('code-block')
+const { locale } = useLocale()
 
 const { copy, copied } = useClipboard()
 
@@ -65,10 +67,10 @@ const onCopy = () => {
         v-if="copyable"
         type="button"
         :class="join(e('copy'), is('copied', copied))"
-        :aria-label="copied ? '已复制' : '复制代码'"
+        :aria-label="copied ? locale.copied : locale.codeCopy"
         @click="onCopy"
       >
-        {{ copied ? '已复制' : '复制' }}
+        {{ copied ? locale.copied : locale.copy }}
       </button>
     </header>
 

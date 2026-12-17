@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import CgxIcon from '../icon/Icon.vue'
 import CgxTimePicker from '../time-picker/TimePicker.vue'
 
@@ -31,7 +32,7 @@ const props = withDefaults(
   }>(),
   {
     format: 'HH:mm:ss',
-    placeholder: () => ['开始时间', '结束时间'],
+    placeholder: undefined,
     size: 'md',
     clearable: true,
     hourStep: 1,
@@ -49,12 +50,17 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, m, is, join } = useNamespace('time-range-picker')
+const { locale } = useLocale()
 
 const start = computed(() => props.modelValue?.[0] ?? '')
 const end = computed(() => props.modelValue?.[1] ?? '')
 
 const placeholders = computed<[string, string]>(() =>
-  Array.isArray(props.placeholder) ? props.placeholder : [props.placeholder, props.placeholder],
+  Array.isArray(props.placeholder)
+    ? props.placeholder
+    : props.placeholder !== undefined
+      ? [props.placeholder, props.placeholder]
+      : [locale.value.timeRangeStart, locale.value.timeRangeEnd],
 )
 
 /** "HH:mm:ss" -> 秒数，用于比较与自动对调 */
@@ -151,7 +157,7 @@ const classes = computed(() =>
       v-if="clearable && hasValue && !disabled"
       type="button"
       :class="e('clear')"
-      aria-label="清空"
+      :aria-label="locale.clear"
       @click="clear"
     >
       <CgxIcon name="close" :size="11" :stroke-width="2.4" />

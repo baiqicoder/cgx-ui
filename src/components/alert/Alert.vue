@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useSlots, type Slots } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import CgxIcon from '../icon/Icon.vue'
 
 defineOptions({ name: 'CgxAlert' })
@@ -27,6 +28,7 @@ const props = withDefaults(
 const emit = defineEmits<{ (e: 'close', event: MouseEvent): void }>()
 
 const { b, e, m, is, join } = useNamespace('alert')
+const { locale } = useLocale()
 const slots: Slots = useSlots()
 
 const visible = ref(true)
@@ -83,7 +85,7 @@ const onClose = (event: MouseEvent) => {
         v-if="closable"
         type="button"
         :class="e('close')"
-        aria-label="关闭"
+        :aria-label="locale.close"
         @click="onClose"
       >
         <CgxIcon name="close" :size="13" :stroke-width="2" />

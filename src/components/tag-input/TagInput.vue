@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import CgxIcon from '../icon/Icon.vue'
 
 defineOptions({ name: 'CgxTagInput' })
@@ -30,7 +31,7 @@ const props = withDefaults(
   }>(),
   {
     modelValue: () => [],
-    placeholder: '输入后按回车',
+    placeholder: undefined,
     delimiters: () => [',', '，', ';', '；'],
     allowDuplicate: false,
     addOnBlur: true,
@@ -53,6 +54,9 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, m, is, join } = useNamespace('tag-input')
+const { locale, t } = useLocale()
+/** 没传 placeholder 时用文案包里的 */
+const placeholder = computed(() => props.placeholder ?? locale.value.tagPlaceholder)
 
 const inputRef = ref<HTMLInputElement | null>(null)
 const draft = ref('')
@@ -85,7 +89,7 @@ const add = (raw: string): boolean => {
   if (!value) return false
 
   if (props.maxlength && value.length > props.maxlength) {
-    error.value = `最多 ${props.maxlength} 个字符`
+    error.value = t(locale.value.tagMaxLength, { max: props.maxlength })
     return false
   }
   if (!props.allowDuplicate && localTags.value.includes(value)) {
@@ -93,14 +97,14 @@ const add = (raw: string): boolean => {
     return false
   }
   if (props.maxCount && localTags.value.length >= props.maxCount) {
-    error.value = `最多 ${props.maxCount} 个标签`
+    error.value = t(locale.value.tagMaxCount, { max: props.maxCount })
     emit('exceed', value)
     return false
   }
   if (props.validator) {
     const result = props.validator(value)
     if (result !== true) {
-      error.value = typeof result === 'string' ? result : '内容不合法'
+      error.value = typeof result === 'string' ? result : locale.value.invalid
       return false
     }
   }
@@ -231,7 +235,7 @@ defineExpose({ focus: focusInput, clear })
           v-if="!disabled && !readonly"
           type="button"
           :class="e('tag-close')"
-          aria-label="移除"
+          :aria-label="locale.remove"
           @click.stop="remove(index)"
         >
           <CgxIcon name="close" :size="9" :stroke-width="2.6" />
@@ -257,7 +261,7 @@ defineExpose({ focus: focusInput, clear })
         v-if="clearable && tags.length && !disabled && !readonly"
         type="button"
         :class="e('clear')"
-        aria-label="清空"
+        :aria-label="locale.clear"
         tabindex="-1"
         @click.stop="clear"
       >

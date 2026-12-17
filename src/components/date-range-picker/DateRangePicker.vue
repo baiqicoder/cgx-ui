@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { useFloating } from '../../composables/use-floating'
 import { useClickOutside } from '../../composables/use-click-outside'
 import { useEscapeKey } from '../../composables/use-overlay'
@@ -29,7 +30,7 @@ const props = withDefaults(
     closeOnComplete?: boolean
   }>(),
   {
-    placeholder: () => ['开始日期', '结束日期'],
+    placeholder: undefined,
     size: 'md',
     clearable: true,
     format: 'YYYY-MM-DD',
@@ -47,6 +48,7 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, m, is, join } = useNamespace('date-range-picker')
+const { locale } = useLocale()
 
 const triggerRef = ref<HTMLElement | null>(null)
 const panelRef = ref<HTMLElement | null>(null)
@@ -73,7 +75,9 @@ const hasValue = computed(() => !!(parsed.value[0] || parsed.value[1]))
 const placeholders = computed<[string, string]>(() =>
   Array.isArray(props.placeholder)
     ? props.placeholder
-    : [props.placeholder, props.placeholder],
+    : props.placeholder !== undefined
+      ? [props.placeholder, props.placeholder]
+      : [locale.value.dateRangeStart, locale.value.dateRangeEnd],
 )
 
 const floating = useFloating({
@@ -198,7 +202,7 @@ defineExpose({ open: () => setOpen(true), close: () => setOpen(false) })
       v-if="clearable && hasValue && !disabled"
       type="button"
       :class="e('clear')"
-      aria-label="清空"
+      :aria-label="locale.clear"
       tabindex="-1"
       @mousedown.prevent
       @click="clear"
@@ -250,13 +254,13 @@ defineExpose({ open: () => setOpen(true), close: () => setOpen(false) })
 
         <footer :class="e('footer')">
           <span :class="e('hint')">
-            <template v-if="pendingStart && !pendingEnd">请选择结束日期</template>
+            <template v-if="pendingStart && !pendingEnd">{{ locale.dateRangePickEnd }}</template>
             <template v-else-if="pendingStart && pendingEnd">
               {{ formatDate(pendingStart, format) }} ~ {{ formatDate(pendingEnd, format) }}
             </template>
-            <template v-else>请选择开始日期</template>
+            <template v-else>{{ locale.dateRangePickStart }}</template>
           </span>
-          <button type="button" :class="e('reset')" @click="clear">清除</button>
+          <button type="button" :class="e('reset')" @click="clear">{{ locale.clear }}</button>
         </footer>
       </div>
     </transition>

@@ -45,7 +45,6 @@ const props = withDefaults(
     dropdownHeight: 264,
     virtualThreshold: 40,
     itemHeight: 34,
-    emptyText: '没有可选项',
     status: 'default',
   },
 )
@@ -152,6 +151,7 @@ const { locale } = useGlobalConfig()
 const size = useMergedSize(() => props.size)
 const disabled = useMergedDisabled(() => props.disabled)
 const placeholder = computed(() => props.placeholder ?? locale.value.selectPlaceholder)
+const emptyText = computed(() => props.emptyText ?? locale.value.selectEmpty)
 
 const setOpen = (next: boolean) => {
   if (disabled.value) return
@@ -356,7 +356,7 @@ const onBlur = () => {
         v-if="clearable && hasValue && !disabled"
         type="button"
         :class="e('clear')"
-        aria-label="清空"
+        :aria-label="locale.clear"
         tabindex="-1"
         @mousedown.prevent
         @click="clear"
@@ -389,7 +389,7 @@ const onBlur = () => {
           :class="b('dropdown-loading')"
         >
           <span :class="b('spinner')" aria-hidden="true" />
-          加载中…
+          {{ locale.loading }}
         </div>
 
         <div

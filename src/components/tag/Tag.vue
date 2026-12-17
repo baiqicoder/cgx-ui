@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { useMergedDisabled, useMergedSize } from '../config-provider/context'
 import { isLightColor } from '../color-picker/color-utils'
 import CgxIcon from '../icon/Icon.vue'
@@ -33,6 +34,7 @@ const emit = defineEmits<{
 }>()
 
 const { b, m, is, join } = useNamespace('tag')
+const { locale } = useLocale()
 
 /** 全局 size / disabled：由 ConfigProvider 提供，组件自己传了优先 */
 const size = useMergedSize(() => props.size)
@@ -103,7 +105,7 @@ const toggle = (event: MouseEvent | KeyboardEvent) => {
       v-if="closable"
       type="button"
       :class="b('close')"
-      aria-label="关闭"
+      :aria-label="locale.close"
       @click.stop="emit('close', $event)"
     >
       <CgxIcon name="close" :size="11" :stroke-width="2" />

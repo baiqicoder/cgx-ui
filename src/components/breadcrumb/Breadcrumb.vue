@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, provide, ref } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { BREADCRUMB_KEY } from './context'
 
 defineOptions({ name: 'CgxBreadcrumb' })
@@ -16,6 +17,7 @@ const props = withDefaults(
 )
 
 const { b, m, join } = useNamespace('breadcrumb')
+const { locale } = useLocale()
 
 const order = ref<number[]>([])
 
@@ -35,7 +37,7 @@ const classes = computed(() => join(b(), m(props.size)))
 </script>
 
 <template>
-  <nav :class="classes" aria-label="面包屑导航">
+  <nav :class="classes" :aria-label="locale.breadcrumbLabel">
     <ol :class="b('list')">
       <slot />
     </ol>

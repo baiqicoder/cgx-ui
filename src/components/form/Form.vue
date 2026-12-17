@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, provide, ref } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { FORM_CONTEXT_KEY, type FormItemContext, type FormRule } from './context'
 
 defineOptions({ name: 'CgxForm' })
@@ -27,6 +28,7 @@ const emit = defineEmits<{
 }>()
 
 const { b } = useNamespace('form')
+const { locale } = useLocale()
 
 const items = ref<FormItemContext[]>([])
 /** 挂载时的初始值快照，resetFields 用 */
@@ -76,7 +78,7 @@ const validate = async (): Promise<boolean> => {
     | undefined
 
   if (failed) {
-    const message = String(failed.reason?.message ?? failed.reason ?? '校验未通过')
+    const message = String(failed.reason?.message ?? failed.reason ?? locale.value.formFailed)
     emit('validate', undefined, false, message)
     if (props.scrollToError && typeof document !== 'undefined') {
       const el = document.querySelector('.cgx-form-item.cgx-is-error')

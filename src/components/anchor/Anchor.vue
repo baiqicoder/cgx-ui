@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { rafThrottle } from '../../utils'
 import type { AnchorItem } from './types'
 
@@ -27,6 +28,7 @@ const props = withDefaults(
 const emit = defineEmits<{ (e: 'change', href: string): void }>()
 
 const { b, e, is, join } = useNamespace('anchor')
+const { locale } = useLocale()
 
 const rootRef = ref<HTMLElement | null>(null)
 const activeHref = ref('')
@@ -164,7 +166,7 @@ defineExpose({ scrollTo, update, activeHref })
 </script>
 
 <template>
-  <nav ref="rootRef" :class="classes" :style="style" aria-label="页内导航">
+  <nav ref="rootRef" :class="classes" :style="style" :aria-label="locale.anchorLabel">
     <ul :class="e('list')">
       <li v-for="item in items" :key="item.href" :class="e('item')">
         <a

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import CgxIcon from '../icon/Icon.vue'
 import type { MessageItem } from './types'
 
@@ -16,6 +17,7 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, m, is, join } = useNamespace('message')
+const { locale } = useLocale()
 
 const ICON_MAP: Record<string, string> = {
   success: 'success',
@@ -49,7 +51,7 @@ const ICON_MAP: Record<string, string> = {
           v-if="item.closable"
           type="button"
           :class="e('close')"
-          aria-label="关闭"
+          :aria-label="locale.close"
           @click="emit('close', item.id)"
         >
           <CgxIcon name="close" :size="12" :stroke-width="2.2" />

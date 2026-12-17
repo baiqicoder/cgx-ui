@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { useScrollLock, useEscapeKey } from '../../composables/use-overlay'
 import { rafThrottle } from '../../utils'
 import CgxIcon from '../icon/Icon.vue'
@@ -44,9 +45,9 @@ const props = withDefaults(
     offset: 12,
     closable: true,
     maskOpacity: 0.62,
-    prevText: '上一步',
-    nextText: '下一步',
-    finishText: '完成',
+    prevText: undefined,
+    nextText: undefined,
+    finishText: undefined,
     maskClosable: false,
     escClosable: true,
     scrollIntoView: true,
@@ -62,6 +63,11 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, is, join } = useNamespace('tour')
+const { locale } = useLocale()
+/** 按钮文案没传时用文案包里的 */
+const prevText = computed(() => props.prevText ?? locale.value.prev)
+const nextText = computed(() => props.nextText ?? locale.value.next)
+const finishText = computed(() => props.finishText ?? locale.value.finish)
 
 const index = ref(props.startIndex)
 const spot = ref<{ top: number; left: number; width: number; height: number } | null>(null)
@@ -321,7 +327,7 @@ const classes = computed(() => join(b(), is('ready', ready.value)))
               v-if="closable"
               type="button"
               :class="e('close')"
-              aria-label="关闭引导"
+              :aria-label="locale.tourClose"
               @click="close"
             >
               <CgxIcon name="close" :size="14" :stroke-width="1.8" />

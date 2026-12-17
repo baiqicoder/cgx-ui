@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { rafThrottle } from '../../utils'
 import CgxIcon from '../icon/Icon.vue'
 
@@ -24,6 +25,7 @@ const props = withDefaults(
 )
 
 const { b, e, is, join } = useNamespace('backtop')
+const { locale } = useLocale()
 
 const visible = ref(false)
 const progress = ref(0)
@@ -104,7 +106,7 @@ const classes = computed(() => join(b(), is('visible', visible.value)))
       type="button"
       :class="classes"
       :style="style"
-      aria-label="回到顶部"
+      :aria-label="locale.backTop"
       @click="scrollToTop"
     >
       <svg v-if="showProgress" :class="e('ring')" viewBox="0 0 40 40" aria-hidden="true">

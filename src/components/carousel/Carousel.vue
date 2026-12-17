@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { addUnit } from '../../utils'
 import CgxIcon from '../icon/Icon.vue'
 import { CAROUSEL_CONTEXT_KEY } from './context'
@@ -50,6 +51,7 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, m, is, join } = useNamespace('carousel')
+const { locale, t } = useLocale()
 
 const active = ref(props.modelValue ?? 0)
 const uids = ref<number[]>([])
@@ -259,7 +261,7 @@ defineExpose({ next, prev, goTo, active })
     :style="rootStyle"
     role="region"
     aria-roledescription="carousel"
-    aria-label="轮播图"
+    :aria-label="locale.carouselLabel"
     tabindex="0"
     @mouseenter="onEnter"
     @mouseleave="onLeave"
@@ -282,7 +284,7 @@ defineExpose({ next, prev, goTo, active })
       type="button"
       :class="join(e('arrow'), e('arrow--prev'))"
       :disabled="!canPrev"
-      aria-label="上一张"
+      :aria-label="locale.carouselPrev"
       @click.stop="prev"
     >
       <CgxIcon :name="vertical ? 'chevron-up' : 'chevron-left'" :size="18" :stroke-width="1.8" />
@@ -293,7 +295,7 @@ defineExpose({ next, prev, goTo, active })
       type="button"
       :class="join(e('arrow'), e('arrow--next'))"
       :disabled="!canNext"
-      aria-label="下一张"
+      :aria-label="locale.carouselNext"
       @click.stop="next"
     >
       <CgxIcon :name="vertical ? 'chevron-down' : 'chevron-right'" :size="18" :stroke-width="1.8" />
@@ -311,7 +313,7 @@ defineExpose({ next, prev, goTo, active })
         :class="join(e('dot'), { 'cgx-is-active': i - 1 === active })"
         role="tab"
         :aria-selected="i - 1 === active"
-        :aria-label="`第 ${i} 张`"
+        :aria-label="t(locale.carouselSlide, { index: i })"
         @click.stop="goTo(i - 1)"
       />
     </div>

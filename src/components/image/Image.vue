@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { useScrollLock, useFocusReturn, useFocusTrap } from '../../composables/use-overlay'
 import { addUnit } from '../../utils'
 import CgxIcon from '../icon/Icon.vue'
@@ -28,7 +29,7 @@ const props = withDefaults(
     /** 占位底色 */
     placeholder?: string
   }>(),
-  { fit: 'cover', preview: false, lazy: true, fallbackText: '图片走丢了', radius: 8 },
+  { fit: 'cover', preview: false, lazy: true, radius: 8 },
 )
 
 const emit = defineEmits<{
@@ -38,6 +39,9 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, is, join } = useNamespace('image')
+const { locale } = useLocale()
+/** 加载失败占位文字没传时用文案包里的 */
+const fallbackText = computed(() => props.fallbackText ?? locale.value.imageMissing)
 
 const loaded = ref(false)
 const failed = ref(false)
@@ -221,26 +225,26 @@ const imageStyle = computed(() => ({
         :class="b('viewer')"
         role="dialog"
         aria-modal="true"
-        aria-label="图片预览"
+        :aria-label="locale.imagePreview"
         tabindex="-1"
         @click.self="closeViewer"
         @wheel="onViewerWheel"
       >
         <div :class="b('viewer-toolbar')">
-          <button type="button" aria-label="缩小" @click="zoom(-0.25)">
+          <button type="button" :aria-label="locale.imageZoomOut" @click="zoom(-0.25)">
             <CgxIcon name="minus" :size="16" />
           </button>
           <span :class="b('viewer-scale')">{{ Math.round(scale * 100) }}%</span>
-          <button type="button" aria-label="放大" @click="zoom(0.25)">
+          <button type="button" :aria-label="locale.imageZoomIn" @click="zoom(0.25)">
             <CgxIcon name="plus" :size="16" />
           </button>
-          <button type="button" aria-label="旋转" @click="rotate += 90">
+          <button type="button" :aria-label="locale.imageRotate" @click="rotate += 90">
             <CgxIcon name="refresh" :size="16" />
           </button>
-          <button type="button" aria-label="重置" @click="reset">
+          <button type="button" :aria-label="locale.reset" @click="reset">
             <CgxIcon name="photo" :size="16" />
           </button>
-          <button type="button" aria-label="关闭" @click="closeViewer">
+          <button type="button" :aria-label="locale.close" @click="closeViewer">
             <CgxIcon name="close" :size="16" />
           </button>
         </div>
@@ -259,7 +263,7 @@ const imageStyle = computed(() => ({
           v-if="sources.length > 1"
           type="button"
           :class="[b('viewer-arrow'), b('viewer-arrow--prev')]"
-          aria-label="上一张"
+          :aria-label="locale.carouselPrev"
           @click.stop="step(-1)"
         >
           <CgxIcon name="chevron-left" :size="22" />
@@ -268,7 +272,7 @@ const imageStyle = computed(() => ({
           v-if="sources.length > 1"
           type="button"
           :class="[b('viewer-arrow'), b('viewer-arrow--next')]"
-          aria-label="下一张"
+          :aria-label="locale.carouselNext"
           @click.stop="step(1)"
         >
           <CgxIcon name="chevron-right" :size="22" />

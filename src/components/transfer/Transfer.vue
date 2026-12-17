@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { useVirtualList } from '../../composables/use-virtual-list'
 import { addUnit } from '../../utils'
 import CgxIcon from '../icon/Icon.vue'
@@ -29,12 +30,12 @@ const props = withDefaults(
   }>(),
   {
     modelValue: () => [],
-    titles: () => ['待选', '已选'],
+    titles: undefined,
     filterable: false,
     height: 300,
     itemHeight: 36,
     virtualThreshold: 40,
-    emptyText: () => ['没有可选数据', '还没有选中任何项'],
+    emptyText: undefined,
     showButtons: true,
   },
 )
@@ -45,6 +46,15 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, is, join } = useNamespace('transfer')
+const { locale } = useLocale()
+/** 标题 / 空态文案没传时用文案包里的 */
+const titles = computed<[string, string]>(
+  () => props.titles ?? [locale.value.transferTitleSource, locale.value.transferTitleTarget],
+)
+const emptyText = computed<[string, string]>(
+  () =>
+    props.emptyText ?? [locale.value.transferEmptySource, locale.value.transferEmptyTarget],
+)
 
 const targetKeys = computed<TransferKey[]>(() => props.modelValue ?? [])
 const targetSet = computed(() => new Set(targetKeys.value))
@@ -204,7 +214,8 @@ defineExpose({ moveLeft, moveRight })
         <input
           :class="e('search-input')"
           :value="keywordLeft"
-          placeholder="搜索"
+          :placeholder="locale.transferSearch"
+          :aria-label="locale.search"
           @input="keywordLeft = ($event.target as HTMLInputElement).value"
         />
       </div>
@@ -247,7 +258,7 @@ defineExpose({ moveLeft, moveRight })
         type="button"
         :class="e('action')"
         :disabled="disabled || !checkedLeft.length"
-        aria-label="移入右侧"
+        :aria-label="locale.transferToRight"
         @click="moveRight"
       >
         <CgxIcon name="chevron-right" :size="15" :stroke-width="2" />
@@ -256,7 +267,7 @@ defineExpose({ moveLeft, moveRight })
         type="button"
         :class="e('action')"
         :disabled="disabled || !checkedRight.length"
-        aria-label="移回左侧"
+        :aria-label="locale.transferToLeft"
         @click="moveLeft"
       >
         <CgxIcon name="chevron-left" :size="15" :stroke-width="2" />
@@ -281,7 +292,8 @@ defineExpose({ moveLeft, moveRight })
         <input
           :class="e('search-input')"
           :value="keywordRight"
-          placeholder="搜索"
+          :placeholder="locale.transferSearch"
+          :aria-label="locale.search"
           @input="keywordRight = ($event.target as HTMLInputElement).value"
         />
       </div>

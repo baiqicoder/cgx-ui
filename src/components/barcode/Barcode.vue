@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { encodeBarcode, type BarcodeFormat, type BarcodeResult } from './barcode-codec'
 
 defineOptions({ name: 'CgxBarcode' })
@@ -50,6 +51,7 @@ const emit = defineEmits<{
 }>()
 
 const { b, is, join } = useNamespace('barcode')
+const { locale, t } = useLocale()
 
 const svgRef = ref<SVGSVGElement | null>(null)
 
@@ -148,7 +150,7 @@ const classes = computed(() =>
 /** 当前 SVG 序列化文本 */
 function serializeSvg(): string {
   const svg = svgRef.value
-  if (!svg) throw new Error('条形码还没有渲染')
+  if (!svg) throw new Error(locale.value.notRendered)
   return new XMLSerializer().serializeToString(svg)
 }
 
@@ -161,7 +163,7 @@ async function toDataURL(type = 'image/png', quality = 1): Promise<string> {
     const img = new Image()
     await new Promise<void>((resolve, reject) => {
       img.onload = () => resolve()
-      img.onerror = () => reject(new Error('条形码图片渲染失败'))
+      img.onerror = () => reject(new Error(locale.value.renderFailed))
       img.src = url
     })
     const scale = 2
@@ -169,7 +171,7 @@ async function toDataURL(type = 'image/png', quality = 1): Promise<string> {
     canvas.width = Math.max(1, Math.round(totalWidth.value * scale))
     canvas.height = Math.max(1, Math.round(totalHeight.value * scale))
     const ctx = canvas.getContext('2d')
-    if (!ctx) throw new Error('当前环境不支持 canvas')
+    if (!ctx) throw new Error(locale.value.canvasUnsupported)
     ctx.fillStyle = props.bgColor
     ctx.fillRect(0, 0, canvas.width, canvas.height)
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
@@ -204,7 +206,7 @@ defineExpose({ toDataURL, download, svgRef })
       xmlns="http://www.w3.org/2000/svg"
       shape-rendering="crispEdges"
       role="img"
-      :aria-label="label || `条形码 ${displayText}`"
+      :aria-label="label || t(locale.barcodeLabel, { text: displayText })"
     >
       <rect :width="totalWidth" :height="totalHeight" :fill="bgColor" />
       <path v-if="paths.normal" :class="b('bars')" :d="paths.normal" :fill="color" />
@@ -229,7 +231,7 @@ defineExpose({ toDataURL, download, svgRef })
     </svg>
 
     <div v-else :class="b('placeholder')">
-      {{ error ? '内容无法编码' : '暂无内容' }}
+      {{ error ? locale.barcodeInvalid : locale.barcodeEmpty }}
     </div>
   </div>
 </template>

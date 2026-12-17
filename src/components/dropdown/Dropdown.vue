@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { useFloating, type Placement } from '../../composables/use-floating'
 import { useClickOutside } from '../../composables/use-click-outside'
 import { useEscapeKey } from '../../composables/use-overlay'
@@ -39,6 +40,7 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, is, join } = useNamespace('dropdown')
+const { locale } = useLocale()
 
 const triggerRef = ref<HTMLElement | null>(null)
 const menuRef = ref<HTMLElement | null>(null)
@@ -95,7 +97,7 @@ const classes = computed(() => join(b(), is('open', open.value), is('disabled', 
   >
     <slot name="trigger">
       <button type="button" :class="b('default-trigger')" :disabled="disabled">
-        <slot>更多</slot>
+        <slot>{{ locale.more }}</slot>
         <CgxIcon :class="e('caret')" name="chevron-down" :size="13" :stroke-width="2" />
       </button>
     </slot>

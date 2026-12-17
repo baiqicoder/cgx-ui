@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { range } from '../../utils'
 
 defineOptions({ name: 'CgxRate' })
@@ -45,6 +46,7 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, m, is, join } = useNamespace('rate')
+const { locale, t } = useLocale()
 
 const hoverValue = ref<number | null>(null)
 
@@ -176,7 +178,7 @@ const onKeydown = (event: KeyboardEvent) => {
 const text = computed(() => {
   if (!props.showText) return ''
   const v = Math.round(displayValue.value)
-  return props.texts?.[v - 1] ?? (v ? `${v} 分` : '')
+  return props.texts?.[v - 1] ?? (v ? t(locale.value.rateText, { value: v }) : '')
 })
 
 const classes = computed(() =>

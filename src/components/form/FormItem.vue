@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { toArray } from '../../utils'
 import { FORM_CONTEXT_KEY, FORM_ITEM_KEY, type FormRule } from './context'
 
@@ -24,6 +25,7 @@ const props = withDefaults(
 )
 
 const { b, e, m, is, join } = useNamespace('form-item')
+const { locale, t } = useLocale()
 const form = inject(FORM_CONTEXT_KEY, null)
 
 const error = ref('')
@@ -67,19 +69,20 @@ const isEmpty = (v: unknown) => {
 }
 
 const defaultMessage = (rule: FormRule, value: unknown): string => {
-  const label = props.label ?? props.prop ?? '此项'
-  if (rule.required) return `${label}不能为空`
-  if (rule.type === 'email') return '请输入有效的邮箱地址'
-  if (rule.type === 'url') return '请输入有效的网址'
-  if (rule.type === 'number') return `${label}必须是数字`
-  if (rule.len !== undefined) return `${label}长度必须为 ${rule.len}`
+  const L = locale.value
+  const label = props.label ?? props.prop ?? L.formThisField
+  if (rule.required) return t(L.formRequired, { label })
+  if (rule.type === 'email') return L.formEmail
+  if (rule.type === 'url') return L.formUrl
+  if (rule.type === 'number') return t(L.formNumber, { label })
+  if (rule.len !== undefined) return t(L.formLen, { label, len: rule.len })
   if (rule.min !== undefined && rule.max !== undefined)
-    return `${label}长度需在 ${rule.min} 到 ${rule.max} 之间`
-  if (rule.min !== undefined) return `${label}不能少于 ${rule.min}`
-  if (rule.max !== undefined) return `${label}不能超过 ${rule.max}`
-  if (rule.pattern) return `${label}格式不正确`
+    return t(L.formRange, { label, min: rule.min, max: rule.max })
+  if (rule.min !== undefined) return t(L.formMin, { label, min: rule.min })
+  if (rule.max !== undefined) return t(L.formMax, { label, max: rule.max })
+  if (rule.pattern) return t(L.formPattern, { label })
   void value
-  return `${label}校验未通过`
+  return t(L.formInvalid, { label })
 }
 
 const runRule = async (rule: FormRule, value: unknown): Promise<string> => {

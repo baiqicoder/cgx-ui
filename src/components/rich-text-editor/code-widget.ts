@@ -9,8 +9,32 @@
  */
 import { CODE_LANGUAGES, detectLanguage, rulesFor, tokenize } from '../code-block/tokenize'
 import type { Token } from '../code-block/tokenize'
+import { zhCN } from '../config-provider/locales'
 
 export const CODE_ATTR = 'data-rte-code'
+
+/** 代码块挂件的文案：由 RichTextEditor 按当前语言写入 */
+export interface CodeWidgetLabels {
+  lang: string
+  copy: string
+  copied: string
+  remove: string
+  content: string
+  plainText: string
+}
+
+let codeLabels: CodeWidgetLabels = {
+  lang: zhCN.codeLang,
+  copy: zhCN.codeCopy,
+  copied: zhCN.codeCopied,
+  remove: zhCN.codeRemove,
+  content: zhCN.codeContent,
+  plainText: zhCN.plainText,
+}
+
+export const setCodeWidgetLabels = (next: Partial<CodeWidgetLabels>) => {
+  codeLabels = { ...codeLabels, ...next }
+}
 /** 生成出来的装饰节点（行号 / 高亮层）打这个标记，字数统计与选区逻辑会跳过 */
 export const IGNORE_ATTR = 'data-rte-ignore'
 
@@ -148,9 +172,10 @@ export const createCodeWidget = (prefix: string, code = '', lang?: string): HTML
   head.className = `${prefix}__code-head`
   head.setAttribute(IGNORE_ATTR, '1')
   // 语言选择：自绘下拉（原生 <select> 的样子跟组件完全不搭）
-  const langs = CODE_LANGUAGES.some((l) => l.value === language)
+  const langs = (CODE_LANGUAGES.some((l) => l.value === language)
     ? CODE_LANGUAGES
     : [...CODE_LANGUAGES, { value: language, label: language.toUpperCase() }]
+  ).map((l) => (l.value === 'text' ? { ...l, label: codeLabels.plainText } : l))
 
   const langWrap = document.createElement('div')
   langWrap.className = `${prefix}__code-lang`
@@ -158,7 +183,7 @@ export const createCodeWidget = (prefix: string, code = '', lang?: string): HTML
   const langBtn = document.createElement('button')
   langBtn.type = 'button'
   langBtn.className = `${prefix}__code-lang-btn`
-  langBtn.title = '代码语言'
+  langBtn.title = codeLabels.lang
   langBtn.setAttribute('aria-haspopup', 'listbox')
   langBtn.setAttribute('aria-expanded', 'false')
   langBtn.innerHTML = `<span class="${prefix}__code-lang-label"></span>${iconChevron(prefix)}`
@@ -275,17 +300,17 @@ export const createCodeWidget = (prefix: string, code = '', lang?: string): HTML
   }
 
   // 复制代码
-  const copyBtn = actBtn('copy', '复制代码', iconCopy(prefix) + iconCheck(prefix))
+  const copyBtn = actBtn('copy', codeLabels.copy, iconCopy(prefix) + iconCheck(prefix))
   copyBtn.addEventListener('click', (event) => {
     event.preventDefault()
     const text = codeOf(pre)
     // 反馈先给（clipboard 在部分宿主里会一直 pending，不能等它）
     const flash = () => {
       copyBtn.setAttribute('data-copied', '1')
-      copyBtn.title = '已复制'
+      copyBtn.title = codeLabels.copied
       setTimeout(() => {
         copyBtn.removeAttribute('data-copied')
-        copyBtn.title = '复制代码'
+        copyBtn.title = codeLabels.copy
       }, 1200)
     }
     const fallback = () => {
@@ -312,7 +337,7 @@ export const createCodeWidget = (prefix: string, code = '', lang?: string): HTML
   })
 
   // 删除整个代码块（自己拔掉节点后通知编辑器重新同步）
-  const removeBtn = actBtn('remove', '删除代码块', ICON_TRASH)
+  const removeBtn = actBtn('remove', codeLabels.remove, ICON_TRASH)
   removeBtn.addEventListener('click', (event) => {
     event.preventDefault()
     const host = pre.parentElement
@@ -363,7 +388,7 @@ export const createCodeWidget = (prefix: string, code = '', lang?: string): HTML
   input.setAttribute('wrap', 'off')
   input.setAttribute('autocapitalize', 'off')
   input.setAttribute('autocomplete', 'off')
-  input.setAttribute('aria-label', '代码内容')
+  input.setAttribute('aria-label', codeLabels.content)
   input.value = value
 
   area.append(hl, input)

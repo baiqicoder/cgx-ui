@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import CgxIcon from '../icon/Icon.vue'
 
 defineOptions({ name: 'CgxSider' })
@@ -39,6 +40,7 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, m, is, join } = useNamespace('sider')
+const { locale } = useLocale()
 
 const innerCollapsed = ref(props.collapsed ?? false)
 const collapsedState = computed(() => (props.collapsed !== undefined ? props.collapsed : innerCollapsed.value))
@@ -79,7 +81,7 @@ const classes = computed(() =>
       v-if="collapsible && triggerPosition === 'bottom'"
       type="button"
       :class="e('trigger')"
-      :aria-label="collapsedState ? '展开侧边栏' : '收起侧边栏'"
+      :aria-label="collapsedState ? locale.siderExpand : locale.siderCollapse"
       :aria-expanded="!collapsedState"
       @click="toggle"
     >

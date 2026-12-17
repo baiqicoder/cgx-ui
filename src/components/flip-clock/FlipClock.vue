@@ -14,6 +14,7 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { addUnit } from '../../utils'
 
 defineOptions({ name: 'CgxFlipClock' })
@@ -49,11 +50,11 @@ const props = withDefaults(
 )
 
 const { b, m, is, join } = useNamespace('flip-clock')
+const { locale, t } = useLocale()
 
 /** 翻页总时长，必须和 CSS 里的 0.24s × 2 对上 */
 const FLIP_MS = 480
 
-const WEEK = ['日', '一', '二', '三', '四', '五', '六']
 const pad = (n: number) => String(n).padStart(2, '0')
 const toDate = (v?: Date | number) => (v === undefined ? new Date() : new Date(v))
 
@@ -138,22 +139,31 @@ watch(flat, syncDigits, { immediate: true })
 
 const dateText = computed(() => {
   const d = now.value
-  return `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日`
+  const L = locale.value
+  return t(L.dateLabel, {
+    year: d.getFullYear(),
+    month: L.months[d.getMonth()],
+    day: d.getDate(),
+  })
 })
 
-const weekText = computed(() => `星期${WEEK[now.value.getDay()]}`)
+const weekText = computed(() => locale.value.weekdayNames[now.value.getDay()])
 
 const suffix = computed(() => {
   if (!props.hour12) return ''
-  return now.value.getHours() < 12 ? 'AM' : 'PM'
+  return now.value.getHours() < 12 ? locale.value.meridiemAm : locale.value.meridiemPm
 })
 
 const ariaLabel = computed(() => {
   const d = now.value
-  const parts = [`${d.getHours()} 点 ${d.getMinutes()} 分`]
-  if (props.showSecond) parts[0] += ` ${d.getSeconds()} 秒`
+  const L = locale.value
+  const parts = [
+    props.showSecond
+      ? t(L.timeLabelSecond, { hour: d.getHours(), minute: d.getMinutes(), second: d.getSeconds() })
+      : t(L.timeLabel, { hour: d.getHours(), minute: d.getMinutes() }),
+  ]
   if (props.showDate) parts.push(dateText.value)
-  return parts.join('，')
+  return parts.join(L.listSeparator)
 })
 
 /* ---------------- 走时 ---------------- */

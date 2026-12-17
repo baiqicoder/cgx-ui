@@ -12,6 +12,7 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { addUnit } from '../../utils'
 
 defineOptions({ name: 'CgxAnalogClock' })
@@ -44,6 +45,7 @@ const props = withDefaults(
 )
 
 const { b, m, is, join } = useNamespace('analog-clock')
+const { locale, t } = useLocale()
 
 const toDate = (v?: Date | number) => (v === undefined ? new Date() : new Date(v))
 
@@ -115,7 +117,7 @@ const dayText = computed(() => String(now.value.getDate()).padStart(2, '0'))
 
 const ariaLabel = computed(() => {
   const d = now.value
-  return `现在 ${d.getHours()} 点 ${d.getMinutes()} 分`
+  return t(locale.value.nowLabel, { hour: d.getHours(), minute: d.getMinutes() })
 })
 
 /* ---------------- 走时 ---------------- */

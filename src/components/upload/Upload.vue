@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { cx } from '../../utils'
 import CgxIcon from '../icon/Icon.vue'
 import CgxProgress from '../progress/Progress.vue'
@@ -63,6 +64,7 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, is, join } = useNamespace('upload')
+const { locale } = useLocale()
 
 const inputRef = ref<HTMLInputElement | null>(null)
 const dragOver = ref(false)
@@ -133,8 +135,8 @@ const defaultRequest: UploadRequestFn = (options: UploadRequestOptions) => {
       options.onError(new Error(`HTTP ${xhr.status}`))
     }
   })
-  xhr.addEventListener('error', () => options.onError(new Error('网络错误')))
-  xhr.addEventListener('abort', () => options.onError(new Error('已取消')))
+  xhr.addEventListener('error', () => options.onError(new Error(locale.value.uploadError)))
+  xhr.addEventListener('abort', () => options.onError(new Error(locale.value.uploadAborted)))
 
   if (options.action) {
     xhr.open('POST', options.action)
@@ -299,7 +301,7 @@ defineExpose({ openPicker, addFiles, remove, submit: () => files.value.filter((f
     >
       <CgxIcon name="upload" :size="26" :stroke-width="1.3" :class="e('dropzone-icon')" />
       <p :class="e('dropzone-text')">
-        把文件拖到这里，或 <span :class="e('link')">点击选择</span>
+        {{ locale.uploadDrop }} <span :class="e('link')">{{ locale.uploadChoose }}</span>
       </p>
       <p v-if="tip" :class="e('tip')">{{ tip }}</p>
     </div>
@@ -313,7 +315,7 @@ defineExpose({ openPicker, addFiles, remove, submit: () => files.value.filter((f
     >
       <slot>
         <CgxIcon name="paperclip" :size="15" />
-        选择文件
+        {{ locale.uploadButton }}
       </slot>
     </button>
 
@@ -358,7 +360,7 @@ defineExpose({ openPicker, addFiles, remove, submit: () => files.value.filter((f
           v-if="file.status === 'error'"
           type="button"
           :class="e('action')"
-          aria-label="重试"
+          :aria-label="locale.retry"
           @click="retry(file)"
         >
           <CgxIcon name="refresh" :size="13" />
@@ -366,7 +368,7 @@ defineExpose({ openPicker, addFiles, remove, submit: () => files.value.filter((f
         <button
           type="button"
           :class="cx(e('action'), e('action--remove'))"
-          aria-label="移除"
+          :aria-label="locale.remove"
           @click="remove(file)"
         >
           <CgxIcon name="close" :size="13" />

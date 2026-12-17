@@ -1,6 +1,42 @@
 import { createSSRApp, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import SmokeApp from './SmokeApp.vue'
+import {
+  CgxCalendar,
+  CgxCascader,
+  CgxColorPicker,
+  CgxConfigProvider,
+  CgxDatePicker,
+  CgxDigitalClock,
+  CgxEmpty,
+  CgxFlipClock,
+  CgxJsonViewer,
+  CgxPagination,
+  CgxSelect,
+  CgxSignature,
+  CgxTable,
+  CgxTagInput,
+  CgxTimePicker,
+  CgxTransfer,
+  CgxUpload,
+  CgxWordClock,
+  enUS,
+  formatMessage,
+  zhCN,
+} from '../src/index'
+
+/** 英文文案包下渲染的一小组组件，用来校验双语管道真的通了 */
+const I18N_EN = [
+  ['empty', 'Nothing here'],
+  ['pagination', 'in total'],
+  ['transfer-source', 'Available'],
+  ['transfer-target', 'Selected'],
+  ['weekday', 'Sun'],
+  ['table-empty', 'No data'],
+  ['upload-button', 'Choose files'],
+  ['json-item-count', '1 item'],
+  ['sign-undo', 'Undo'],
+] as const
 
 const EXPECT = [
   'cgx-alert',
@@ -123,6 +159,130 @@ const EXPECT = [
 async function main() {
   const app = createSSRApp({ render: () => h(SmokeApp) })
   const html = await renderToString(app)
+
+  // 双语：把同一组组件包在 enUS 的 ConfigProvider 里渲染，
+  // 内置文案应该全是英文；再不带 provider 渲染一次，应该是中文。
+  const i18nChildren = () => [
+    h(CgxEmpty),
+    h(CgxPagination, { total: 200 }),
+    h(CgxTransfer, { data: [{ key: 1, label: 'a' }] }),
+    h(CgxCalendar),
+    h(CgxTable, { columns: [{ key: 'a', title: 'A' }], data: [] }),
+    h(CgxUpload),
+    h(CgxJsonViewer, { data: { a: 1 } }),
+    h(CgxSignature),
+    h(CgxColorPicker),
+    h(CgxSelect, { options: [{ label: 'A', value: 'a' }] }),
+    h(CgxCascader, { options: [{ label: 'A', value: 'a' }] }),
+    h(CgxDatePicker),
+    h(CgxTimePicker),
+    h(CgxTagInput),
+    h(CgxWordClock),
+    // 12 小时制：上午 / 下午标记走文案包
+    h(CgxDigitalClock, { hour12: true }),
+    h(CgxFlipClock, { hour12: true }),
+  ]
+  const enHtml = await renderToString(
+    createSSRApp({
+      render: () =>
+        h(CgxConfigProvider, { locale: enUS, tag: 'template' }, { default: i18nChildren }),
+    }),
+  )
+  const zhHtml = await renderToString(createSSRApp({ render: () => h('div', i18nChildren()) }))
+  const cjk = /[\u4e00-\u9fff]/
+  const enCjk = (enHtml.match(cjk) ?? []).length
+  const i18nMiss = I18N_EN.filter(([, text]) => !enHtml.includes(text)).map(([k, t]) => `${k}:${t}`)
+  const zhOk =
+    zhHtml.includes('这里空空的') &&
+    zhHtml.includes('共') &&
+    // 12 小时制时钟：中文包里应是上午 / 下午（当前小时决定是哪一个）
+    (zhHtml.includes('上午') || zhHtml.includes('下午'))
+
+  console.log(`i18n en html length: ${enHtml.length}`)
+  console.log(`i18n en 残留中文数: ${enCjk}（应为 0）`)
+  console.log(`i18n 英文文案命中: ${I18N_EN.length - i18nMiss.length}/${I18N_EN.length}`)
+  console.log(`i18n 默认（中文）文案: ${zhOk ? 'OK' : 'FAIL'}`)
+
+  // 编码器报错文案 / 文字钟词表：两套包都要齐，英文包里不能有中文
+  const ENCODER_KEYS = [
+    'barcodeEncodeEmpty',
+    'barcodeBadChar',
+    'barcodeAsciiOnly',
+    'barcodeCharList',
+    'barcodeDigits',
+    'barcodeChecksum',
+    'qrCapacity',
+    'qrBadVersion',
+    'qrVersionOverflow',
+  ] as const
+  const encMiss = ENCODER_KEYS.filter((k) => !enUS[k] || cjk.test(enUS[k]))
+  const wordClockOk = !!zhCN.wordClockZh?.digits?.length && !!enUS.wordClockEn?.ones?.length
+  // 12 小时制的上午 / 下午标记：中文包是中文，英文包必须是 AM / PM
+  const meridiemOk =
+    zhCN.meridiemAm === '上午' &&
+    zhCN.meridiemPm === '下午' &&
+    enUS.meridiemAm === 'AM' &&
+    enUS.meridiemPm === 'PM'
+  console.log(`i18n 编码器报错键: ${ENCODER_KEYS.length - encMiss.length}/${ENCODER_KEYS.length}`)
+  console.log(`i18n 文字钟词表: ${wordClockOk ? 'OK' : 'FAIL'}`)
+  console.log(`i18n 12 小时制标记: ${meridiemOk ? 'OK' : 'FAIL'}`)
+
+  // 英文复数：{count|item|items} 按数量选词，1 用单数、其余用复数
+  const pluralCases: [string, string, number, string][] = [
+    ['commandCount', enUS.commandCount, 1, '1 item'],
+    ['commandCount', enUS.commandCount, 3, '3 items'],
+    ['jsonItemCount', enUS.jsonItemCount, 0, '0 items'],
+    ['rateText', enUS.rateText, 1, '1 star'],
+    ['tagMaxCount', enUS.tagMaxCount, 2, 'At most 2 tags'],
+    ['table-size', enUS.richTextTools['table-size'], 1, '1 row × 2 columns'],
+  ]
+  const pluralArgs = (n: number) => ({ count: n, value: n, max: n, rows: n, cols: 2 })
+  const pluralBad = pluralCases.filter(
+    ([, tpl, n, want]) => formatMessage(tpl, pluralArgs(n)) !== want,
+  )
+  // 死键（零引用）必须真的删掉了，别再被加回来
+  const deadKeys = ['noMatch', 'paginationGoto', 'expandRow', 'collapseRow']
+  const deadBack = deadKeys.filter((k) => k in (zhCN as unknown as Record<string, unknown>))
+  console.log(`i18n 英文复数: ${pluralBad.length ? 'FAIL' : 'OK'}`)
+  console.log(`i18n 无死键: ${deadBack.length ? 'FAIL' : 'OK'}`)
+  if (pluralBad.length) {
+    console.error(
+      'I18N PLURAL: ' +
+        pluralBad
+          .map(([k, tpl, n]) => `${k}(${n}) => ${formatMessage(tpl, pluralArgs(n))}`)
+          .join('; '),
+    )
+    process.exit(1)
+  }
+  if (deadBack.length) {
+    console.error('I18N DEAD KEY: 文案包里又出现了零引用的键: ' + deadBack.join(', '))
+    process.exit(1)
+  }
+  if (!meridiemOk) {
+    console.error('I18N MISSING: 12 小时制的上午 / 下午标记不对')
+    process.exit(1)
+  }
+  if (encMiss.length) {
+    console.error('I18N MISSING: 编码器报错键缺失或含中文: ' + encMiss.join(', '))
+    process.exit(1)
+  }
+  if (!wordClockOk) {
+    console.error('I18N MISSING: 文字钟词表缺失')
+    process.exit(1)
+  }
+
+  if (enCjk > 0) {
+    console.error(`I18N LEAK: 英文文案包下仍有 ${enCjk} 个中文字符`)
+    process.exit(1)
+  }
+  if (i18nMiss.length) {
+    console.error('I18N MISSING:', i18nMiss.join(', '))
+    process.exit(1)
+  }
+  if (!zhOk) {
+    console.error('I18N ZH BROKEN: 默认文案包没渲染出中文')
+    process.exit(1)
+  }
 
   const missing = EXPECT.filter((token) => !html.includes(token))
   const rowCount = (html.match(/cgx-table__row/g) ?? []).length

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import CgxAvatar from '../avatar/Avatar.vue'
 
 defineOptions({ name: 'CgxComment' })
@@ -25,6 +26,7 @@ const props = withDefaults(
 )
 
 const { b, e, m, is, join } = useNamespace('comment')
+const { locale } = useLocale()
 
 const classes = computed(() =>
   join(b(), m(props.size), is('nested', props.depth > 0), is('bordered', props.bordered)),
@@ -51,7 +53,7 @@ const style = computed(() => ({
             {{ author }}
           </span>
         </slot>
-        <span v-if="highlighted" :class="e('badge')">楼主</span>
+        <span v-if="highlighted" :class="e('badge')">{{ locale.posterBadge }}</span>
 
         <slot name="datetime">
           <time v-if="datetime" :class="e('datetime')">{{ datetime }}</time>

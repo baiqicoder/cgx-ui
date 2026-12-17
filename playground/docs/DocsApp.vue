@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { CgxIcon, CgxInput, CgxScrollbar, THEMES, useTheme } from '../../src/index'
+import { CgxConfigProvider, CgxIcon, CgxInput, CgxScrollbar, enUS, localizeThemes, useTheme, zhCN } from '../../src/index'
 import LegacyApp from '../App.vue'
 import MemorialApp from '../memorial/MemorialApp.vue'
 import ComponentPage from './ComponentPage.vue'
@@ -9,7 +9,27 @@ import HomePage from './HomePage.vue'
 import { ALL_ENTRIES, findEntry } from './catalog'
 import { go, route } from './router'
 
-const { theme, setTheme } = useTheme()
+const { theme, setTheme, themes } = useTheme()
+
+/** 组件内置文案的语言：文档自身文案暂只有中文 */
+const LOCALE_KEY = 'cgx-doc-locale'
+const lang = ref<'zh-CN' | 'en-US'>(
+  typeof localStorage !== 'undefined' && localStorage.getItem(LOCALE_KEY) === 'en-US'
+    ? 'en-US'
+    : 'zh-CN',
+)
+const localePack = computed(() => (lang.value === 'zh-CN' ? zhCN : enUS))
+function setLang(next: 'zh-CN' | 'en-US') {
+  lang.value = next
+  if (typeof localStorage !== 'undefined') localStorage.setItem(LOCALE_KEY, next)
+}
+
+/**
+ * 主题按钮文字要跟着上面的中 / EN 开关走。useTheme() 返回的 themes 走 inject，
+ * 而 provider 就在本组件的模板里 —— setup 时还没 provide，拿到的永远是默认语言，
+ * 所以这里拿 localePack 自己算一遍。
+ */
+const themeList = computed(() => localizeThemes(localePack.value, themes.value))
 
 const keyword = ref('')
 const asideOpen = ref(false)
@@ -46,7 +66,8 @@ function onSearchEnter() {
 </script>
 
 <template>
-  <div v-if="route.name === 'legacy'" class="legacy-wrap">
+  <CgxConfigProvider :locale="localePack" tag="template">
+    <div v-if="route.name === 'legacy'" class="legacy-wrap">
     <LegacyApp />
     <button class="legacy-back" type="button" @click="go('')">← 返回文档</button>
   </div>
@@ -81,7 +102,7 @@ function onSearchEnter() {
 
       <div class="doc-themes">
         <button
-          v-for="t in THEMES"
+          v-for="t in themeList"
           :key="t.name"
           type="button"
           class="doc-theme"
@@ -89,6 +110,25 @@ function onSearchEnter() {
           @click="setTheme(t.name)"
         >
           {{ t.label }}
+        </button>
+      </div>
+
+      <div class="doc-themes doc-langs">
+        <button
+          type="button"
+          class="doc-theme"
+          :class="{ 'is-active': lang === 'zh-CN' }"
+          @click="setLang('zh-CN')"
+        >
+          中
+        </button>
+        <button
+          type="button"
+          class="doc-theme"
+          :class="{ 'is-active': lang === 'en-US' }"
+          @click="setLang('en-US')"
+        >
+          EN
         </button>
       </div>
 
@@ -126,4 +166,5 @@ function onSearchEnter() {
       <CgxIcon name="list" :size="16" />
     </button>
   </div>
+  </CgxConfigProvider>
 </template>

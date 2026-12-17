@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 
 defineOptions({ name: 'CgxEllipsis' })
 
@@ -27,8 +28,8 @@ const props = withDefaults(
   {
     rows: 1,
     expandable: false,
-    expandText: '展开',
-    collapseText: '收起',
+    expandText: undefined,
+    collapseText: undefined,
     maxRows: 0,
     tag: 'div',
     tooltip: true,
@@ -42,6 +43,10 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, is, join } = useNamespace('ellipsis')
+const { locale } = useLocale()
+/** 展开 / 收起文案没传时用文案包里的 */
+const expandText = computed(() => props.expandText ?? locale.value.expand)
+const collapseText = computed(() => props.collapseText ?? locale.value.collapse)
 
 /** 正文：text 优先，content 是兼容别名 */
 const textContent = computed(() => props.text ?? props.content ?? '')

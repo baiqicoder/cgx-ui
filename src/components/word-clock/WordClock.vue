@@ -13,6 +13,9 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
+import { enUS, zhCN } from '../config-provider/locales'
+import type { CgxLocale } from '../config-provider/locales'
 
 defineOptions({ name: 'CgxWordClock' })
 
@@ -43,24 +46,19 @@ const props = withDefaults(
 )
 
 const { b, m, is, join } = useNamespace('word-clock')
+const { locale, t } = useLocale()
+/** 中文走「时辰 + 汉字数字」，英文走英文数字 */
+const isZh = computed(() => String(locale.value.name ?? '').startsWith('zh'))
 
-const WEEK = ['日', '一', '二', '三', '四', '五', '六']
-const CN = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九']
-const SHICHEN = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥']
-const SHICHEN_RANGE = [
-  '二十三点到一点',
-  '一点到三点',
-  '三点到五点',
-  '五点到七点',
-  '七点到九点',
-  '九点到十一点',
-  '十一点到十三点',
-  '十三点到十五点',
-  '十五点到十七点',
-  '十七点到十九点',
-  '十九点到二十一点',
-  '二十一点到二十三点',
-]
+/** 汉字读法字表：取文案包里的那份（zhCN 一定带），换语言时跟着变 */
+type ZhWords = NonNullable<CgxLocale['wordClockZh']>
+const ZH_WORDS_FALLBACK = zhCN.wordClockZh as ZhWords
+const zhWords = computed<ZhWords>(() => locale.value.wordClockZh ?? ZH_WORDS_FALLBACK)
+
+/** 英文读法词表：同上，缺省回落英文文案包 */
+type EnWords = NonNullable<CgxLocale['wordClockEn']>
+const EN_WORDS_FALLBACK = enUS.wordClockEn as EnWords
+const enWords = computed<EnWords>(() => locale.value.wordClockEn ?? EN_WORDS_FALLBACK)
 
 const toDate = (v?: Date | number) => (v === undefined ? new Date() : new Date(v))
 
@@ -74,29 +72,38 @@ const classes = computed(() => join(b(), m(props.size), is('animate', props.anim
 /* ---------------- 中文数字 ---------------- */
 
 /** 0~59 转中文：零 / 七 / 十 / 十一 / 二十 / 二十七 / 五十九 */
-function cnNum(n: number): string {
-  if (n === 0) return '零'
-  if (n < 10) return CN[n]
-  if (n < 20) return '十' + (n % 10 ? CN[n % 10] : '')
+function cnNum(n: number, W: ZhWords): string {
+  if (n === 0) return W.digits[0]
+  if (n < 10) return W.digits[n]
+  if (n < 20) return W.ten + (n % 10 ? W.digits[n % 10] : '')
   const tens = Math.floor(n / 10)
   const ones = n % 10
-  return CN[tens] + '十' + (ones ? CN[ones] : '')
+  return W.digits[tens] + W.ten + (ones ? W.digits[ones] : '')
+}
+
+/** 0~59 转英文：zero / seven / ten / twenty-seven */
+function enNum(n: number, E: EnWords): string {
+  if (n < 20) return E.ones[n]
+  const tens = Math.floor(n / 10)
+  const ones = n % 10
+  return E.tens[tens] + (ones ? '-' + E.ones[ones] : '')
 }
 
 /** 年份逐位念：2026 → 二〇二六 */
-function cnYear(y: number): string {
+function cnYear(y: number, W: ZhWords): string {
   return String(y)
     .split('')
-    .map((c) => CN[Number(c)])
+    .map((c) => W.digits[Number(c)])
     .join('')
 }
 
 /* ---------------- 时辰 / 时段 ---------------- */
 
 const shichen = computed(() => {
+  const W = zhWords.value
   const h = now.value.getHours()
   const idx = Math.floor(((h + 1) % 24) / 2)
-  return { name: `${SHICHEN[idx]}时`, range: SHICHEN_RANGE[idx] }
+  return { name: `${W.shichen[idx]}${W.shichenUnit}`, range: W.shichenRanges[idx] }
 })
 
 /**
@@ -108,20 +115,23 @@ const period = computed(() => {
   const h = now.value.getHours()
   const min = now.value.getMinutes()
   const t = h + min / 60
-  if (t < 4.5) return '夜深'
-  if (t < 6) return '天将亮'
-  if (t < 8) return '清晨'
-  if (t < 11) return '上午'
-  if (t < 13) return '正午'
-  if (t < 17) return '午后'
+  let idx = 9
+  if (t < 4.5) idx = 0
+  else if (t < 6) idx = 1
+  else if (t < 8) idx = 2
+  else if (t < 11) idx = 3
+  else if (t < 13) idx = 4
+  else if (t < 17) idx = 5
   // 黄昏留到 19 点：山里冬天 18:47 天刚擦黑，还算黄昏，不到「入夜」
-  if (t < 19) return '黄昏'
-  if (t < 21) return '入夜'
-  if (t < 23) return '夜里'
-  return '夜深'
+  else if (t < 19) idx = 6
+  else if (t < 21) idx = 7
+  else if (t < 23) idx = 8
+  return locale.value.wordClockPeriods[idx] ?? ''
 })
 
-const periodText = computed(() => `${shichen.value.name} · ${period.value}`)
+const periodText = computed(() =>
+  isZh.value ? `${shichen.value.name} · ${period.value}` : period.value,
+)
 
 /* ---------------- 时间文字 ---------------- */
 
@@ -129,20 +139,37 @@ const timeText = computed(() => {
   const d = now.value
   const h = d.getHours()
   const min = d.getMinutes()
-  const hh = `${cnNum(h)}点`
+  if (!isZh.value) {
+    const E = enWords.value
+    const hh = enNum(h % 12 || 12, E)
+    const mm = min === 0 ? E.oclock : enNum(min, E)
+    return props.showSecond ? `${hh} ${mm} ${enNum(d.getSeconds(), E)}` : `${hh} ${mm}`
+  }
+  const W = zhWords.value
+  const hh = `${cnNum(h, W)}${W.hour}`
   // 整点说「整」，比「零分」自然
-  const mm = min === 0 ? '整' : `${cnNum(min)}分`
+  const mm = min === 0 ? W.oclock : `${cnNum(min, W)}${W.minute}`
   if (!props.showSecond) return hh + mm
   const sec = d.getSeconds()
-  return `${hh}${mm}${cnNum(sec)}秒`
+  return `${hh}${mm}${cnNum(sec, W)}${W.second}`
 })
 
 const dateText = computed(() => {
   const d = now.value
-  const m = cnNum(d.getMonth() + 1)
-  const day = cnNum(d.getDate())
-  const week = props.showWeek ? ` 星期${WEEK[d.getDay()]}` : ''
-  return `${cnYear(d.getFullYear())}年${m}月${day}日${week}`
+  const L = locale.value
+  if (!isZh.value) {
+    const base = t(L.wordClockDate, {
+      year: d.getFullYear(),
+      month: L.months[d.getMonth()],
+      day: d.getDate(),
+    })
+    return props.showWeek ? `${base} ${L.weekdayNames[d.getDay()]}` : base
+  }
+  const W = zhWords.value
+  const m = cnNum(d.getMonth() + 1, W)
+  const day = cnNum(d.getDate(), W)
+  const week = props.showWeek ? ` ${W.week}${L.weekdays[d.getDay()]}` : ''
+  return `${cnYear(d.getFullYear(), W)}${W.year}${m}${W.month}${day}${W.day}${week}`
 })
 
 /** 逐字拆开渲染，每个字一个 span 才能错开动画 */
@@ -151,11 +178,15 @@ const dateChars = computed(() => dateText.value.split(''))
 
 const ariaLabel = computed(() => {
   const d = now.value
-  const parts = [`${d.getHours()} 点 ${d.getMinutes()} 分`]
-  if (props.showSecond) parts[0] += ` ${d.getSeconds()} 秒`
+  const L = locale.value
+  const parts = [
+    props.showSecond
+      ? t(L.timeLabelSecond, { hour: d.getHours(), minute: d.getMinutes(), second: d.getSeconds() })
+      : t(L.timeLabel, { hour: d.getHours(), minute: d.getMinutes() }),
+  ]
   if (props.showPeriod) parts.push(period.value)
   if (props.showDate) parts.push(dateText.value)
-  return parts.join('，')
+  return parts.join(L.listSeparator)
 })
 
 /* ---------------- 走时 ---------------- */

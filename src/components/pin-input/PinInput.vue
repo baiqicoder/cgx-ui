@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 
 defineOptions({ name: 'CgxPinInput' })
 
@@ -54,6 +55,7 @@ const emit = defineEmits<{
 }>()
 
 const { b, m, is, join } = useNamespace('pin-input')
+const { locale, t } = useLocale()
 
 const cells = ref<HTMLInputElement[]>([])
 const chars = ref<string[]>([])
@@ -255,7 +257,7 @@ defineExpose({ focus, clear, value })
 </script>
 
 <template>
-  <div :class="classes" role="group" :aria-label="label || `验证码，共 ${length} 位`">
+  <div :class="classes" role="group" :aria-label="label || t(locale.pinLabel, { length })">
     <template v-for="(_, index) in length" :key="index">
       <span
         v-if="groupSize > 0 && index > 0 && index % groupSize === 0"
@@ -273,7 +275,7 @@ defineExpose({ focus, clear, value })
         :autocomplete="otp ? 'one-time-code' : 'off'"
         :disabled="disabled"
         :readonly="readonly"
-        :aria-label="`第 ${index + 1} 位`"
+        :aria-label="t(locale.pinDigit, { index: index + 1 })"
         maxlength="1"
         @input="onInput(index, $event)"
         @keydown="onKeydown(index, $event)"

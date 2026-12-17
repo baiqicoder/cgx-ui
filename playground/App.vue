@@ -36,7 +36,6 @@ import {
   CgxTimelineItem,
   CgxTooltip,
   message,
-  THEMES,
   useTheme,
   type FormRule,
   type SelectOption,
@@ -65,7 +64,7 @@ import {
 } from '../src/index'
 import MoreSections from './MoreSections.vue'
 
-const { theme, setTheme } = useTheme()
+const { theme, setTheme, themes } = useTheme()
 
 /* ---------------- 新组件演示状态 ---------------- */
 const seg = ref<SegmentedValue>('album')
@@ -209,7 +208,7 @@ const onDropdown = (key: string) => {
   else message.info(`选择了：${key}`)
 }
 
-const themeLabel = computed(() => THEMES.find((t) => t.name === theme.value)?.label ?? '')
+const themeLabel = computed(() => themes.value.find((t) => t.name === theme.value)?.label ?? '')
 </script>
 
 <template>
@@ -225,7 +224,7 @@ const themeLabel = computed(() => THEMES.find((t) => t.name === theme.value)?.la
 
       <div class="pg-themes">
         <button
-          v-for="t in THEMES"
+          v-for="t in themes"
           :key="t.name"
           type="button"
           class="pg-theme"

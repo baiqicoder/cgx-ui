@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { addUnit } from '../../utils'
 import { encodeQR, type QRLevel, type QRMatrix } from './qrcode-core'
 
@@ -46,8 +47,8 @@ const props = withDefaults(
     bgColor: '#ffffff',
     iconSize: 0.22,
     status: 'active',
-    loadingText: '生成中…',
-    expiredText: '二维码已失效',
+    loadingText: undefined,
+    expiredText: undefined,
   },
 )
 
@@ -57,6 +58,7 @@ const emit = defineEmits<{
 }>()
 
 const { b, m, is, join } = useNamespace('qrcode')
+const { locale } = useLocale()
 
 const svgRef = ref<SVGSVGElement | null>(null)
 
@@ -123,8 +125,8 @@ const classes = computed(() =>
 const label = computed(() => props.label ?? props.value)
 
 const overlayText = computed(() => {
-  if (props.status === 'loading') return props.loadingText
-  if (props.status === 'expired') return props.expiredText
+  if (props.status === 'loading') return props.loadingText ?? locale.value.qrLoading
+  if (props.status === 'expired') return props.expiredText ?? locale.value.qrExpired
   return ''
 })
 
@@ -136,7 +138,7 @@ function handleClick() {
 /** 当前 SVG 序列化后的文本（用于转图片） */
 function serializeSvg(): string {
   const svg = svgRef.value
-  if (!svg) throw new Error('二维码还没有渲染')
+  if (!svg) throw new Error(locale.value.notRendered)
   return new XMLSerializer().serializeToString(svg)
 }
 
@@ -149,7 +151,7 @@ async function toDataURL(type = 'image/png', quality = 1): Promise<string> {
     const img = new Image()
     await new Promise<void>((resolve, reject) => {
       img.onload = () => resolve()
-      img.onerror = () => reject(new Error('二维码图片渲染失败'))
+      img.onerror = () => reject(new Error(locale.value.renderFailed))
       img.src = url
     })
     const side = typeof props.size === 'number' ? props.size : img.width || 160
@@ -158,7 +160,7 @@ async function toDataURL(type = 'image/png', quality = 1): Promise<string> {
     canvas.width = side * scale
     canvas.height = side * scale
     const ctx = canvas.getContext('2d')
-    if (!ctx) throw new Error('当前环境不支持 canvas')
+    if (!ctx) throw new Error(locale.value.canvasUnsupported)
     ctx.fillStyle = props.bgColor
     ctx.fillRect(0, 0, canvas.width, canvas.height)
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
@@ -186,7 +188,7 @@ defineExpose({ toDataURL, download, svgRef })
     <div
       :class="b('canvas')"
       role="img"
-      :aria-label="label || '二维码'"
+      :aria-label="label || locale.qrLabel"
       :aria-busy="status === 'loading'"
       @click="handleClick"
     >
@@ -216,12 +218,12 @@ defineExpose({ toDataURL, download, svgRef })
       <div v-if="overlayText" :class="join(b('mask'), m(status))">
         <span v-if="status === 'loading'" :class="b('spinner')" aria-hidden="true" />
         <span :class="b('mask-text')">{{ overlayText }}</span>
-        <span v-if="status === 'expired'" :class="b('refresh')">点击刷新</span>
+        <span v-if="status === 'expired'" :class="b('refresh')">{{ locale.qrRefresh }}</span>
       </div>
 
       <!-- 内容为空 / 编码失败 -->
       <div v-else-if="!matrix" :class="join(b('mask'), m('error'))">
-        <span :class="b('mask-text')">{{ error ? '内容过长，无法生成' : '暂无内容' }}</span>
+        <span :class="b('mask-text')">{{ error ? locale.qrTooLong : locale.qrEmpty }}</span>
       </div>
     </div>
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { addUnit } from '../../utils'
 import CgxIcon from '../icon/Icon.vue'
 
@@ -40,6 +41,7 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, m, is, join } = useNamespace('marquee')
+const { locale } = useLocale()
 
 /** 合并 text / items，最终统一按列表处理 */
 const list = computed<string[]>(() => {
@@ -88,7 +90,7 @@ const style = computed(() => ({
       v-if="closable"
       type="button"
       :class="e('close')"
-      aria-label="关闭"
+      :aria-label="locale.close"
       @click="emit('close')"
     >
       <CgxIcon name="close" :size="11" :stroke-width="2.4" />

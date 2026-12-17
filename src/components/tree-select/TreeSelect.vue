@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { useFloating } from '../../composables/use-floating'
 import { useClickOutside } from '../../composables/use-click-outside'
 import { useEscapeKey } from '../../composables/use-overlay'
@@ -40,12 +41,11 @@ const props = withDefaults(
     closeOnSelect?: boolean
   }>(),
   {
-    placeholder: '请选择',
     size: 'md',
     maxTagCount: 3,
     dropdownHeight: 300,
     virtualThreshold: 80,
-    emptyText: '没有可选项',
+    emptyText: undefined,
     lazy: false,
     status: 'default',
   },
@@ -60,6 +60,10 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, m, is, join } = useNamespace('tree-select')
+const { locale } = useLocale()
+/** 占位符 / 空态文案没传时用文案包里的 */
+const placeholder = computed(() => props.placeholder ?? locale.value.selectPlaceholder)
+const emptyText = computed(() => props.emptyText ?? locale.value.selectEmpty)
 
 const triggerRef = ref<HTMLElement | null>(null)
 const panelRef = ref<HTMLElement | null>(null)
@@ -198,7 +202,7 @@ defineExpose({ open: () => setOpen(true), close: () => setOpen(false) })
             v-if="!disabled"
             type="button"
             :class="e('tag-close')"
-            aria-label="移除"
+            :aria-label="locale.remove"
             @click.stop="removeTag(tag.key)"
           >
             <CgxIcon name="close" :size="9" :stroke-width="2.6" />
@@ -215,7 +219,7 @@ defineExpose({ open: () => setOpen(true), close: () => setOpen(false) })
         v-if="clearable && hasValue && !disabled"
         type="button"
         :class="e('clear')"
-        aria-label="清空"
+        :aria-label="locale.clear"
         tabindex="-1"
         @mousedown.prevent
         @click="clear"

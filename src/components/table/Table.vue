@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
 import { useClickOutside } from '../../composables/use-click-outside'
 import { useVirtualList } from '../../composables/use-virtual-list'
+import { useLocale } from '../../composables/use-locale'
 import { cx } from '../../utils'
 import CgxIcon from '../icon/Icon.vue'
 import CgxEmpty from '../empty/Empty.vue'
@@ -66,7 +67,7 @@ const props = withDefaults(
     resizable: false,
     minColumnWidth: 72,
     loading: false,
-    emptyText: '暂无数据',
+    emptyText: undefined,
     selectable: false,
     selectionWidth: 44,
     columnSettings: false,
@@ -85,6 +86,9 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, m, is, join } = useNamespace('table')
+const { locale } = useLocale()
+/** 没传 emptyText 时用文案包里的空态文案 */
+const mergedEmptyText = computed(() => props.emptyText ?? locale.value.tableEmpty)
 
 const sortKey = ref('')
 const sortOrder = ref<SortOrder>(null)
@@ -102,7 +106,7 @@ const sortedData = computed<Row[]>(() => {
     const va = a[key]
     const vb = b[key]
     if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * dir
-    return String(va ?? '').localeCompare(String(vb ?? ''), 'zh-Hans-CN') * dir
+    return String(va ?? '').localeCompare(String(vb ?? ''), locale.value.name) * dir
   })
 })
 
@@ -583,10 +587,10 @@ const fixedIcon = (col: TableColumn) => {
 const fixedTitle = (col: TableColumn) => {
   const f = fixedOf(col)
   return f === 'left'
-    ? '已冻结在左侧，点击改到右侧'
+    ? locale.value.tableFrozenLeft
     : f === 'right'
-      ? '已冻结在右侧，点击取消'
-      : '冻结到左侧'
+      ? locale.value.tableFrozenRight
+      : locale.value.tableFreezeLeft
 }
 
 /* ---------------- 卡片模式 ---------------- */
@@ -653,14 +657,14 @@ const classes = computed(() =>
           @click="settingsOpen = !settingsOpen"
         >
           <CgxIcon name="settings" :size="14" />
-          <span>列设置</span>
+          <span>{{ locale.tableColumnSettings }}</span>
           <span :class="e('settings-count')">{{ visibleColumns.length }}/{{ allColumns.length }}</span>
         </button>
 
-        <div v-if="settingsOpen" :class="e('settings-panel')" role="dialog" aria-label="列设置">
+        <div v-if="settingsOpen" :class="e('settings-panel')" role="dialog" :aria-label="locale.tableColumnSettings">
           <div :class="e('settings-head')">
-            <span>拖动排序，勾选显示</span>
-            <button type="button" :class="e('settings-reset')" @click="resetColumnState">重置</button>
+            <span>{{ locale.tableColumnSettingsTip }}</span>
+            <button type="button" :class="e('settings-reset')" @click="resetColumnState">{{ locale.reset }}</button>
           </div>
           <ul :class="e('settings-list')">
             <li
@@ -873,7 +877,7 @@ const classes = computed(() =>
 
       <div v-if="!rows.length && !loading" :class="e('empty')">
         <slot name="empty">
-          <CgxEmpty :description="emptyText" size="sm" />
+          <CgxEmpty :description="mergedEmptyText" size="sm" />
         </slot>
       </div>
       </div>
@@ -931,7 +935,7 @@ const classes = computed(() =>
 
       <div v-if="!rows.length && !loading" :class="e('empty')">
         <slot name="empty">
-          <CgxEmpty :description="emptyText" size="sm" />
+          <CgxEmpty :description="mergedEmptyText" size="sm" />
         </slot>
       </div>
     </div>

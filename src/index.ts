@@ -323,6 +323,7 @@ export {
   zhCN,
   enUS,
   LOCALES,
+  getLocale,
 } from './components/config-provider'
 export type {
   CgxLocale,

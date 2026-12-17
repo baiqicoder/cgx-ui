@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import CgxIcon from '../icon/Icon.vue'
 
 defineOptions({ name: 'CgxPageHeader' })
@@ -23,6 +24,7 @@ withDefaults(
 const emit = defineEmits<{ (e: 'back', event: MouseEvent): void }>()
 
 const { b, e, is, join } = useNamespace('page-header')
+const { locale } = useLocale()
 </script>
 
 <template>
@@ -32,7 +34,7 @@ const { b, e, is, join } = useNamespace('page-header')
         v-if="back"
         type="button"
         :class="e('back')"
-        aria-label="返回"
+        :aria-label="locale.back"
         @click="emit('back', $event)"
       >
         <CgxIcon name="arrow-left" :size="16" :stroke-width="1.8" />

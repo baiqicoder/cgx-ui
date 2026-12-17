@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { useFloating } from '../../composables/use-floating'
 import { useClickOutside } from '../../composables/use-click-outside'
 import { useEscapeKey } from '../../composables/use-overlay'
@@ -42,7 +43,7 @@ const props = withDefaults(
   }>(),
   {
     modelValue: '',
-    placeholder: '选择颜色',
+    placeholder: undefined,
     size: 'md',
     clearable: true,
     presets: () => [
@@ -71,6 +72,9 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, m, is, join } = useNamespace('color-picker')
+const { locale } = useLocale()
+/** 占位符没传时用文案包里的 */
+const placeholder = computed(() => props.placeholder ?? locale.value.colorPlaceholder)
 
 const triggerRef = ref<HTMLElement | null>(null)
 const panelRef = ref<HTMLElement | null>(null)
@@ -321,7 +325,7 @@ defineExpose({ open: () => setOpen(true), close: () => setOpen(false) })
       v-if="clearable && modelValue && !disabled"
       type="button"
       :class="e('clear')"
-      aria-label="清空"
+      :aria-label="locale.clear"
       tabindex="-1"
       @mousedown.prevent
       @click="clear"
@@ -351,7 +355,7 @@ defineExpose({ open: () => setOpen(true), close: () => setOpen(false) })
             max="359"
             :value="Math.round(draft.h)"
             :class="b('hue-input')"
-            aria-label="色相"
+            :aria-label="locale.hue"
             @input="onHueInput"
           />
         </div>
@@ -364,7 +368,7 @@ defineExpose({ open: () => setOpen(true), close: () => setOpen(false) })
             :value="Math.round(alpha * 100)"
             :class="[b('hue-input'), b('alpha-input')]"
             :style="alphaTrackStyle"
-            aria-label="透明度"
+            :aria-label="locale.alpha"
             @input="onAlphaInput"
           />
         </div>
@@ -376,7 +380,7 @@ defineExpose({ open: () => setOpen(true), close: () => setOpen(false) })
               :class="b('hex-input')"
               :value="hexInput"
               spellcheck="false"
-              aria-label="十六进制颜色"
+              :aria-label="locale.hexColor"
               @input="onHexInput"
               @blur="onHexCommit"
               @keydown.enter.prevent="onHexCommit"
@@ -386,8 +390,8 @@ defineExpose({ open: () => setOpen(true), close: () => setOpen(false) })
             v-if="canUseEyedropper"
             type="button"
             :class="b('eyedropper')"
-            title="吸管取色"
-            aria-label="吸管取色"
+            :title="locale.eyedropper"
+            :aria-label="locale.eyedropper"
             @click.stop="pickWithEyedropper"
           >
             <CgxIcon name="pipette" :size="13" :stroke-width="1.9" />
@@ -420,8 +424,8 @@ defineExpose({ open: () => setOpen(true), close: () => setOpen(false) })
         </div>
 
         <footer :class="b('footer')">
-          <button type="button" :class="b('cancel')" @click="setOpen(false)">取消</button>
-          <button type="button" :class="b('confirm')" @click="commit()">确定</button>
+          <button type="button" :class="b('cancel')" @click="setOpen(false)">{{ locale.cancel }}</button>
+          <button type="button" :class="b('confirm')" @click="commit()">{{ locale.confirm }}</button>
         </footer>
       </div>
     </transition>

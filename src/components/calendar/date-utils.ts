@@ -1,6 +1,11 @@
 /** 日期工具（不引 dayjs，保持零依赖） */
+import { zhCN } from '../config-provider/locales'
 
-export const WEEK_LABELS = ['日', '一', '二', '三', '四', '五', '六']
+/**
+ * 星期的单字缩写（日 / 一 / 二 …）。
+ * 中文取文案包里的那份（Calendar 直接用 locale.weekdays），这里只是兼容旧调用方。
+ */
+export const WEEK_LABELS = [...zhCN.weekdays]
 
 export const pad2 = (n: number) => String(n).padStart(2, '0')
 

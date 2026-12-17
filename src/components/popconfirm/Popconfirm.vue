@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useSlots } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { useFloating, type Placement } from '../../composables/use-floating'
 import CgxIcon from '../icon/Icon.vue'
 
@@ -27,9 +28,9 @@ const props = withDefaults(
     offset?: number
   }>(),
   {
-    title: '确定要执行这个操作吗？',
-    confirmText: '确定',
-    cancelText: '取消',
+    title: undefined,
+    confirmText: undefined,
+    cancelText: undefined,
     placement: 'top',
     type: 'primary',
     icon: 'warning',
@@ -46,6 +47,11 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, is, join } = useNamespace('popconfirm')
+const { locale } = useLocale()
+/** 标题 / 按钮文案没传时用文案包里的 */
+const title = computed(() => props.title ?? locale.value.popconfirmTitle)
+const confirmText = computed(() => props.confirmText ?? locale.value.confirm)
+const cancelText = computed(() => props.cancelText ?? locale.value.cancel)
 
 const triggerRef = ref<HTMLElement | null>(null)
 const panelRef = ref<HTMLElement | null>(null)

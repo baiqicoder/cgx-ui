@@ -1,3 +1,5 @@
+import { getCurrentLocale } from '../components/config-provider/context'
+
 /** 拼接 class，自动忽略 falsy 值 */
 export type ClassValue = string | false | null | undefined | Record<string, boolean | undefined>
 
@@ -73,8 +75,9 @@ export function range(start: number, end: number, step = 1): number[] {
   return out
 }
 
-/** 千分位 */
-export const formatNumber = (n: number) => n.toLocaleString('en-US')
+/** 千分位：不传 locale 时按当前文案包的语言分组（中文 1,234 / 英文 1,234） */
+export const formatNumber = (n: number, locale?: string) =>
+  n.toLocaleString(locale ?? getCurrentLocale().name)
 
 /** 把一个可能为 ref/getter 的值取出来（不引入 vue 依赖，由调用方保证） */
 export const noop = () => {}

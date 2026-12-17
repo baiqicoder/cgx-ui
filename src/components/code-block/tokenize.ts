@@ -1,4 +1,5 @@
 /** 极简词法切分：零依赖的代码高亮（CgxCodeBlock 与富文本编辑器的代码块共用） */
+import { zhCN } from '../config-provider/locales'
 
 export type TokenType =
   | 'plain'
@@ -116,7 +117,7 @@ export const highlightLines = (code: string, language: string): Token[][] => {
 
 /** 高亮支持的语言（代码块的语言选择器用） */
 export const CODE_LANGUAGES: { value: string; label: string }[] = [
-  { value: 'text', label: '纯文本' },
+  { value: 'text', label: zhCN.plainText },
   { value: 'js', label: 'JavaScript' },
   { value: 'ts', label: 'TypeScript' },
   { value: 'json', label: 'JSON' },

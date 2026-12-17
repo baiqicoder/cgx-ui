@@ -9,6 +9,24 @@
  * 输出统一为「模块位串」：'1' 表示深色条，'0' 表示空白。
  * 静区（quiet zone）不包含在内，由渲染层补。
  */
+import { getCurrentLocale } from '../config-provider/context'
+import { formatMessage } from '../../composables/use-locale'
+
+/** 本模块用到的报错文案键 */
+type MsgKey =
+  | 'barcodeEncodeEmpty'
+  | 'barcodeBadChar'
+  | 'barcodeAsciiOnly'
+  | 'barcodeCharList'
+  | 'barcodeDigits'
+  | 'barcodeChecksum'
+
+/**
+ * 报错文案：编码器是纯函数模块，拿不到 Vue 上下文，只能读当前全局语言。
+ * 组件层展示的是自己的文案（locale.barcodeInvalid），这些 Error 只给开发者看。
+ */
+const msg = (key: MsgKey, params?: Record<string, string | number>): string =>
+  formatMessage(getCurrentLocale()[key], params ?? {})
 
 /* ------------------------------------------------------------------ *
  * CODE128
@@ -87,13 +105,13 @@ function digitRun(text: string, i: number): number {
  * - 其余 → 用 B（可打印 ASCII）
  */
 export function encodeCode128(text: string): Code128Result {
-  if (!text) throw new Error('条形码内容不能为空')
+  if (!text) throw new Error(msg('barcodeEncodeEmpty'))
 
   const codes: number[] = []
   for (const ch of text) {
     const c = ch.charCodeAt(0)
     if (c < 0 || c > 126) {
-      throw new Error(`CODE128 不支持字符「${ch}」，仅支持 ASCII 0~126`)
+      throw new Error(msg('barcodeAsciiOnly', { char: ch }))
     }
   }
 
@@ -213,13 +231,13 @@ export interface Ean13Result {
 export function encodeEAN13(text: string): Ean13Result {
   const raw = text.replace(/[\s-]/g, '')
   if (!/^\d{12,13}$/.test(raw)) {
-    throw new Error('EAN-13 需要 12 或 13 位数字')
+    throw new Error(msg('barcodeDigits', { sym: 'EAN-13', range: '12/13' }))
   }
 
   const body = raw.slice(0, 12)
   const check = ean13Checksum(body)
   if (raw.length === 13 && Number(raw[12]) !== check) {
-    throw new Error(`EAN-13 校验位应为 ${check}，实际是 ${raw[12]}`)
+    throw new Error(msg('barcodeChecksum', { sym: 'EAN-13', check, actual: raw[12] }))
   }
   const code = body + check
 
@@ -265,12 +283,12 @@ export interface Ean8Result {
 /** 编码成 EAN-8。7 位自动补校验位，8 位会校验最后一位。 */
 export function encodeEAN8(text: string): Ean8Result {
   const raw = text.replace(/[\s-]/g, '')
-  if (!/^\d{7,8}$/.test(raw)) throw new Error('EAN-8 需要 7 或 8 位数字')
+  if (!/^\d{7,8}$/.test(raw)) throw new Error(msg('barcodeDigits', { sym: 'EAN-8', range: '7/8' }))
 
   const body = raw.slice(0, 7)
   const check = mod10Checksum(body)
   if (raw.length === 8 && Number(raw[7]) !== check) {
-    throw new Error(`EAN-8 校验位应为 ${check}，实际是 ${raw[7]}`)
+    throw new Error(msg('barcodeChecksum', { sym: 'EAN-8', check, actual: raw[7] }))
   }
   const code = body + check
 
@@ -292,12 +310,12 @@ export interface UpcAResult {
 /** 编码成 UPC-A。11 位自动补校验位，12 位会校验最后一位。 */
 export function encodeUPCA(text: string): UpcAResult {
   const raw = text.replace(/[\s-]/g, '')
-  if (!/^\d{11,12}$/.test(raw)) throw new Error('UPC-A 需要 11 或 12 位数字')
+  if (!/^\d{11,12}$/.test(raw)) throw new Error(msg('barcodeDigits', { sym: 'UPC-A', range: '11/12' }))
 
   const body = raw.slice(0, 11)
   const check = mod10Checksum(body)
   if (raw.length === 12 && Number(raw[11]) !== check) {
-    throw new Error(`UPC-A 校验位应为 ${check}，实际是 ${raw[11]}`)
+    throw new Error(msg('barcodeChecksum', { sym: 'UPC-A', check, actual: raw[11] }))
   }
   const code = body + check
 
@@ -346,7 +364,7 @@ export function code39Checksum(text: string): string {
   let sum = 0
   for (const ch of text.toUpperCase()) {
     const idx = CODE39_CHARS.indexOf(ch)
-    if (idx < 0) throw new Error(`CODE39 不支持字符「${ch}」`)
+    if (idx < 0) throw new Error(msg('barcodeBadChar', { sym: 'CODE39', char: ch }))
     sum += idx
   }
   return CODE39_CHARS[sum % 43]
@@ -362,12 +380,12 @@ export function encodeCode39(
   text: string,
   options: { checksum?: boolean; wide?: number } = {},
 ): Code39Result {
-  if (!text) throw new Error('条形码内容不能为空')
+  if (!text) throw new Error(msg('barcodeEncodeEmpty'))
   const wide = options.wide ?? 2
   const body = text.toUpperCase()
   for (const ch of body) {
     if (!CODE39_CHARS.includes(ch)) {
-      throw new Error(`CODE39 不支持字符「${ch}」，可用：${CODE39_CHARS}`)
+      throw new Error(msg('barcodeCharList', { sym: 'CODE39', char: ch, chars: CODE39_CHARS }))
     }
   }
   const checkChar = options.checksum ? code39Checksum(body) : ''
@@ -416,12 +434,12 @@ export interface Itf14Result {
 export function encodeITF14(text: string, options: { wide?: number } = {}): Itf14Result {
   const wide = options.wide ?? 3
   const raw = text.replace(/[\s-]/g, '')
-  if (!/^\d{13,14}$/.test(raw)) throw new Error('ITF-14 需要 13 或 14 位数字')
+  if (!/^\d{13,14}$/.test(raw)) throw new Error(msg('barcodeDigits', { sym: 'ITF-14', range: '13/14' }))
 
   const body = raw.slice(0, 13)
   const check = mod10Checksum(body)
   if (raw.length === 14 && Number(raw[13]) !== check) {
-    throw new Error(`ITF-14 校验位应为 ${check}，实际是 ${raw[13]}`)
+    throw new Error(msg('barcodeChecksum', { sym: 'ITF-14', check, actual: raw[13] }))
   }
   const code = body + check
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { useVirtualList } from '../../composables/use-virtual-list'
 import { addUnit } from '../../utils'
 import CgxIcon from '../icon/Icon.vue'
@@ -49,7 +50,7 @@ const props = withDefaults(
     indent: 18,
     itemHeight: 34,
     virtualThreshold: 80,
-    emptyText: '没有内容',
+    emptyText: undefined,
     lazy: false,
     selectable: true,
     animated: true,
@@ -68,6 +69,9 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, m, is, join, cssVars } = useNamespace('tree')
+const { locale } = useLocale()
+/** 没传 emptyText 时用文案包里的空态文案 */
+const emptyText = computed(() => props.emptyText ?? locale.value.treeEmpty)
 
 /** ---------------- 展开状态 ---------------- */
 const collectKeys = (nodes: TreeNode[], out: Key[] = []): Key[] => {
@@ -380,7 +384,7 @@ defineExpose({
               )
             "
             role="button"
-            :aria-label="row.flat.expanded ? '收起' : '展开'"
+            :aria-label="row.flat.expanded ? locale.collapse : locale.expand"
             :aria-busy="isLoading(row.flat.key) || undefined"
             @click.stop="toggleExpand(row.flat)"
           >

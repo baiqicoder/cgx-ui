@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { addUnit, clamp } from '../../utils'
 
 defineOptions({ name: 'CgxSignature' })
@@ -58,7 +59,7 @@ const props = withDefaults(
     exportType: 'image/png',
     exportQuality: 0.92,
     maxHistory: 30,
-    placeholder: '在此签名',
+    placeholder: undefined,
     showToolbar: true,
     smooth: true,
   },
@@ -74,6 +75,9 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, m, is, join } = useNamespace('signature')
+const { locale } = useLocale()
+/** 占位符没传时用文案包里的 */
+const placeholder = computed(() => props.placeholder ?? locale.value.signPlaceholder)
 
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const empty = ref(true)
@@ -334,8 +338,8 @@ defineExpose({ clear, undo, toDataURL, isEmpty: () => strokes.length === 0, redr
     </div>
 
     <div v-if="showToolbar" :class="e('toolbar')">
-      <button type="button" :class="e('action')" :disabled="disabled || empty" @click="undo">撤销</button>
-      <button type="button" :class="e('action')" :disabled="disabled || empty" @click="clear">清空</button>
+      <button type="button" :class="e('action')" :disabled="disabled || empty" @click="undo">{{ locale.signUndo }}</button>
+      <button type="button" :class="e('action')" :disabled="disabled || empty" @click="clear">{{ locale.signClear }}</button>
     </div>
   </div>
 </template>

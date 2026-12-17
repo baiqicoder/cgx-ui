@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { useMergedDisabled, useMergedSize } from '../config-provider/context'
 import CgxIcon from '../icon/Icon.vue'
 
@@ -50,6 +51,7 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, m, is, join } = useNamespace('input')
+const { locale } = useLocale()
 
 const inputRef = ref<HTMLInputElement | null>(null)
 const textareaRef = ref<HTMLTextAreaElement | null>(null)
@@ -214,7 +216,7 @@ defineExpose({ focus, blur, resize, inputRef, textareaRef })
       v-if="showClear"
       type="button"
       :class="e('clear')"
-      aria-label="清空"
+      :aria-label="locale.clear"
       tabindex="-1"
       @mousedown.prevent
       @click="clear"
@@ -226,7 +228,7 @@ defineExpose({ focus, blur, resize, inputRef, textareaRef })
       v-if="showPassword && type === 'password'"
       type="button"
       :class="e('clear')"
-      :aria-label="passwordVisible ? '隐藏密码' : '显示密码'"
+      :aria-label="passwordVisible ? locale.hidePassword : locale.showPassword"
       tabindex="-1"
       @mousedown.prevent
       @click="passwordVisible = !passwordVisible"

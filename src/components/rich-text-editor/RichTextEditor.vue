@@ -2,9 +2,11 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
 import { useMergedDisabled, useMergedSize } from '../config-provider/context'
+import { zhCN } from '../config-provider/locales'
 import { addUnit } from '../../utils'
 import { hexToHsv, hsvToHex, isLightColor } from '../color-picker/color-utils'
 import { DEFAULT_TOOLS, TOOL_DEFS } from './types'
+import { useLocale } from '../../composables/use-locale'
 import type { RichTextMediaKind, RichTextTool } from './types'
 import {
   CODE_ATTR,
@@ -17,6 +19,7 @@ import {
   isCodeWidget,
   renderCodeWidget,
   serializeCodeWidget,
+  setCodeWidgetLabels,
 } from './code-widget'
 
 defineOptions({ name: 'CgxRichTextEditor' })
@@ -76,6 +79,26 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, m, is, join } = useNamespace('rich-text-editor')
+const { locale, t } = useLocale()
+/** 工具栏 / 表格菜单标题：文案包优先，缺了回落到 TOOL_DEFS 里的中文 */
+const rtLabel = (key: string, fallback = '') => locale.value.richTextTools[key] ?? fallback
+const toolLabel = (tool: keyof typeof TOOL_DEFS) => rtLabel(tool, TOOL_DEFS[tool].label)
+/** 媒体名称（图片 / 视频 / 音频） */
+const mediaLabel = (kind: RichTextMediaKind) => locale.value.richTextMedia[kind] ?? kind
+/** 代码块挂件的标题也跟着语言走 */
+watch(
+  locale,
+  (L) =>
+    setCodeWidgetLabels({
+      lang: L.codeLang,
+      copy: L.codeCopy,
+      copied: L.codeCopied,
+      remove: L.codeRemove,
+      content: L.codeContent,
+      plainText: L.plainText,
+    }),
+  { immediate: true },
+)
 
 const rootRef = ref<HTMLElement | null>(null)
 const bodyRef = ref<HTMLElement | null>(null)
@@ -1222,12 +1245,6 @@ const confirmLink = () => {
 let pendingKind: RichTextMediaKind | null = null
 let uploadSeq = 0
 
-const MEDIA_LABEL: Record<RichTextMediaKind, string> = {
-  image: '图片',
-  video: '视频',
-  audio: '音频',
-}
-
 const kindOfFile = (file: File): RichTextMediaKind | null => {
   if (file.type.startsWith('image/')) return 'image'
   if (file.type.startsWith('video/')) return 'video'
@@ -1253,7 +1270,7 @@ const readAsDataUrl = (file: File) =>
   new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(String(reader.result ?? ''))
-    reader.onerror = () => reject(reader.error ?? new Error('文件读取失败'))
+    reader.onerror = () => reject(reader.error ?? new Error(locale.value.richTextFileReadFailed))
     reader.readAsDataURL(file)
   })
 
@@ -1306,12 +1323,12 @@ const insertMediaFile = async (file: File, kind: RichTextMediaKind) => {
   savedRange = null
   uploadSeq += 1
   const token = `u${uploadSeq}`
-  const label = MEDIA_LABEL[kind]
+  const label = mediaLabel(kind)
 
   // 先插一个占位，传完再换成真正的媒体标签
   insertHtmlAtRange(
     range,
-    `<span class="cgx-rich-text-editor__uploading" data-rte-upload="${token}" contenteditable="false">${label}上传中…</span>`,
+    `<span class="cgx-rich-text-editor__uploading" data-rte-upload="${token}" contenteditable="false">${t(locale.value.richTextUploading, { kind: label })}</span>`,
   )
 
   uploading.value = kind
@@ -1410,31 +1427,31 @@ const currentCell = (): HTMLTableCellElement | null => {
 
 type TableOp = 'row-add' | 'row-del' | 'col-add' | 'col-del' | 'remove'
 
-/** 贴在表格上的浮动操作按钮 */
+/** 贴在表格上的浮动操作按钮（标题取中文文案包，运行时由 locale 覆盖） */
 const TABLE_ACTIONS: { op: TableOp; label: string; path: string }[] = [
   {
     op: 'row-add',
-    label: '下方加一行',
+    label: zhCN.richTextTools['row-add'] ?? 'row-add',
     path: '<rect x="3" y="4" width="18" height="8" rx="1.5"/><path d="M3 8h18M9 4v8M15 4v8"/><path d="M12 15v6M9 18h6"/>',
   },
   {
     op: 'row-del',
-    label: '删除当前行',
+    label: zhCN.richTextTools['row-del'] ?? 'row-del',
     path: '<rect x="3" y="4" width="18" height="8" rx="1.5"/><path d="M3 8h18M9 4v8M15 4v8"/><path d="M9 18h6"/>',
   },
   {
     op: 'col-add',
-    label: '右侧加一列',
+    label: zhCN.richTextTools['col-add'] ?? 'col-add',
     path: '<rect x="3" y="4" width="8" height="16" rx="1.5"/><path d="M7 4v16M3 9h8M3 15h8"/><path d="M16 12h5M18.5 9.5v5"/>',
   },
   {
     op: 'col-del',
-    label: '删除当前列',
+    label: zhCN.richTextTools['col-del'] ?? 'col-del',
     path: '<rect x="3" y="4" width="8" height="16" rx="1.5"/><path d="M7 4v16M3 9h8M3 15h8"/><path d="M15.5 12h5"/>',
   },
   {
     op: 'remove',
-    label: '删除表格',
+    label: zhCN.richTextTools.remove ?? 'remove',
     path: '<path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/>',
   },
 ]
@@ -2089,8 +2106,8 @@ defineExpose({
             type="button"
             :class="join(e('tool'), is('active', isToolActive(tool)))"
             :data-tool="tool"
-            :title="TOOL_DEFS[tool].label"
-            :aria-label="TOOL_DEFS[tool].label"
+            :title="toolLabel(tool)"
+            :aria-label="toolLabel(tool)"
             :aria-pressed="isToolActive(tool)"
             :disabled="!editable || isBusy(tool)"
             @mousedown.prevent
@@ -2124,7 +2141,7 @@ defineExpose({
             @mousedown.prevent
           >
             <div :class="e('table-picker-title')">
-              {{ tableHover ? `${tableHover.rows} × ${tableHover.cols}` : '插入表格' }}
+              {{ tableHover ? t(rtLabel('table-size'), { rows: tableHover.rows, cols: tableHover.cols }) : rtLabel('insert-table') }}
             </div>
             <div :class="e('table-grid')" @mouseleave="tableHover = null">
               <button
@@ -2137,7 +2154,7 @@ defineExpose({
                     is('on', !!tableHover && cell.rows <= tableHover.rows && cell.cols <= tableHover.cols),
                   )
                 "
-                :aria-label="`${cell.rows} 行 ${cell.cols} 列`"
+                :aria-label="t(rtLabel('table-size'), { rows: cell.rows, cols: cell.cols })"
                 @mouseenter="tableHover = { rows: cell.rows, cols: cell.cols }"
                 @click="pickTable(cell.rows, cell.cols)"
               />
@@ -2167,7 +2184,7 @@ defineExpose({
               </div>
               <button type="button" :class="e('color-more')" @click="colorView = 'custom'">
                 <span :class="e('color-more-chip')" aria-hidden="true" />
-                <span :class="e('color-more-text')">自定义颜色</span>
+                <span :class="e('color-more-text')">{{ locale.richTextCustomColor }}</span>
                 <svg :class="e('color-more-arrow')" viewBox="0 0 16 16" aria-hidden="true">
                   <path
                     d="M6.2 3.6 10.6 8l-4.4 4.4"
@@ -2187,8 +2204,8 @@ defineExpose({
                 <button
                   type="button"
                   :class="e('picker-back')"
-                  title="返回预设色板"
-                  aria-label="返回预设色板"
+                  :title="locale.richTextBackToPreset"
+                  :aria-label="locale.richTextBackToPreset"
                   @click="colorView = 'preset'"
                 >
                   <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -2202,14 +2219,14 @@ defineExpose({
                     />
                   </svg>
                 </button>
-                <span :class="e('picker-title')">自定义颜色</span>
+                <span :class="e('picker-title')">{{ locale.richTextCustomColor }}</span>
                 <span :class="e('picker-preview')" :style="{ background: pickHex }" aria-hidden="true" />
               </div>
               <div
                 :class="e('picker-sv')"
                 :style="svStyle"
                 role="slider"
-                aria-label="饱和度与明度"
+                :aria-label="locale.richTextSaturationValue"
                 @pointerdown="onSvDown"
               >
                 <span :class="e('picker-knob')" :style="svKnobStyle" />
@@ -2221,7 +2238,7 @@ defineExpose({
                 step="1"
                 :value="Math.round(pickHue)"
                 :class="e('picker-hue')"
-                aria-label="色相"
+                :aria-label="locale.hue"
                 @input="onHueInput"
               />
               <div :class="e('picker-row')">
@@ -2232,15 +2249,15 @@ defineExpose({
                   placeholder="#e03131"
                   maxlength="7"
                   spellcheck="false"
-                  aria-label="颜色值"
+                  :aria-label="locale.richTextColorValue"
                   @input="onHexInput"
                   @keydown.enter.prevent="applyCustomColor"
                 />
-                <button type="button" :class="e('color-apply')" @click="applyCustomColor">应用</button>
+                <button type="button" :class="e('color-apply')" @click="applyCustomColor">{{ locale.richTextApply }}</button>
               </div>
             </div>
 
-            <button type="button" :class="e('pop-reset')" @click="applyColor('')">恢复默认</button>
+            <button type="button" :class="e('pop-reset')" @click="applyColor('')">{{ locale.richTextRestoreDefault }}</button>
           </div>
 
           <div
@@ -2260,7 +2277,7 @@ defineExpose({
                   is('on', activeLineHeight ? Number(activeLineHeight) === lh : lh === 1),
                 )
               "
-              :title="`${lh} 倍行高`"
+              :title="t(locale.richTextLineHeight, { value: lh })"
               @click="applyLineHeight(lh)"
             >
               {{ lh }}
@@ -2281,9 +2298,9 @@ defineExpose({
         @keydown.esc.prevent="closeLink"
       />
       <button type="button" :class="join(e('link-btn'), e('link-btn--primary'))" @click="confirmLink">
-        确定
+        {{ locale.confirm }}
       </button>
-      <button type="button" :class="e('link-btn')" @click="closeLink">取消</button>
+      <button type="button" :class="e('link-btn')" @click="closeLink">{{ locale.cancel }}</button>
     </div>
 
     <input
@@ -2325,15 +2342,15 @@ defineExpose({
       :class="e('table-actions')"
       :style="{ top: `${tableActions.top}px`, left: `${tableActions.left}px` }"
       role="toolbar"
-      aria-label="表格操作"
+      :aria-label="locale.richTextTableActions"
     >
       <button
         v-for="act in TABLE_ACTIONS"
         :key="act.op"
         type="button"
         :class="e('table-btn')"
-        :title="act.label"
-        :aria-label="act.label"
+        :title="rtLabel(act.op, act.label)"
+        :aria-label="rtLabel(act.op, act.label)"
         @mousedown.prevent
         @click="tableOp(act.op)"
       >

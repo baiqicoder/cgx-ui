@@ -1,6 +1,7 @@
 <script setup lang="ts" generic="T">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { useVirtualList } from '../../composables/use-virtual-list'
 import { addUnit } from '../../utils'
 
@@ -21,7 +22,7 @@ const props = withDefaults(
     /** 空状态文字 */
     emptyText?: string
   }>(),
-  { itemHeight: 44, height: 320, overscan: 6, loadMoreThreshold: 120, hasMore: false, emptyText: '暂无数据' },
+  { itemHeight: 44, height: 320, overscan: 6, loadMoreThreshold: 120, hasMore: false },
 )
 
 const emit = defineEmits<{
@@ -30,6 +31,9 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, join } = useNamespace('virtual-list')
+const { locale } = useLocale()
+/** 没传 emptyText 时用文案包里的空态文案 */
+const emptyText = computed(() => props.emptyText ?? locale.value.empty)
 
 const viewportRef = ref<HTMLElement | null>(null)
 
@@ -111,7 +115,7 @@ onBeforeUnmount(() => {
     </div>
 
     <div v-if="hasMore" :class="e('footer')">
-      <slot name="footer">加载中…</slot>
+      <slot name="footer">{{ locale.loading }}…</slot>
     </div>
   </div>
 </template>

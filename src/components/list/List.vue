@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import CgxSpin from '../spin/Spin.vue'
 import CgxEmpty from '../empty/Empty.vue'
 
@@ -28,7 +29,7 @@ const props = withDefaults(
     /** 每项可点击 */
     clickable?: boolean
   }>(),
-  { data: () => [], split: true, size: 'md', emptyText: '这里什么都没有', striped: false },
+  { data: () => [], split: true, size: 'md', striped: false },
 )
 
 const emit = defineEmits<{
@@ -36,6 +37,9 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, m, is, join } = useNamespace('list')
+const { locale } = useLocale()
+/** 没传 emptyText 时用文案包里的空态文案 */
+const emptyText = computed(() => props.emptyText ?? locale.value.listEmpty)
 
 const gridStyle = computed(() => {
   const g = props.grid

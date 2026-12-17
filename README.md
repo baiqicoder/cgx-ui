@@ -452,6 +452,51 @@ toneScale('#8c4a3f', 6)      // 同色相生成 6 级明暗阶，可用于主题
 
 ---
 
+## 国际化（中 / 英）
+
+内置文案集中在 `src/components/config-provider/locales.ts`，提供 `zhCN` / `enUS` 两套，组件里不再硬编码中文。
+
+```ts
+// 全局切换（应用入口）
+import { createApp } from 'vue'
+import CgxUI, { enUS } from 'cgx-ui'
+import 'cgx-ui/style.css'
+
+createApp(App).use(CgxUI, { locale: enUS }).mount('#app')
+```
+
+```vue
+<!-- 局部切换；只覆盖某几个字段也行 -->
+<CgxConfigProvider :locale="enUS">
+  <CgxPagination :total="120" show-size-changer />
+</CgxConfigProvider>
+
+<CgxConfigProvider :locale="{ confirm: 'Yes', cancel: 'No' }">
+  <CgxPopconfirm title="Delete this row?">…</CgxPopconfirm>
+</CgxConfigProvider>
+```
+
+组件内部统一用 `useLocale()`：
+
+```ts
+import { useLocale } from 'cgx-ui'
+
+const { locale, t } = useLocale()
+locale.value.confirm // 当前语言的文案
+t(locale.value.paginationTotal, { total: 120 }) // 带 {占位符} 的文案插值
+t(locale.value.commandCount, { count: 1 }) // {count|item|items} → "1 item"
+```
+
+需要按数量变词形的文案用 `{count|item|items}` 写法：数量为 1 取第一种，其余取第二种；给三种时数量为 0 取第三种（`{count|item|items|no items}`）。中文没有复数，写 `{count}` 就行。
+
+- 命令式 API（`dialog` / `message` / `notification`）在组件树外渲染，读的是 `applyGlobalConfig` / `ConfigProvider` 写下的全局语言快照，调用那一刻生效。
+- 已覆盖：空态、分页、表格（列设置 / 冻结列）、表单校验、上传、穿梭框、日期时间与日历、时钟（含文字钟的英文读法）、图片预览与裁剪、JSON 查看器、二维码 / 条形码、富文本工具栏、图表（系列名与大数单位）等。
+- 组件自带的文案（含条形码 / 二维码编码器抛出的 `Error`、图表默认标签、代码块语言名、文字钟的读法词表）都从文案包取；文案包缺键时的兜底指向 `zhCN`，不在组件里另写一份中文。
+- 新增文案键时请同时补 `zhCN` 与 `enUS`：`CgxLocale` 是强类型接口，漏一个会编译报错。
+- 演示站头部有「中 / EN」开关，可以直接对照两套文案。
+
+---
+
 ## 本地开发
 
 ```bash

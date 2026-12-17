@@ -9,6 +9,15 @@
  * 没有 canvas、没有 document 依赖，服务端渲染也能直接算出矩阵。
  */
 import { ALIGNMENT_POSITION, RS_BLOCK } from './qrcode-tables'
+import { getCurrentLocale } from '../config-provider/context'
+import { formatMessage } from '../../composables/use-locale'
+
+/** 本模块用到的报错文案键 */
+type MsgKey = 'qrCapacity' | 'qrBadVersion' | 'qrVersionOverflow'
+
+/** 报错文案：编码器拿不到 Vue 上下文，只能读当前全局语言 */
+const msg = (key: MsgKey, params?: Record<string, string | number>): string =>
+  formatMessage(getCurrentLocale()[key], params ?? {})
 
 export type QRLevel = 'L' | 'M' | 'Q' | 'H'
 export type QRMode = 'numeric' | 'alphanumeric' | 'byte'
@@ -306,13 +315,13 @@ export function encodeQR(text: string, options: QREncodeOptions = {}): QRMatrix 
         break
       }
     }
-    if (!version) throw new RangeError('二维码内容过长，40 版本也装不下')
+    if (!version) throw new RangeError(msg('qrCapacity'))
   }
-  if (version < 1 || version > 40) throw new RangeError('二维码版本只能是 1 ~ 40')
+  if (version < 1 || version > 40) throw new RangeError(msg('qrBadVersion'))
 
   const capacityBits = dataCapacityBytes(version, level) * 8
   if (requiredBits(content, mode, version) > capacityBits) {
-    throw new RangeError(`版本 ${version} 装不下这段内容`)
+    throw new RangeError(msg('qrVersionOverflow', { version }))
   }
 
   // 2. 位流：模式指示符 + 字符计数 + 数据 + 终止符 + 补齐

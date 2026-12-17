@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import CgxIcon from '../icon/Icon.vue'
 
 defineOptions({ name: 'CgxCopyText' })
@@ -25,8 +26,8 @@ const props = withDefaults(
     type: 'default',
     showIcon: true,
     duration: 1800,
-    successText: '已复制',
-    errorText: '复制失败',
+    successText: undefined,
+    errorText: undefined,
   },
 )
 
@@ -36,6 +37,7 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, m, is, join } = useNamespace('copy-text')
+const { locale, t } = useLocale()
 
 const state = ref<'idle' | 'done' | 'fail'>('idle')
 let timer: ReturnType<typeof setTimeout> | null = null
@@ -99,8 +101,8 @@ const icon = computed(() => {
 })
 
 const display = computed(() => {
-  if (state.value === 'done') return props.successText
-  if (state.value === 'fail') return props.errorText
+  if (state.value === 'done') return props.successText ?? locale.value.copied
+  if (state.value === 'fail') return props.errorText ?? locale.value.copyFailed
   return props.label ?? props.text ?? ''
 })
 
@@ -110,7 +112,7 @@ const classes = computed(() =>
 </script>
 
 <template>
-  <button type="button" :class="classes" :disabled="disabled" :aria-label="`复制：${text ?? ''}`" @click="copy">
+  <button type="button" :class="classes" :disabled="disabled" :aria-label="t(locale.copyLabel, { text: text ?? '' })" @click="copy">
     <CgxIcon v-if="showIcon" :name="icon" :size="size === 'lg' ? 15 : 13" :stroke-width="1.9" />
     <span :class="e('label')">{{ display }}</span>
   </button>

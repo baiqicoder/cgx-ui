@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import CgxIcon from '../icon/Icon.vue'
 
 defineOptions({ name: 'CgxFloatButton' })
@@ -46,6 +47,7 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, m, is, join } = useNamespace('float-button')
+const { locale } = useLocale()
 
 const showBackTop = ref(false)
 
@@ -108,7 +110,7 @@ const visible = computed(() => !props.backTop || showBackTop.value)
       :type="href ? undefined : 'button'"
       :class="classes"
       :style="style"
-      :aria-label="description ?? '浮动按钮'"
+      :aria-label="description ?? locale.floatButton"
       @click="onClick"
     >
       <span :class="e('inner')">

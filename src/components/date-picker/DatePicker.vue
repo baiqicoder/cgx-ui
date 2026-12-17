@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { useFloating } from '../../composables/use-floating'
 import { useClickOutside } from '../../composables/use-click-outside'
 import { useEscapeKey } from '../../composables/use-overlay'
@@ -30,7 +31,7 @@ const props = withDefaults(
     editable?: boolean
   }>(),
   {
-    placeholder: '选择日期',
+    placeholder: undefined,
     size: 'md',
     clearable: true,
     format: 'YYYY-MM-DD',
@@ -48,6 +49,9 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, m, is, join } = useNamespace('date-picker')
+const { locale } = useLocale()
+/** 占位符没传时用文案包里的 */
+const placeholder = computed(() => props.placeholder ?? locale.value.datePlaceholder)
 
 const triggerRef = ref<HTMLElement | null>(null)
 const panelRef = ref<HTMLElement | null>(null)
@@ -177,7 +181,7 @@ defineExpose({ open: () => setOpen(true), close: () => setOpen(false), focus: ()
       v-if="clearable && value && !disabled"
       type="button"
       :class="e('clear')"
-      aria-label="清空"
+      :aria-label="locale.clear"
       tabindex="-1"
       @mousedown.prevent
       @click="clear"

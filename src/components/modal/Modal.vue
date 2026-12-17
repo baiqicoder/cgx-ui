@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import {
   useScrollLock,
   useEscapeKey,
@@ -46,8 +47,8 @@ const props = withDefaults(
   {
     width: 480,
     footer: true,
-    confirmText: '确定',
-    cancelText: '取消',
+    confirmText: undefined,
+    cancelText: undefined,
     closable: true,
     maskClosable: true,
     escClosable: true,
@@ -67,6 +68,10 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, m, is, join } = useNamespace('modal')
+const { locale } = useLocale()
+/** 按钮文案没传时用文案包里的 */
+const confirmText = computed(() => props.confirmText ?? locale.value.confirm)
+const cancelText = computed(() => props.cancelText ?? locale.value.cancel)
 
 const open = computed(() => !!props.modelValue)
 const rendered = ref(open.value)
@@ -147,7 +152,7 @@ const classes = computed(() =>
               v-if="showCloseIcon"
               type="button"
               :class="e('close')"
-              aria-label="关闭"
+              :aria-label="locale.close"
               @click="close"
             >
               <CgxIcon name="close" :size="16" :stroke-width="1.8" />

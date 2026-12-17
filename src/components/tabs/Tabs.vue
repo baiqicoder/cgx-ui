@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, provide, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { TABS_CONTEXT_KEY, type TabPaneContext } from './context'
 
 defineOptions({ name: 'CgxTabs' })
@@ -33,6 +34,7 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, m, is, join } = useNamespace('tabs')
+const { locale } = useLocale()
 
 const panes = ref<TabPaneContext[]>([])
 const innerActive = ref(props.defaultActive ?? props.modelValue ?? '')
@@ -106,7 +108,7 @@ const onTabClose = (event: MouseEvent, pane: TabPaneContext) => {
           v-if="pane.closable"
           :class="e('tab-close')"
           role="button"
-          aria-label="关闭标签"
+          :aria-label="locale.closeTab"
           @click="onTabClose($event, pane)"
         >
           <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">

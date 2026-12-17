@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { useMergedDisabled, useMergedSize } from '../config-provider/context'
 import CgxIcon from '../icon/Icon.vue'
 
@@ -51,6 +52,7 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, m, is, join } = useNamespace('input-number')
+const { locale } = useLocale()
 
 const inputRef = ref<HTMLInputElement | null>(null)
 const focused = ref(false)
@@ -184,7 +186,7 @@ const classes = computed(() =>
       type="button"
       :class="join(e('btn'), e('btn--minus'))"
       :disabled="!canDecrease"
-      aria-label="减少"
+      :aria-label="locale.decrease"
       tabindex="-1"
       @mousedown.prevent="startHold(-1)"
       @mouseup="stopHold"
@@ -219,7 +221,7 @@ const classes = computed(() =>
       type="button"
       :class="join(e('btn'), e('btn--plus'))"
       :disabled="!canIncrease"
-      aria-label="增加"
+      :aria-label="locale.increase"
       tabindex="-1"
       @mousedown.prevent="startHold(1)"
       @mouseup="stopHold"
@@ -233,7 +235,7 @@ const classes = computed(() =>
         type="button"
         :class="join(e('btn'), e('btn--stack'))"
         :disabled="!canIncrease"
-        aria-label="增加"
+        :aria-label="locale.increase"
         tabindex="-1"
         @mousedown.prevent="startHold(1)"
         @mouseup="stopHold"
@@ -245,7 +247,7 @@ const classes = computed(() =>
         type="button"
         :class="join(e('btn'), e('btn--stack'))"
         :disabled="!canDecrease"
-        aria-label="减少"
+        :aria-label="locale.decrease"
         tabindex="-1"
         @mousedown.prevent="startHold(-1)"
         @mouseup="stopHold"

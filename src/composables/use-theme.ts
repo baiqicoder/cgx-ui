@@ -1,4 +1,8 @@
-import { computed, ref } from 'vue'
+import { computed, getCurrentInstance, ref } from 'vue'
+import { useLocale } from './use-locale'
+import { currentLocale } from '../components/config-provider/context'
+import type { CgxLocale } from '../components/config-provider/locales'
+import { zhCN } from '../components/config-provider/locales'
 
 export type ThemeName = 'album' | 'dusk' | 'lamp'
 
@@ -9,11 +13,11 @@ export interface ThemeMeta {
   dark: boolean
 }
 
-/** 三套预设主题，都关于「逝去的美好」 */
+/** 三套预设主题，都关于「逝去的美好」。名称与描述取中文文案包的 themes，切语言时由 localizeThemes 覆盖 */
 export const THEMES: ThemeMeta[] = [
-  { name: 'album', label: '旧相册', description: '泛黄的纸、褪色的朱砂', dark: false },
-  { name: 'dusk', label: '暮色', description: '雨后黄昏、灰蓝与旧紫', dark: false },
-  { name: 'lamp', label: '夜灯', description: '深夜台灯下的暖黄与旧木', dark: true },
+  { name: 'album', label: zhCN.themes.album.label, description: zhCN.themes.album.description, dark: false },
+  { name: 'dusk', label: zhCN.themes.dusk.label, description: zhCN.themes.dusk.description, dark: false },
+  { name: 'lamp', label: zhCN.themes.lamp.label, description: zhCN.themes.lamp.description, dark: true },
 ]
 
 const STORAGE_KEY = 'cgx-theme'
@@ -46,14 +50,30 @@ export function setTheme(name: ThemeName, target?: HTMLElement | null) {
   }
 }
 
+/**
+ * 把主题元信息翻成指定文案包里的名字。
+ * 抽成纯函数的原因：provider 渲染在自己模板里的组件（文档站就是）inject 拿不到自己
+ * provide 的 locale，只能把 localePack 直接传进来算。文案包缺键时回落到 THEMES 里的中文。
+ */
+export function localizeThemes(locale: CgxLocale, list: ThemeMeta[] = THEMES): ThemeMeta[] {
+  return list.map((t) => {
+    const l = locale.themes?.[t.name]
+    return l ? { ...t, label: l.label, description: l.description } : t
+  })
+}
+
 /** 在应用启动时调用一次：把已保存的主题刷到 <html> 上 */
 export function initTheme(name: ThemeName = currentTheme.value) {
   setTheme(name)
 }
 
 export function useTheme() {
+  // 允许在 setup 外调用（比如普通模块里取主题名）：拿不到 inject 就退回全局快照
+  const locale = getCurrentInstance() ? useLocale().locale : computed(() => currentLocale.value)
   const theme = computed(() => currentTheme.value)
-  const meta = computed(() => THEMES.find((t) => t.name === currentTheme.value) ?? THEMES[0])
+  /** 主题名 / 描述跟着当前语言走，文案包缺键时回落到 THEMES 里的中文 */
+  const themes = computed<ThemeMeta[]>(() => localizeThemes(locale.value))
+  const meta = computed(() => themes.value.find((t) => t.name === currentTheme.value) ?? themes.value[0])
   const isDark = computed(() => meta.value.dark)
 
   const toggleDark = () => setTheme(isDark.value ? 'album' : 'lamp')
@@ -63,5 +83,5 @@ export function useTheme() {
     setTheme(THEMES[(idx + 1) % THEMES.length].name)
   }
 
-  return { theme, meta, isDark, themes: THEMES, setTheme, toggleDark, cycle }
+  return { theme, meta, isDark, themes, setTheme, toggleDark, cycle }
 }

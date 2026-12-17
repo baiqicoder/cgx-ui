@@ -1,5 +1,7 @@
 /* 刻度与数值格式化 —— 只做「把任意区间切成好看的刻度」这一件事 */
 
+import { chartLabels } from './labels'
+
 export interface Ticks {
   /** 刻度下界（已对齐到 step 整数倍） */
   min: number
@@ -57,8 +59,9 @@ export function round(v: number, digits = 10): number {
 /** 大数缩写：12000 → 1.2万，1500000 → 150万 */
 export function formatCompact(value: number): string {
   const abs = Math.abs(value)
-  if (abs >= 1e8) return `${trimZero(value / 1e8)}亿`
-  if (abs >= 1e4) return `${trimZero(value / 1e4)}万`
+  const units = chartLabels().units
+  if (abs >= 1e8) return `${trimZero(value / 1e8)}${units[2] ?? ''}`
+  if (abs >= 1e4) return `${trimZero(value / 1e4)}${units[1] ?? ''}`
   if (abs >= 1e3) return `${trimZero(value / 1e3)}k`
   return String(round(value, 4))
 }

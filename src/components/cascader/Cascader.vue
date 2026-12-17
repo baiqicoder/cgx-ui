@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import { useFloating } from '../../composables/use-floating'
 import { useClickOutside } from '../../composables/use-click-outside'
 import { useEscapeKey } from '../../composables/use-overlay'
@@ -32,14 +33,14 @@ const props = withDefaults(
     name?: string
   }>(),
   {
-    placeholder: '请选择',
+    placeholder: undefined,
     size: 'md',
     clearable: true,
     separator: ' / ',
     columnHeight: 208,
     changeOnSelect: false,
     filterable: false,
-    emptyText: '没有可选项',
+    emptyText: undefined,
     status: 'default',
   },
 )
@@ -51,6 +52,10 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, m, is, join } = useNamespace('cascader')
+const { locale } = useLocale()
+/** 占位符 / 空态文案没传时用文案包里的 */
+const placeholder = computed(() => props.placeholder ?? locale.value.selectPlaceholder)
+const emptyText = computed(() => props.emptyText ?? locale.value.selectEmpty)
 
 const triggerRef = ref<HTMLElement | null>(null)
 const panelRef = ref<HTMLElement | null>(null)
@@ -382,7 +387,7 @@ defineExpose({ open: () => setOpen(true), close: () => setOpen(false) })
       v-if="clearable && hasValue && !disabled"
       type="button"
       :class="e('clear')"
-      aria-label="清空"
+      :aria-label="locale.clear"
       tabindex="-1"
       @mousedown.prevent
       @click="clear"
@@ -415,7 +420,8 @@ defineExpose({ open: () => setOpen(true), close: () => setOpen(false) })
             ref="searchRef"
             :class="b('search-input')"
             :value="keyword"
-            placeholder="输入关键字过滤"
+            :placeholder="locale.filterPlaceholder"
+            :aria-label="locale.search"
             @input="keyword = ($event.target as HTMLInputElement).value"
             @keydown.esc="setOpen(false)"
           />

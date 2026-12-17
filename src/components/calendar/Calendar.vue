@@ -1,13 +1,13 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useNamespace } from '../../composables/use-namespace'
+import { useLocale } from '../../composables/use-locale'
 import CgxIcon from '../icon/Icon.vue'
 import {
   buildMonthGrid,
   formatDate,
   isSameDay,
   isSameMonth,
-  rotatedWeekLabels,
   startOfDay,
   toDate,
 } from './date-utils'
@@ -50,6 +50,7 @@ const emit = defineEmits<{
 }>()
 
 const { b, e, m, is, join } = useNamespace('calendar')
+const { locale, t } = useLocale()
 
 const selected = computed(() => toDate(props.modelValue ?? null))
 
@@ -66,7 +67,11 @@ watch(
 const viewYear = computed(() => cursor.value.getFullYear())
 const viewMonth = computed(() => cursor.value.getMonth())
 
-const weekLabels = computed(() => rotatedWeekLabels(props.firstDayOfWeek))
+const weekLabels = computed(() => {
+  const base = locale.value.weekdays
+  const start = ((props.firstDayOfWeek % 7) + 7) % 7
+  return [...base.slice(start), ...base.slice(0, start)]
+})
 const today = startOfDay(new Date())
 
 const grid = computed(() => buildMonthGrid(viewYear.value, viewMonth.value, props.firstDayOfWeek))
@@ -124,7 +129,7 @@ const yearDisabled = (year: number) => {
 const monthCells = computed(() =>
   Array.from({ length: 12 }, (_, m) => ({
     value: m,
-    label: `${m + 1} 月`,
+    label: locale.value.months[m],
     active: m === viewMonth.value,
     disabled: monthDisabled(m),
   })),
@@ -217,14 +222,14 @@ defineExpose({ shiftMonth, shiftYear, goToday, cursor, panel })
     <header :class="e('header')">
       <slot name="header" :year="viewYear" :month="viewMonth + 1" :shift="shiftMonth">
         <div :class="e('nav')">
-          <button v-if="panel === 'day'" type="button" :class="e('nav-btn')" aria-label="上一年" @click="shiftYear(-1)">
+          <button v-if="panel === 'day'" type="button" :class="e('nav-btn')" :aria-label="locale.calendarPrevYear" @click="shiftYear(-1)">
             <CgxIcon name="chevron-left" :size="13" :stroke-width="2.2" />
             <CgxIcon name="chevron-left" :size="13" :stroke-width="2.2" />
           </button>
           <button
             type="button"
             :class="e('nav-btn')"
-            :aria-label="panel === 'year' ? '上一页' : panel === 'month' ? '上一年' : '上个月'"
+            :aria-label="panel === 'year' ? locale.paginationPrev : panel === 'month' ? locale.calendarPrevYear : locale.calendarPrevMonth"
             @click="navPrev"
           >
             <CgxIcon name="chevron-left" :size="14" :stroke-width="2.2" />
@@ -234,7 +239,7 @@ defineExpose({ shiftMonth, shiftYear, goToday, cursor, panel })
         <div :class="e('title')">
           <template v-if="!quickSelect">
             <span :class="e('title-year')">{{ viewYear }}</span>
-            <span :class="e('title-month')">{{ viewMonth + 1 }} 月</span>
+            <span :class="e('title-month')">{{ locale.months[viewMonth] }}</span>
           </template>
           <!-- 年面板：显示这一页的年份范围，不能再点 -->
           <span v-else-if="panel === 'year'" :class="e('title-range')">
@@ -244,7 +249,7 @@ defineExpose({ shiftMonth, shiftYear, goToday, cursor, panel })
             <button
               type="button"
               :class="[e('title-btn'), e('title-year')]"
-              :aria-label="`选择年份，当前 ${viewYear} 年`"
+              :aria-label="t(locale.calendarPickYear, { year: viewYear })"
               @click="panel = 'year'"
             >
               {{ viewYear }}
@@ -253,10 +258,10 @@ defineExpose({ shiftMonth, shiftYear, goToday, cursor, panel })
               v-if="panel === 'day'"
               type="button"
               :class="[e('title-btn'), e('title-month')]"
-              aria-label="选择月份"
+              :aria-label="locale.calendarPickMonth"
               @click="panel = 'month'"
             >
-              {{ viewMonth + 1 }} 月
+              {{ locale.months[viewMonth] }}
             </button>
           </template>
         </div>
@@ -265,12 +270,12 @@ defineExpose({ shiftMonth, shiftYear, goToday, cursor, panel })
           <button
             type="button"
             :class="e('nav-btn')"
-            :aria-label="panel === 'year' ? '下一页' : panel === 'month' ? '下一年' : '下个月'"
+            :aria-label="panel === 'year' ? locale.paginationNext : panel === 'month' ? locale.calendarNextYear : locale.calendarNextMonth"
             @click="navNext"
           >
             <CgxIcon name="chevron-right" :size="14" :stroke-width="2.2" />
           </button>
-          <button v-if="panel === 'day'" type="button" :class="e('nav-btn')" aria-label="下一年" @click="shiftYear(1)">
+          <button v-if="panel === 'day'" type="button" :class="e('nav-btn')" :aria-label="locale.calendarNextYear" @click="shiftYear(1)">
             <CgxIcon name="chevron-right" :size="13" :stroke-width="2.2" />
             <CgxIcon name="chevron-right" :size="13" :stroke-width="2.2" />
           </button>
@@ -294,7 +299,7 @@ defineExpose({ shiftMonth, shiftYear, goToday, cursor, panel })
     </div>
 
     <div v-if="panel === 'day'" :class="e('weekdays')">
-      <span v-if="showWeekNumber" :class="e('weekday')">周</span>
+      <span v-if="showWeekNumber" :class="e('weekday')">{{ locale.calendarWeek }}</span>
       <span v-for="label in weekLabels" :key="label" :class="e('weekday')">{{ label }}</span>
     </div>
 
@@ -308,7 +313,7 @@ defineExpose({ shiftMonth, shiftYear, goToday, cursor, panel })
           :class="cellClasses(day)"
           :disabled="isDisabled(day)"
           :aria-selected="isSameDay(day, selected)"
-          :aria-label="formatDate(day, 'YYYY年MM月DD日')"
+          :aria-label="t(locale.dateLabel, { year: day.getFullYear(), month: locale.months[day.getMonth()], day: day.getDate() })"
           @click="pick(day)"
         >
           <span :class="e('day')">{{ day.getDate() }}</span>
@@ -319,8 +324,8 @@ defineExpose({ shiftMonth, shiftYear, goToday, cursor, panel })
 
     <footer v-if="panel === 'day' && (showToday || $slots.footer)" :class="e('footer')">
       <slot name="footer">
-        <button type="button" :class="e('today')" @click="goToday">回到今天</button>
-        <span :class="e('selected-text')">{{ formatDate(selected) || '未选择' }}</span>
+        <button type="button" :class="e('today')" @click="goToday">{{ locale.calendarToday }}</button>
+        <span :class="e('selected-text')">{{ formatDate(selected) || locale.calendarNoSelection }}</span>
       </slot>
     </footer>
   </div>
