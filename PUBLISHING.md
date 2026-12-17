@@ -59,7 +59,35 @@ npm view cgx-ui dist.tarball
 5. `npm publish --access public --provenance --ignore-scripts`
 6. 把 `dist` 打成 `cgx-ui-dist.zip` 挂到 GitHub Release
 
-## 四、注意事项
+## 四、排错
+
+### 报 `npm error code ENEEDAUTH`（`need auth This command requires you to be logged in`）
+
+这条的含义是 **npm 根本没拿到 registry 的认证 token**，不是权限不足（权限不足是 `E403` / `EOTP`）。
+按顺序查三处：
+
+1. **日志里「认证方式：」那行写的是哪个**（「发布到 npm」步骤最开头）
+   - 写 `npm Trusted Publishing（OIDC，无需 token）` → 说明 `secrets.NPM_TOKEN` 是**空的**，走了 OIDC 分支。
+     首次发布（npm 上还没有这个包）走 OIDC 必然失败，必须用方式 A。
+   - 写 `认证方式：NPM_TOKEN` → 再看下一行 `token 长度=…`，长度是 0 或明显不对就是 secret 内容有问题。
+2. **secret 建在哪**：必须是 Settings → Secrets and variables → Actions 的 **Repository secrets**，Name 精确为 `NPM_TOKEN`。
+   建在 **Environment secrets**（例如本仓库有 `github-pages` 环境）或 **Variables** 里，`secrets.NPM_TOKEN` 都是空值。
+3. **token 本身**：npmjs → Access Tokens 里确认没被撤销 / 没过期；复制时别把首尾空格、换行、引号带进去
+   （工作流已自动清理空白和引号，并会打印 `npm whoami =>` 自检结果）。
+
+> 另注：npmjs 已公告 2FA-bypass 的 Granular Token 将不能再直接发布（预计 2027-01）。
+> 包发出来之后建议改用方式 B（Trusted Publishing / OIDC），或改用 Classic **Automation** token。
+
+### 报 `EOTP` / `requires a one-time password`
+
+Granular Token 没勾 **Bypass two-factor authentication**，重新建一个并勾上，或直接改用 Classic **Automation** token。
+
+### 报 `E403` `You do not have permission to publish "cgx-ui"`
+
+Granular Token 的 Packages and scopes 选了 **Only select packages**，而 `cgx-ui` 在 npm 上还不存在、选不上。
+改成 **All packages**，或改用 Classic **Automation** token。
+
+## 五、注意事项
 
 - `--provenance` 要求**仓库和包都是 public**；若仓库是私有的，把 `release.yml` 里该参数删掉。
 - 工作流里 publish 用了 `--ignore-scripts`，因为 `prepublishOnly` 会再构建一遍；本地手动 `npm publish` 时 `prepublishOnly`（typecheck + build）会正常执行。
@@ -68,3 +96,8 @@ npm view cgx-ui dist.tarball
   npm run build
   npm pack --dry-run
   ```
+
+## 六、手动触发一次发布
+
+`release.yml` 支持 `workflow_dispatch`：GitHub → Actions → **Release** → **Run workflow**（分支选 `main`）。
+版本号取自 `package.json`，不要求先打 tag，适合补发 / 重试；npm 上已有该版本时会自动跳过 publish。

@@ -16,6 +16,8 @@ on:
   push:
     tags:
       - 'v*'
+  # 允许在 Actions 页面手动跑一次（版本取自 package.json，见「检查 tag 与版本」步骤）
+  workflow_dispatch:
 
 permissions:
   # gh release create 需要写权限
@@ -48,16 +50,24 @@ jobs:
       - name: 构建组件库
         run: npm run build
 
-      # tag 和 package.json 版本对不上是常见的低级错误，这里直接拦住
+      # tag 和 package.json 版本对不上是常见的低级错误，这里直接拦住。
+      # 手动触发（workflow_dispatch）时没有 tag，直接用 package.json 的版本当发布 tag。
       - name: 检查 tag 与 package.json 版本一致
+        id: version
         run: |
-          TAG="${GITHUB_REF_NAME}"
           PKG="v$(node -p "require('./package.json').version")"
-          echo "tag=$TAG  package.json=$PKG"
-          if [ "$TAG" != "$PKG" ]; then
-            echo "::error::tag 与 package.json 的 version 不一致（$TAG ≠ $PKG）"
-            exit 1
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME}"
+            echo "tag=$TAG  package.json=$PKG"
+            if [ "$TAG" != "$PKG" ]; then
+              echo "::error::tag 与 package.json 的 version 不一致（$TAG ≠ $PKG）"
+              exit 1
+            fi
+          else
+            TAG="$PKG"
+            echo "手动触发（ref=${GITHUB_REF_NAME}），发布 tag 取 package.json 版本：$TAG"
           fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       # 发布前先确认 dist 真的生成了东西（gen-styles 读不到目录会安静地输出 0 个文件），
       # 再列一遍 npm 包的最终文件清单，出问题在 publish 之前就能看到
@@ -91,9 +101,16 @@ jobs:
           set -euo pipefail
           if [ -n "${NPM_TOKEN:-}" ]; then
             echo "认证方式：NPM_TOKEN"
-            echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" > "$HOME/.npmrc"
+            # 从网页复制 token 时常带上首尾空格、换行或引号，先清干净再写进 npmrc，
+            # 否则 npm 会拿着一个畸形 token 去认证，报出来的是难懂的 ENEEDAUTH
+            TOKEN="$(printf '%s' "$NPM_TOKEN" | tr -d '[:space:]' | sed -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'\$//")"
+            echo "token 长度=${#TOKEN}，前缀=${TOKEN:0:6}…"
+            echo "//registry.npmjs.org/:_authToken=${TOKEN}" > "$HOME/.npmrc"
+            # 自检：token 无效 / 过期 / 被撤销时 whoami 直接报错，比 publish 的报错好读
+            echo "npm whoami => $(npm whoami 2>&1 || echo '失败：token 无效或没有权限')"
           else
             echo "认证方式：npm Trusted Publishing（OIDC，无需 token）"
+            echo "::warning::secrets.NPM_TOKEN 是空的。若 npm 上还没有这个包（首次发布），走 OIDC 一定失败并报 ENEEDAUTH —— 请到 Settings → Secrets and variables → Actions 的 Repository secrets 里新建 NPM_TOKEN（不能建在 Environment secrets 或 Variables 里）"
             npm install -g npm@latest >/dev/null 2>&1
             npm -v
           fi
@@ -121,7 +138,7 @@ jobs:
       - name: 创建或更新 Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ steps.version.outputs.tag }}
           ASSET: ${{ steps.pack.outputs.asset }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
